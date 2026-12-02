@@ -25,6 +25,14 @@
 - [x] Decorations react to the story and reset on Replay (R30.3, R27.8): paper bat flips after the scare, 213 pumpkin turns in the dark and its candle goes out, lobby pumpkins turn to the door at checkout
 - [x] Decorations keep paths and every object reachable (R26.8, tested)
 
+## R28 Halloween intro + R16 warning and title (done, moved ahead of Phase 2)
+- [x] Machine states `warning` → six intro shots → `title` → New Game → `locked`; Skip from any shot; Replay restarts play directly (R16.2)
+- [x] Horror warning first; ENTER HOTEL unlocks audio (R16.3, R16.4, R29.6)
+- [x] Intro drawn in code (`scene-intro.js`): full moon and bats, hotel reveal in fog with twisted trees and jack-o'-lanterns, car arrives, guest enters, doors close, bell rings by itself, ledger writes 313, knock and eyes in the 313 corridor, HOTEL MIDNIGHT / OCTOBER 31, 1987 (R28.1–10, R26.5)
+- [x] Captions from R16.1; Skip intro button and Esc (R28.11, R16.5); reduced motion = stills with fades, about 11 s (R28.12)
+- [x] Intro sounds: wind, owl, bats, drone, car, footsteps, doors, bell, pen, knock, clock chime, all cut on Skip (R29.2 partly)
+- [x] Title screen: MIDNIGHT CHECKOUT / THE HOTEL REMEMBERS; New Game, Settings (sound, reduced motion, pixel size), Credits
+
 ## V4 Phase 2: Lease & Detective Systems
 - [ ] R27.2/27.3/30.1: pumpkin clues and candy-basket items as real evidence and inventory items
 - [ ] R27.4/27.5: Black Cat NPC to inspect; it leads you to hidden evidence (linked to state, optional, resets)
@@ -40,7 +48,6 @@
 - [ ] Hiding, sneaking noise, noise events, flashlight with battery
 
 ## V4 Phase 4: Cinematic Horror
-- [ ] R28: Halloween intro (full moon, bats, fog, vehicle, the player enters, entrance closes, bell rings by itself, ledger reveals 313, HOTEL MIDNIGHT / OCTOBER 31, 1987, skippable, reduced motion); exterior with twisted trees, fog, jack-o'-lanterns (R26.5)
 - [ ] R29: original Halloween soundtrack, wind, bats, owls, clock chimes, lobby music, event sounds; mute and volumes; no autoplay
 - [ ] R26.7 moving shadows; R30.5 the hotel grows stranger as you go; R30.6 outro reinforces 1987
 - [ ] Intro (skippable), title screen, horror warning, ENTER HOTEL audio unlock

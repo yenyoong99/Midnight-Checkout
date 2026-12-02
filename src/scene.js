@@ -6,6 +6,7 @@ import { buildHotel, makeActor, makeBlobTexture, makeFocusTexture, box, L, floor
 import { objectsOn } from './world/objects.js';
 import { DECOR } from './world/layout.js';
 import { addHalloween } from './scene-halloween.js';
+import { createIntro } from './scene-intro.js';
 
 // The scene draws: actor x/z/yaw come from the world; vertical offsets, lights, doors, fades and camera live here.
 const AMB = { 3: 1.3, 2: 0.95, 1: 1.2 };
@@ -56,6 +57,7 @@ export function createScene({ container, getScale, getOverlays = () => [], world
 
   const floors = buildHotel(scene);
   const hw = addHalloween(floors);
+  const intro = createIntro({ getScale });
 
   // ---- lights live at the root so their count never changes (no shader recompiles)
   const point = (color, x, y, z, dist, decay = 1.3) => { const l = new THREE.PointLight(color, 0, dist, decay); l.position.set(x, y, z); scene.add(l); return l; };
@@ -367,6 +369,7 @@ export function createScene({ container, getScale, getOverlays = () => [], world
   }
 
   function update({ state, ctx, prev }) {
+    intro.setState(state);
     lastCtx = ctx;
     lastState = state;
     badgesOn = ['writing', 'ghost', 'trying', 'tryBumped', 'swapping', 'escaping', 'bumped'].includes(state);
@@ -502,6 +505,7 @@ export function createScene({ container, getScale, getOverlays = () => [], world
       size = { w, h, rw, rh };
       renderer.setPixelRatio(1);
       renderer.setSize(rw, rh, false);
+      intro.resize(w, h);
       cam.snap = true;
     }
     computeBase();
@@ -569,6 +573,13 @@ export function createScene({ container, getScale, getOverlays = () => [], world
   // ---- per-frame (driven by main's loop after world.step)
   function frame(dtMs, now) {
     const dt = Math.min(50, dtMs);
+    if (intro.active) {
+      // warning, intro shots and the title screen: the exterior / lobby / corridor sets
+      fadeEl.style.opacity = intro.frame(dt).toFixed(3);
+      for (const b of Object.values(badges)) b.style.opacity = '0';
+      renderer.render(intro.scene, intro.camera);
+      return;
+    }
     for (const a of anims.slice()) {
       a.t += dt;
       if (a.t < 0) continue;
@@ -673,6 +684,8 @@ export function createScene({ container, getScale, getOverlays = () => [], world
 
   return {
     ok: true, update, resize, frame, pick, project, keyRects, focusAnchor,
-    debug: { camera, actors, floors, lights, view, cam, get shownFloor() { return shownFloor; } },
+    // R8.5: CSS px per render pixel ('auto' or a number); takes effect at once
+    setPixel(v) { config.render.pixel = v; size = { w: 0, h: 0, rw: 1, rh: 1 }; resize(); },
+    debug: { camera, actors, floors, lights, view, cam, intro, get shownFloor() { return shownFloor; } },
   };
 }

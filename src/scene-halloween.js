@@ -13,7 +13,7 @@ const FACE = tex(8, 8, (g) => {
   px(g, lit, 3, 4, 2, 1); // nose
   px(g, rim, 1, 5, 6, 1); px(g, lit, 2, 6, 4, 1); px(g, lit, 1, 5); px(g, lit, 3, 5); px(g, lit, 6, 5); // grin with teeth gaps
 });
-const BAT = tex(9, 4, (g) => {
+export const BAT = tex(9, 4, (g) => {
   const c = '#ffffff';
   px(g, c, 4, 0, 1, 3); px(g, c, 3, 1, 3, 2);
   px(g, c, 0, 1, 3, 1); px(g, c, 1, 2, 2, 1); px(g, c, 6, 1, 3, 1); px(g, c, 6, 2, 2, 1);

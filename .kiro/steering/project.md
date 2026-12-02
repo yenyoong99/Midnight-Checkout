@@ -8,6 +8,7 @@ inclusion: always
 - Theme: Halloween Night, October 31, 1987 (R26–R30). Every floor has its own Halloween decorations; they are inspectable where it makes sense, react to story state, reset on Replay, and never block collision, paths or mandatory interactions.
 - The original R1–R9 story (Room 313 → Room 213 → Lobby) must always stay completable, from the lease alone and by moving the character. Optional investigation never blocks it.
 - Hotel Midnight has three floors: Room 313, Room 213, Lobby. Only the current floor is shown during play; the outro shows the whole tower.
+- Start: horror warning (ENTER HOTEL unlocks audio) → skippable Halloween intro → title screen → New Game. No audio before that click. Replay restarts play directly.
 - Camera: one fixed angled top-down view. The player never controls it. Code may follow the player inside the room, re-fit, zoom for story beats, pan between floors and zoom out for the outro. Door, Player and the Rulekeeper ghost stay on screen in the R8.3 story states. Reduced motion uses the static whole-room fit.
 - Movement: WASD / arrows (screen-relative), Shift to sneak, click or tap to walk (A* on the same solids as collision), E / Space to inspect, Esc to close, M to mute. Movement is locked during scripted beats.
 - The 3D canvas fills the viewport. The lease is an overlay: bottom-left card on desktop, bottom drawer on phones.

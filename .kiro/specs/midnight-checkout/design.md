@@ -70,6 +70,12 @@ stoppedActor(ctx)   = ghostSees(ctx) ? 'player' : null
 - Render resolution: `CONFIG.render.pixel` CSS px per render pixel (`'auto'` = 2–6 by viewport), nearest-neighbour textures.
 - Picking: ray against each object's box on the shown floor, then the floor plane.
 
+## Warning, intro and title (R16, R28)
+- Machine states before play (`PREGAME`): `warning` → `introMoon` → `introHotel` → `introArrive` → `introLobby` → `introCorridor` → `introTitle` → `title` → NEW_GAME → `locked`. Each shot advances on a machine timer (`T.shot*`, about 26 s in all); with reduced motion each shot is held for `T.shotMin` (1.8 s). SKIP in any shot goes to `title`. REPLAY is ignored before play and restarts play directly afterwards.
+- `scene-intro.js` is a second THREE.Scene with a perspective camera, rendered through the same low-res renderer. Three sets: the exterior (sky, stars, moon with halo, bats, hotel with lit windows and the 313 window, HOTEL MIDNIGHT sign, canopy, double doors, jack-o'-lanterns, twisted trees from a fixed seed, drifting fog planes, road, car with headlights, the guest), the front desk (clock at 11:59, bell, key rack with 313's hook empty, ledger texture that writes itself, pen, jack-o'-lantern) and the 313 corridor (doors 307–311, 313 plate, light under the door, eyes). Each shot is a pose function of its progress; reduced motion uses one still pose per shot. Black fades of 400 ms at cuts.
+- `ui/screens.js` shows the warning, captions, the title card and the menu; it focuses ENTER HOTEL, Skip and New Game in turn.
+- Audio: ENTER HOTEL calls `unlockAudio()` inside the gesture. Intro cues are scheduled on a bus that `cutCues()` silences when a shot is skipped; a wind loop runs from the intro through the title. Mute stops both.
+
 ## Halloween Night (R26–R30)
 - `scene-halloween.js` builds the decorations in code: jack-o'-lanterns (body, ribs, stem, glowing pixel face), paper-bat garland, black candles, cobweb, pennants, candy basket, moon and a bat per window. Palette constants in `HALLOWEEN`.
 - Only the two lobby jack-o'-lanterns are solid; they are listed in `FURNITURE[1]` in wall corners beside the front door, so collision and paths stay correct. Everything else sits on furniture or walls. `DECOR` in `world/layout.js` holds positions.

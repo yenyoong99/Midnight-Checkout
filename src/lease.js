@@ -1,5 +1,6 @@
 import { T, CLAUSE2, CLAUSE3, CLAUSE213 } from './timing.js';
 import { PLAYER, landlordOf } from './rules.js';
+import { PREGAME } from './machine.js';
 
 const NAMES = { [PLAYER]: 'Guest', ghost: 'Ghost' };
 const TITLES = { 3: 'Room 313 · Lease', 2: 'Room 213 · Lease', 1: 'Guest Ledger' };
@@ -127,10 +128,16 @@ export function createLease({ send, getScale, onWrite }) {
   return {
     reset,
     update({ state, ctx, prev }) {
+      if (PREGAME.has(state)) return;
       el.lease.dataset.state = state;
       el.replay.classList.toggle('show', state !== 'locked');
       el.replay.tabIndex = state === 'locked' ? -1 : 0;
-      if (state === 'locked') { reset(ctx); say('Lease reset.'); return; }
+      if (state === 'locked') {
+        reset(ctx);
+        say(prev === 'title' ? 'Room 313. The lease says: after midnight, the door must remain LOCKED.' : 'Lease reset.');
+        if (prev === 'title') focusIf($('lockedBtn'));
+        return;
+      }
       showPage(ctx.floor);
 
       if (ctx.floor === 3) {

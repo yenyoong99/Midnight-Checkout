@@ -30,12 +30,19 @@ export const initialContext = (run = 1) => ({
 // States where the player has movement control. Everything else is a scripted beat.
 export const FREE = new Set(['locked', 'unlocking', 'writing', 'ghost', 'lit', 'dark', 'desk']);
 export const controlOf = (state) => (FREE.has(state) ? 'free' : 'locked');
+// Before play: horror warning (audio unlocks on ENTER HOTEL), the intro, the title screen.
+export const SHOTS = ['introMoon', 'introHotel', 'introArrive', 'introLobby', 'introCorridor', 'introTitle'];
+export const PREGAME = new Set(['warning', ...SHOTS, 'title']);
+const SHOT_MS = { introMoon: T.shotMoon, introHotel: T.shotHotel, introArrive: T.shotArrive, introLobby: T.shotLobby, introCorridor: T.shotCorridor, introTitle: T.shotTitle };
+export const shotMs = (shot, scale = 1) => Math.max(SHOT_MS[shot] * scale, T.shotMin);
 
 const same = (c) => c;
 const FB = CONFIG.fallback; // walk-driven steps: the world sends the event on arrival, this is the safety net
 
 // state -> event -> { to, apply(ctx, payload), after?: [ms, event, minMs?] }
 const table = {
+  warning: { ENTER: { to: SHOTS[0], apply: same, after: [SHOT_MS[SHOTS[0]], 'NEXT', T.shotMin] } },
+  title: { NEW_GAME: { to: 'locked', apply: same } },
   locked: {
     UNLOCK: { to: 'unlocking', apply: (c) => ({ ...c, doorOpen: true, clause1: 'UNLOCKED' }), after: [T.unlocking, 'DOOR_DONE'] },
   },
@@ -86,6 +93,14 @@ const table = {
   outro: { OUTRO_DONE: { to: 'done', apply: same } },
   done: {},
 };
+// intro: each shot hands over to the next on a timer; SKIP goes straight to the title screen
+SHOTS.forEach((shot, i) => {
+  const next = SHOTS[i + 1];
+  table[shot] = {
+    NEXT: next ? { to: next, apply: same, after: [SHOT_MS[next], 'NEXT', T.shotMin] } : { to: 'title', apply: same },
+    SKIP: { to: 'title', apply: same },
+  };
+});
 // a transition whose `to` depends on the result keeps its timer only when it lands in the expected state
 table.walking.WALK_STOP.afterIn = 'stopped';
 
@@ -101,8 +116,8 @@ const silent = {
 
 export const STATES = Object.keys(table);
 
-export function createMachine({ scheduler = globalThis, getScale = () => 1 } = {}) {
-  let state = 'locked';
+export function createMachine({ scheduler = globalThis, getScale = () => 1, start = 'locked' } = {}) {
+  let state = start;
   let ctx = initialContext();
   const timers = createTimers({ scheduler });
   const listeners = new Set();
@@ -111,7 +126,7 @@ export function createMachine({ scheduler = globalThis, getScale = () => 1 } = {
 
   function send(event, payload) {
     if (event === 'REPLAY') {
-      if (state === 'locked') return false;
+      if (state === 'locked' || PREGAME.has(state)) return false;
       const prev = state;
       timers.clear();
       state = 'locked';

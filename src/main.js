@@ -1,13 +1,14 @@
 import '@fontsource/press-start-2p/400.css';
 import './style.css';
-import { createMachine } from './machine.js';
+import { createMachine, PREGAME } from './machine.js';
 import { createWorld } from './world/world.js';
 import { createLease } from './lease.js';
 import { createScene } from './scene.js';
 import { createScare } from './scare.js';
 import { createInput } from './core/input.js';
 import { createInspect, createPrompt } from './ui/inspect.js';
-import { sfx, setHeart, isMuted, setMuted } from './audio.js';
+import { createScreens } from './ui/screens.js';
+import { sfx, cues, setHeart, setWind, cutCues, unlockAudio, isMuted, setMuted } from './audio.js';
 import { initDrawer, initFullscreen } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,7 +19,7 @@ const reduceMq = matchMedia('(prefers-reduced-motion: reduce)');
 let reduced = reduceMq.matches;
 const getScale = () => (reduced ? 0.001 : 1);
 
-const machine = createMachine({ getScale });
+const machine = createMachine({ getScale, start: 'warning' });
 const send = (e, p) => machine.send(e, p);
 const say = (t) => { $('live').textContent = t; };
 
@@ -26,7 +27,11 @@ const say = (t) => { $('live').textContent = t; };
 const input = createInput({
   surface: $('room'),
   onInteract: () => { if (inspect.isOpen) inspect.close(); else world.interact(); },
-  onEscape: () => inspect.close(),
+  onEscape: () => {
+    if (PREGAME.has(machine.state) && machine.state !== 'warning' && machine.state !== 'title') send('SKIP');
+    else if (machine.state === 'title') screens.closePanel();
+    else inspect.close();
+  },
   onMute: () => soundBtn.click(),
   onPoint: (x, y) => {
     if (inspect.isOpen) { inspect.close(); return; }
@@ -71,6 +76,15 @@ const HEART = {
   landing: 2, writing2: 2, lit: 2, walking: 2, stopped: 3, sneaking: 3, dark: 3, creeping: 3, relit: 2, descending: 1,
 };
 const TENSE = new Set(['scare', 'ghost', 'trying', 'tryBumped', 'swapping', 'escaping', 'bumped', 'revenge', 'falling', 'landing', 'writing2', 'lit', 'walking', 'stopped', 'sneaking', 'dark', 'creeping', 'relit']);
+// Intro cues are timed inside each shot and play on a bus that is cut when the shot is skipped.
+const INTRO_SOUND = {
+  introMoon: () => { cues.owl(1.2); cues.drone(0, 9); },
+  introHotel: () => { cues.bats(0.6); cues.bats(1.7); },
+  introArrive: () => { cues.car(0); cues.steps(2.3, 6); cues.doorOpen(2.9); cues.doorShut(reduced ? 0.4 : 4.3); },
+  introLobby: () => { cues.bell(reduced ? 0.2 : 0.9); cues.pen(reduced ? 0.4 : 1.8, reduced ? 0.6 : 2.4); },
+  introCorridor: () => cues.knock(reduced ? 0.2 : 0.7),
+  introTitle: () => cues.chime(0.3),
+};
 const SOUND = {
   unlocking: () => sfx.creak(),
   scare: () => { sfx.knock(); sfx.sting(reduced ? 0 : 0.45); },
@@ -92,6 +106,7 @@ const SOUND = {
 machine.subscribe((info) => {
   const { state, ctx } = info;
   game.dataset.state = state;
+  game.dataset.pregame = PREGAME.has(state) ? '1' : '0';
   game.dataset.floor = String(ctx.floor);
   game.dataset.control = machine.control;
   game.dataset.tension = TENSE.has(state) ? '1' : '0';
@@ -99,12 +114,16 @@ machine.subscribe((info) => {
   lease.update(info);
   scene.update(info);
   scare.update(info);
+  screens.update(info);
+  if (!INTRO_SOUND[state]) cutCues();
+  INTRO_SOUND[state]?.();
+  setWind(PREGAME.has(state) && state !== 'warning');
   SOUND[state]?.();
   setHeart(HEART[state] ?? 0);
 });
 
 lease.reset(machine.ctx);
-scene.update({ state: 'locked', ctx: machine.ctx, prev: null });
+scene.update({ state: machine.state, ctx: machine.ctx, prev: null });
 game.dataset.control = machine.control;
 
 // One loop: the world moves, then the scene draws it.
@@ -131,17 +150,49 @@ initFullscreen({ target: game, btn: $('fsBtn'), say, onChange: () => requestAnim
 
 const soundBtn = $('soundBtn');
 const motionBtn = $('motionBtn');
-const paintToggles = () => {
+let paintToggles = () => {
   soundBtn.textContent = isMuted() ? 'Sound off' : 'Sound on';
   soundBtn.setAttribute('aria-pressed', String(isMuted()));
   motionBtn.textContent = reduced ? 'Motion off' : 'Motion on';
   motionBtn.setAttribute('aria-pressed', String(reduced));
   document.documentElement.classList.toggle('reduced', reduced);
 };
-soundBtn.addEventListener('click', () => { setMuted(!isMuted()); setHeart(isMuted() ? 0 : HEART[machine.state] ?? 0); paintToggles(); });
-motionBtn.addEventListener('click', () => { reduced = !reduced; paintToggles(); });
+const toggleSound = () => {
+  setMuted(!isMuted());
+  setHeart(isMuted() ? 0 : HEART[machine.state] ?? 0);
+  setWind(!isMuted() && PREGAME.has(machine.state) && machine.state !== 'warning');
+  paintToggles();
+};
+const toggleMotion = () => { reduced = !reduced; paintToggles(); };
+soundBtn.addEventListener('click', toggleSound);
+motionBtn.addEventListener('click', toggleMotion);
 reduceMq.addEventListener('change', (e) => { reduced = e.matches; paintToggles(); });
+
+// Settings on the title screen (R8.5 pixel size is kept between visits)
+const PIXELS = [['auto', 'Auto'], [2, 'Fine'], [4, 'Chunky']];
+let pixelIdx = 0;
+try { pixelIdx = Math.max(0, PIXELS.findIndex(([v]) => String(v) === localStorage.getItem('mc-pixel'))); } catch { /* storage blocked */ }
+if (pixelIdx) scene.setPixel?.(PIXELS[pixelIdx][0]);
+const screens = createScreens({
+  send,
+  onEnter: unlockAudio,
+  settings: {
+    sound: { get: () => !isMuted(), toggle: toggleSound },
+    motion: { get: () => reduced, toggle: toggleMotion },
+    pixel: {
+      label: () => PIXELS[pixelIdx][1],
+      cycle: () => {
+        pixelIdx = (pixelIdx + 1) % PIXELS.length;
+        scene.setPixel?.(PIXELS[pixelIdx][0]);
+        try { localStorage.setItem('mc-pixel', String(PIXELS[pixelIdx][0])); } catch { /* storage blocked */ }
+      },
+    },
+  },
+});
+const paintAll = paintToggles;
+paintToggles = () => { paintAll(); screens.repaint(); };
 paintToggles();
+screens.update({ state: machine.state, ctx: machine.ctx });
 
 // Read-only hook for browser checks.
 window.__mc = { get state() { return machine.state; }, get ctx() { return machine.ctx; }, scene, world };

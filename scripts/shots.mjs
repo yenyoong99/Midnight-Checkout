@@ -24,12 +24,20 @@ const VIEWPORTS = [
 ];
 
 async function open(vp, extra = {}) {
-  const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, hasTouch: vp.mobile, isMobile: vp.mobile, ...extra });
+  const { keepIntro, ...opts } = extra;
+  const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, hasTouch: vp.mobile, isMobile: vp.mobile, ...opts });
   const page = await ctx.newPage();
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errors.push(`[${vp.name}] ${m.type()}: ${m.text()}`); });
   page.on('pageerror', (e) => errors.push(`[${vp.name}] pageerror: ${e.message}`));
   await page.goto(url);
-  await page.waitForSelector('#lockedBtn');
+  if (keepIntro) await page.waitForSelector('#enterBtn');
+  if (!keepIntro) {
+    // through the R16 warning, a skipped R28 intro and the title screen
+    await page.click('#enterBtn');
+    await page.click('#skipBtn');
+    await page.click('#newGameBtn');
+  }
+  if (!keepIntro) await page.waitForSelector('#lockedBtn');
   await wait(500);
   return { ctx, page };
 }
@@ -225,6 +233,7 @@ async function fullscreen() {
   const fp = await fctx.newPage();
   fp.on('pageerror', (e) => errors.push(`[fs-fail] pageerror: ${e.message}`));
   await fp.goto(url);
+  await fp.click('#enterBtn'); await fp.click('#skipBtn'); await fp.click('#newGameBtn');
   await fp.waitForSelector('#lockedBtn');
   await wait(400);
   const before = await fp.evaluate(() => document.getElementById('panel').getBoundingClientRect().toJSON());
@@ -400,6 +409,76 @@ async function explore(vp) {
   await ctx.close();
 }
 
+// R16/R28: warning first, the intro plays its shots, Skip works, the title screen menu, keyboard path
+async function intro() {
+  for (const vp of VIEWPORTS) {
+    const { ctx, page } = await open(vp, { keepIntro: true });
+    const L = `${vp.name} intro`;
+    const st = await page.evaluate(() => ({ state: window.__mc.state, focus: document.activeElement?.id, text: document.getElementById('warningScreen').textContent }));
+    check(`${L}: horror warning first, ENTER HOTEL focused`, st.state === 'warning' && st.focus === 'enterBtn'
+      && /horror elements, unsettling imagery, sudden sounds and jump scares/.test(st.text) && /Headphones recommended/.test(st.text), JSON.stringify(st.state));
+    check(`${L}: warning card fits the screen`, await usable(page, ['enterBtn']));
+    await shot(page, vp, '00-warning');
+    await page.click('#enterBtn');
+    await until(page, 'introMoon');
+    check(`${L}: Skip intro visible`, await usable(page, ['skipBtn']));
+    if (vp.name === 'desktop') {
+      const shots = [['introMoon', 'Some places never let their guests leave.'], ['introHotel', ''], ['introArrive', 'Welcome to Hotel Midnight.'], ['introLobby', 'Please follow all hotel regulations.'], ['introCorridor', ''], ['introTitle', '']];
+      for (const [s, cap] of shots) {
+        await until(page, s, 12000);
+        await wait(s === 'introLobby' ? 4200 : s === 'introArrive' ? 3600 : 2200);
+        if (cap) check(`${L}: ${s} caption`, (await page.textContent('#introCaption')) === cap && await page.evaluate(() => document.getElementById('introCaption').classList.contains('on')));
+        await shot(page, vp, `0${shots.findIndex(([x]) => x === s) + 1}-${s}`);
+      }
+      const card = await page.evaluate(() => ({ on: document.getElementById('introCard').classList.contains('on'), t: [...document.querySelectorAll('#introCard p')].map((n) => n.textContent).join(' / ') }));
+      check(`${L}: title card HOTEL MIDNIGHT / OCTOBER 31, 1987`, card.on && card.t === 'HOTEL MIDNIGHT / OCTOBER 31, 1987', JSON.stringify(card));
+      await until(page, 'title', 8000);
+    } else {
+      await wait(1500);
+      await page.click('#skipBtn');
+      await until(page, 'title');
+    }
+    await wait(900);
+    const t = await page.evaluate(() => ({ title: document.getElementById('gameTitle').textContent, sub: document.querySelector('.game-sub').textContent, focus: document.activeElement?.id }));
+    check(`${L}: title screen MIDNIGHT CHECKOUT / THE HOTEL REMEMBERS, New Game focused`, t.title === 'MIDNIGHT CHECKOUT' && t.sub === 'THE HOTEL REMEMBERS' && t.focus === 'newGameBtn', JSON.stringify(t));
+    check(`${L}: New Game, Settings, Credits usable`, await usable(page, ['newGameBtn', 'settingsBtn', 'creditsBtn']));
+    await page.click('#settingsBtn');
+    check(`${L}: Settings opens`, await usable(page, ['setSound', 'setMotion', 'setPixel']));
+    await page.click('#setSound');
+    check(`${L}: Settings sound toggles the HUD sound too`, (await page.getAttribute('#soundBtn', 'aria-pressed')) === 'true');
+    await page.click('#setSound');
+    await page.click('#creditsBtn');
+    check(`${L}: Credits opens and closes Settings`, await page.evaluate(() => !document.getElementById('creditsPanel').hidden && document.getElementById('settingsPanel').hidden));
+    await shot(page, vp, '07-title');
+    await page.click('#newGameBtn');
+    await page.waitForSelector('#lockedBtn');
+    check(`${L}: New Game starts in Room 313`, (await state(page)) === 'locked' && await page.evaluate(() => !document.getElementById('panel').hidden && getComputedStyle(document.getElementById('panel')).display !== 'none'));
+    await ctx.close();
+  }
+  // keyboard only: Enter on ENTER HOTEL, Esc skips, Enter on New Game, focus lands on LOCKED
+  const { ctx, page } = await open(VIEWPORTS[0], { keepIntro: true });
+  await page.keyboard.press('Enter');
+  await until(page, 'introMoon');
+  await wait(400);
+  await page.keyboard.press('Escape');
+  await until(page, 'title');
+  await wait(300);
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#lockedBtn');
+  await wait(200);
+  check('kbd intro: Enter, Esc, Enter reaches Room 313 with LOCKED focused', (await page.evaluate(() => document.activeElement?.id)) === 'lockedBtn');
+  await ctx.close();
+  // reduced motion: the intro still plays, as stills, and ends by itself
+  const rm = await open(VIEWPORTS[1], { keepIntro: true, reducedMotion: 'reduce' });
+  await rm.page.tap('#enterBtn');
+  const t0 = Date.now();
+  await until(rm.page, 'title', 20000);
+  const took = Date.now() - t0;
+  check('reduced intro: stills held, ends by itself in about 11 s', took > 9000 && took < 16000, String(took));
+  await rm.ctx.close();
+}
+
+await intro();
 for (const vp of VIEWPORTS) await fullRun(vp);
 await explore(VIEWPORTS[0]);
 await explore(VIEWPORTS[1]);

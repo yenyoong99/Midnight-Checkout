@@ -16,6 +16,8 @@ node scripts/shots.mjs   # browser check against the preview server (needs Chrom
 `dist/` is plain static files with relative paths. Upload it to any static host.
 
 ## How to play
+**Start.** The game opens with a content warning. **ENTER HOTEL** turns sound on (you can mute it with Sound at any time) and plays a 26-second Halloween intro: the moon, the hotel in fog, your arrival, the bell that rings by itself, the ledger writing Room 313. **Skip intro** or Esc jumps to the title screen; **New Game** starts in Room 313.
+
 **Moving and looking.** WASD or the arrow keys walk (up on the keyboard is up on screen), Shift sneaks, click or tap the floor to walk there. When something is in reach it gets a dashed outline and a prompt: press **E** (or Space, or click/tap it) to inspect. Esc closes the card. M mutes. During scripted moments you cannot move.
 
 You can play the whole story from the lease alone, or by walking: walking into the open door while you hold TENANT is the same as **Try the door**, walking up to the ghost in Room 213 is the same as **Walk to the door**, and in the dark you can walk out yourself.
@@ -61,6 +63,9 @@ src/timing.js       durations shared by machine and scene
 src/lease.js        lease pages: 313, 213, Guest Ledger
 src/scene.js        Three.js: draws world bodies, lights, follow camera, picking, effects per state
 src/scene-build.js  floors, props, pixel textures, actors
+src/scene-intro.js  Halloween intro: exterior, front desk, 313 corridor
+src/scene-halloween.js  decorations for the three floors
+src/ui/screens.js   warning, intro captions, title menu
 src/scare.js        full-screen pixel ghost face
 src/audio.js        WebAudio effects and heartbeat
 src/ui.js           drawer and fullscreen plumbing

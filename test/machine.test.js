@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { blocksActor, blockedActor, ghostSees, stoppedActor, PLAYER, GHOST, landlordOf, SIGHT_RANGE } from '../src/rules.js';
 import { T } from '../src/timing.js';
-import { FREE } from '../src/machine.js';
+import { FREE, SHOTS } from '../src/machine.js';
 import { run } from './helpers.js';
 
 const SEEN = { dist: 3.7, clear: true };
@@ -221,6 +221,46 @@ test('pause holds story timers and resume continues them', () => {
   r.m.resume();
   r.s.advance(T.unlocking + 10);
   assert.equal(r.m.state, 'writing');
+});
+
+// ---- R16/R28 warning, intro, title
+test('intro: ENTER plays six shots in order, then the title; New Game starts Room 313', () => {
+  const r = run({ start: 'warning' });
+  for (const e of ['UNLOCK', 'SKIP', 'NEW_GAME', 'REPLAY']) assert.equal(r.m.send(e), false, `${e} before ENTER`);
+  assert.equal(r.m.send('ENTER'), true);
+  assert.equal(r.m.send('ENTER'), false);
+  r.s.until(r.m, 'title');
+  assert.deepEqual(r.seen, [...SHOTS, 'title']);
+  const total = T.shotMoon + T.shotHotel + T.shotArrive + T.shotLobby + T.shotCorridor + T.shotTitle;
+  assert.ok(total >= 20000 && total <= 30000, `intro lasts ${total} ms`);
+  assert.equal(r.m.send('REPLAY'), false, 'no Replay on the title screen');
+  assert.equal(r.m.send('NEW_GAME'), true);
+  assert.equal(r.m.state, 'locked');
+  assert.equal(r.s.size, 0);
+  assert.equal(r.m.send('UNLOCK'), true);
+});
+
+test('intro: Skip from any shot goes to the title and cancels the shot timer', () => {
+  for (const shot of SHOTS) {
+    const r = run({ start: 'warning' });
+    r.m.send('ENTER');
+    r.s.until(r.m, shot);
+    assert.equal(r.m.send('SKIP'), true, shot);
+    assert.equal(r.m.state, 'title');
+    assert.equal(r.s.size, 0, `${shot}: no timer left`);
+    assert.equal(r.m.send('SKIP'), false);
+  }
+});
+
+test('intro with reduced motion: every shot is still held for its minimum', () => {
+  const r = run({ start: 'warning', getScale: () => 0.001 });
+  r.m.send('ENTER');
+  r.s.advance(T.shotMin - 100);
+  assert.equal(r.m.state, 'introMoon');
+  r.s.advance(200);
+  assert.equal(r.m.state, 'introHotel');
+  r.s.until(r.m, 'title');
+  assert.ok(r.s.now() >= SHOTS.length * T.shotMin, `took ${r.s.now()} ms`);
 });
 
 // ---- reduced motion
