@@ -2,20 +2,10 @@
 import * as THREE from 'three';
 import { PLAYER } from './rules.js';
 
-export const WALL_H = 3;
-export const RAIL = 0.9;
-export const FH = 3.6;
-export const floorY = (f) => (f - 3) * FH;
+import { WALL_H, floorY, D3, D3_CX, HOLE, D2, DS, DF } from './world/layout.js';
 
-// Room 313
-export const D3 = { x0: 4.3, x1: 5.9, h: 2.2 };
-export const D3_CX = (D3.x0 + D3.x1) / 2;
-export const HOLE = { x: 5.5, z: 1.8, s: 1.25 };
-// Room 213
-export const D2 = { x0: 1.0, x1: 2.6, h: 2.2 };
-// Lobby
-export const DS = { x0: 0.5, x1: 1.7, h: 2.2 }; // stair door
-export const DF = { x0: 4.3, x1: 6.1, h: 2.4 }; // front door
+export { WALL_H, FH, floorY, D3, D3_CX, HOLE, D2, DS, DF } from './world/layout.js';
+export const RAIL = 0.9;
 
 const COLD = 0xa8dbe8;
 export const L = (c) => new THREE.MeshLambertMaterial({ color: c });
@@ -35,7 +25,7 @@ export function canvasTexture(w, h, draw) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-const nearest = (t) => { t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; return t; };
+export const nearest = (t) => { t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; return t; };
 function pixTex(size, draw, rx = 1, ry = 1) {
   const t = nearest(canvasTexture(size, size, draw));
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -43,7 +33,7 @@ function pixTex(size, draw, rx = 1, ry = 1) {
   return t;
 }
 const texMat = (draw, w, h, tile) => new THREE.MeshLambertMaterial({ map: pixTex(16, draw, w / tile, h / tile) });
-const px = (g, color, x, y, w = 1, h = 1) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
+export const px = (g, color, x, y, w = 1, h = 1) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
 
 // ---- textures
 const wallpaper = (base, stripe, motif) => (g) => {
@@ -139,6 +129,25 @@ function makeCrackTexture() {
       }
     }
     g.fillRect(14, 14, 4, 4);
+  }));
+}
+// dashed pixel outline used to mark the object you can inspect
+export function makeFocusTexture() {
+  return nearest(canvasTexture(16, 16, (g) => {
+    for (let i = 0; i < 16; i++) {
+      if (i % 4 === 3) continue;
+      px(g, '#a8dbe8', i, 0); px(g, '#a8dbe8', i, 15); px(g, '#a8dbe8', 0, i); px(g, '#a8dbe8', 15, i);
+    }
+  }));
+}
+function makeClockTexture() {
+  return nearest(canvasTexture(12, 12, (g) => {
+    px(g, '#2f211b', 0, 0, 12, 12);
+    px(g, '#e8d6b2', 1, 1, 10, 10);
+    for (const [x, y] of [[5, 1], [10, 5], [5, 10], [1, 5]]) px(g, '#28201e', x, y, 2, 1);
+    px(g, '#28201e', 5, 2, 1, 4); // hour hand at 12
+    px(g, '#28201e', 6, 2, 1, 4); // minute hand just past 12
+    px(g, '#a8443c', 6, 5, 3, 1);
   }));
 }
 function makeStripTexture() {
@@ -323,7 +332,7 @@ function buildF3(g) {
     doors: [D3], baseD: 11.2, baseZ: 2.5,
   });
   addPlate(g, '313', 6.45);
-  addWindow(g, 5.4, 0x34415f);
+  addWindow(g, 5.4, 0x1f2a52); // midnight blue
   g.add(box(0.07, 0.2, 0.2, 0, { x: 0.07, y: 1.95, z: 5.85, mat: new THREE.MeshBasicMaterial({ color: 0x8e9bbb }) }));
   const light = makeDoorLight(g, D3);
   const hinge = makeDoor(g, D3);
@@ -334,6 +343,26 @@ function buildF3(g) {
   g.add(box(1.62, 0.12, 1.5, 0, { x: 0.95, y: 0.6, z: 1.95, mat: L(0x4f5d7a) }));
   g.add(box(1.2, 0.14, 0.5, 0, { x: 0.95, y: 0.6, z: 0.5, mat: L(0xe4d9c6) }));
   g.add(box(1.7, 0.8, 0.12, 0, { x: 0.95, z: 0.2, mat: L(0x4a332d) }));
+  // nightstand with a rotary phone
+  g.add(box(0.5, 0.55, 0.45, 0, { x: 2.2, z: 0.33, mat: L(0x4a332d) }));
+  g.add(box(0.44, 0.04, 0.4, 0, { x: 2.2, y: 0.55, z: 0.33, mat: L(0x5b4038) }));
+  g.add(box(0.26, 0.1, 0.2, 0, { x: 2.2, y: 0.59, z: 0.35, mat: L(0x1c1719) }));
+  g.add(box(0.3, 0.06, 0.08, 0, { x: 2.2, y: 0.69, z: 0.3, mat: L(0x1c1719) }));
+  // wardrobe against the back wall
+  const wardMat = texMat(panels('#4f362b', '#2f1f19', '#5e4234', '#3a281f'), 1.1, 2.3, 1.1);
+  g.add(box(1.1, 2.3, 0.6, 0, { x: 3.15, z: 0.3, mat: L(0x3f2b23) }));
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 2.2), wardMat);
+  front.position.set(3.15, 1.12, 0.605);
+  g.add(front);
+  g.add(box(1.16, 0.08, 0.66, 0, { x: 3.15, y: 2.3, z: 0.3, mat: L(0x2f211b) }));
+  g.add(box(0.04, 0.3, 0.04, 0, { x: 3.1, y: 1.0, z: 0.62, mat: new THREE.MeshLambertMaterial({ color: 0xd2a64a, emissive: 0x3a2a08 }) }));
+  g.add(box(0.04, 0.3, 0.04, 0, { x: 3.2, y: 1.0, z: 0.62, mat: new THREE.MeshLambertMaterial({ color: 0xd2a64a, emissive: 0x3a2a08 }) }));
+  // wall clock (side wall): stuck at two minutes past midnight
+  g.add(box(0.06, 0.46, 0.46, 0, { x: 0.03, y: 1.72, z: 3.3, mat: L(0x2f211b) }));
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.38), new THREE.MeshBasicMaterial({ map: makeClockTexture(), color: 0xd8d0c0 }));
+  face.rotation.y = Math.PI / 2;
+  face.position.set(0.065, 1.95, 3.3);
+  g.add(face);
   const tableMat = L(0x6b4a3a);
   g.add(box(1.1, 0.1, 0.8, 0, { x: 3.1, y: 0.4, z: 4.4, mat: tableMat }));
   for (const [dx, dz] of [[-0.45, -0.3], [0.45, -0.3], [-0.45, 0.3], [0.45, 0.3]]) g.add(box(0.1, 0.4, 0.1, 0, { x: 3.1 + dx, z: 4.4 + dz, mat: tableMat }));
@@ -391,7 +420,7 @@ function buildF2(g) {
     doors: [D2], baseD: 8.4, baseZ: 3.5,
   });
   addPlate(g, '213', 3.2);
-  addWindow(g, 2.6, 0x3d5684);
+  addWindow(g, 2.6, 0x243262);
   const light = makeDoorLight(g, D2, { rgb: [120, 136, 160], color: 0x46566a, len: 3.6 });
   const hinge = makeDoor(g, D2, { color: 0x5a4034, panel: 0x4a3329 });
   // clawfoot tub with dark water, mirror above it

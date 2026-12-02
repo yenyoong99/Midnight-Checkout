@@ -1,43 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMachine } from '../src/machine.js';
-import { blocksActor, blockedActor, ghostSees, stoppedActor, PLAYER, GHOST, landlordOf } from '../src/rules.js';
+import { blocksActor, blockedActor, ghostSees, stoppedActor, PLAYER, GHOST, landlordOf, SIGHT_RANGE } from '../src/rules.js';
 import { T } from '../src/timing.js';
+import { FREE } from '../src/machine.js';
+import { run } from './helpers.js';
 
-function fakeScheduler() {
-  let now = 0, nextId = 1;
-  const q = new Map();
-  return {
-    setTimeout(fn, ms) { const id = nextId++; q.set(id, { at: now + ms, fn }); return id; },
-    clearTimeout(id) { q.delete(id); },
-    advance(ms) {
-      const end = now + ms;
-      for (;;) {
-        const next = [...q.entries()].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
-        if (!next) break;
-        q.delete(next[0]); now = next[1].at; next[1].fn();
-      }
-      now = end;
-    },
-    // run timers until the machine reaches `state` (or nothing is pending)
-    until(m, state, limit = 60000) {
-      let spent = 0;
-      while (m.state !== state && q.size && spent < limit) { this.advance(50); spent += 50; }
-    },
-    get size() { return q.size; },
-  };
-}
-
-const run = (opts = {}) => {
-  const s = fakeScheduler();
-  const m = createMachine({ scheduler: s, ...opts });
-  const seen = [];
-  m.subscribe(({ state }) => seen.push(state));
-  return { s, m, seen };
-};
+const SEEN = { dist: 3.7, clear: true };
 const toGhost = (r) => { r.m.send('UNLOCK'); r.s.until(r.m, 'ghost'); };
-const toLit = (r) => { toGhost(r); r.m.send('SWAP'); r.s.until(r.m, 'lit'); };
-const toDesk = (r) => { toLit(r); r.m.send('LIGHTS_OFF'); r.s.until(r.m, 'desk'); };
+const toLit = (r) => { toGhost(r); r.m.send('SWAP'); r.s.until(r.m, 'lit'); r.m.send('SEEN', SEEN); };
+const toDark = (r) => { toLit(r); r.m.send('LIGHTS_OFF'); r.s.until(r.m, 'dark'); };
+const toDesk = (r) => { toDark(r); r.m.send('SNEAK'); r.s.until(r.m, 'desk'); };
 
 // ---- rules
 test('door rule: only the current TENANT is blocked', () => {
@@ -52,14 +24,18 @@ test('door rule: only the current TENANT is blocked', () => {
   assert.equal(landlordOf({ tenant: PLAYER }), GHOST);
 });
 
-test('sight rule: the ghost stops the guest only while the lights are ON', () => {
-  assert.equal(ghostSees({ lights: 'ON' }), true);
-  assert.equal(ghostSees({ lights: 'OFF' }), false);
-  assert.equal(stoppedActor({ lights: 'ON' }), PLAYER);
-  assert.equal(stoppedActor({ lights: 'OFF' }), null);
+test('sight rule: lights, line of sight, distance and room all count', () => {
+  const lit = { floor: 2, lights: 'ON', view: SEEN };
+  assert.equal(ghostSees(lit), true);
+  assert.equal(ghostSees({ ...lit, lights: 'OFF' }), false);
+  assert.equal(ghostSees({ ...lit, view: { dist: 2, clear: false } }), false, 'blocked line of sight');
+  assert.equal(ghostSees({ ...lit, view: { dist: SIGHT_RANGE + 0.5, clear: true } }), false, 'too far');
+  assert.equal(ghostSees({ ...lit, floor: 3 }), false, 'only in Room 213');
+  assert.equal(stoppedActor(lit), PLAYER);
+  assert.equal(stoppedActor({ ...lit, lights: 'OFF' }), null);
 });
 
-// ---- full runs
+// ---- full runs (machine only; walk-driven steps use their fallback timers)
 test('direct run visits every floor in order and ends in done', () => {
   const r = run();
   toDesk(r);
@@ -67,8 +43,8 @@ test('direct run visits every floor in order and ends in done', () => {
   r.s.until(r.m, 'done');
   assert.deepEqual(r.seen, [
     'unlocking', 'writing', 'scare', 'ghost', 'swapping', 'escaping', 'bumped', 'revenge', 'falling',
-    'landing', 'writing2', 'lit', 'sneaking', 'relit', 'descending',
-    'lobby', 'desk', 'signing', 'leaving', 'outro', 'done',
+    'landing', 'writing2', 'lit', 'sneaking', 'dark', 'creeping', 'relit', 'descending',
+    'lobby', 'desk', 'toDesk', 'signing', 'leaving', 'outro', 'done',
   ]);
   const c = r.m.ctx;
   assert.equal(c.floor, 1);
@@ -88,6 +64,8 @@ test('floor changes happen at the fall and at the stairs', () => {
   assert.equal(r.m.ctx.floor, 2);
   r.s.until(r.m, 'lit');
   r.m.send('LIGHTS_OFF');
+  r.s.until(r.m, 'dark');
+  r.m.send('EXIT');
   r.s.until(r.m, 'descending');
   assert.equal(r.m.ctx.floor, 2);
   r.s.until(r.m, 'lobby');
@@ -139,15 +117,37 @@ test('walk to the door in 213: the ghost sees and stops you, then ON and Walk re
   assert.equal(stoppedActor(r.m.ctx), null);
 });
 
+test('walk with no line of sight: the rule lets you through and nothing stops you', () => {
+  const r = run();
+  toLit(r);
+  r.m.send('SEEN', { dist: 2, clear: false });
+  r.m.send('WALK');
+  r.s.until(r.m, 'lit');
+  assert.equal(r.m.ctx.stopped, null);
+  assert.ok(!r.seen.includes('stopped'));
+});
+
+test('213 counter-edit waits for the exit: lights stay OFF in the dark until EXIT', () => {
+  const r = run();
+  toDark(r);
+  r.s.advance(60000);
+  assert.equal(r.m.state, 'dark', 'no timer leaves the dark room');
+  assert.equal(r.m.ctx.lights, 'OFF');
+  assert.equal(r.m.send('EXIT'), true);
+  assert.equal(r.m.state, 'relit');
+  assert.equal(r.m.ctx.lights, 'ON');
+});
+
 // ---- input safety
 test('out-of-order and repeated events are ignored', () => {
   const r = run();
-  for (const e of ['SWAP', 'TRY', 'WALK', 'LIGHTS_OFF', 'SIGN', 'REPLAY']) assert.equal(r.m.send(e), false, e);
+  for (const e of ['SWAP', 'TRY', 'WALK', 'LIGHTS_OFF', 'SIGN', 'EXIT', 'SNEAK', 'AT_DESK', 'TRY_BUMP', 'REPLAY']) assert.equal(r.m.send(e), false, e);
   r.m.send('UNLOCK');
   assert.equal(r.m.send('UNLOCK'), false);
   r.s.until(r.m, 'scare');
   assert.equal(r.m.send('SWAP'), false); // no actions during the scare
-  r.s.until(r.m, 'ghost');
+  assert.equal(r.m.send('SCARE_DONE'), true); // completion events are accepted once, from timer or world
+  assert.equal(r.m.send('SCARE_DONE'), false);
   r.m.send('SWAP');
   assert.equal(r.m.send('SWAP'), false);
   assert.equal(r.m.ctx.tenant, GHOST);
@@ -155,46 +155,72 @@ test('out-of-order and repeated events are ignored', () => {
   assert.equal(r.m.send('TRY'), false);
   r.m.send('LIGHTS_OFF');
   assert.equal(r.m.send('LIGHTS_OFF'), false);
+  r.s.until(r.m, 'dark');
+  r.m.send('EXIT');
+  assert.equal(r.m.send('EXIT'), false);
   r.s.until(r.m, 'desk');
   assert.equal(r.m.send('SIGN'), true);
   assert.equal(r.m.send('SIGN'), false);
 });
 
+test('inspect: only in free states, only objects on the current floor, counted per run', () => {
+  const r = run();
+  assert.equal(r.m.send('INSPECT', { id: 'clock313' }), true);
+  assert.equal(r.m.send('INSPECT', { id: 'clock313' }), true);
+  assert.equal(r.m.ctx.inspected.clock313, 2);
+  assert.equal(r.m.send('INSPECT', { id: 'ledger' }), false, 'ledger is in the lobby');
+  assert.equal(r.m.send('INSPECT', { id: 'nope' }), false);
+  r.m.send('UNLOCK');
+  r.s.until(r.m, 'scare');
+  assert.equal(r.m.send('INSPECT', { id: 'bed' }), false, 'not during the scare');
+  r.m.send('REPLAY');
+  assert.deepEqual(r.m.ctx.inspected, {});
+  assert.deepEqual([...FREE].sort(), ['dark', 'desk', 'ghost', 'lit', 'locked', 'unlocking', 'writing']);
+});
+
 // ---- replay
 test('replay from any state restores the start and clears timers', () => {
-  const stops = ['unlocking', 'scare', 'trying', 'tryBumped', 'revenge', 'falling', 'landing', 'walking', 'stopped', 'sneaking', 'relit', 'descending', 'lobby', 'signing', 'outro', 'done'];
-  for (const stop of stops) {
+  const paths = {
+    unlocking: [], scare: [], trying: ['TRY'], tryBumped: ['TRY'], revenge: ['SWAP'], falling: ['SWAP'], landing: ['SWAP'],
+    walking: ['SWAP', 'lit', 'WALK'], stopped: ['SWAP', 'lit', 'WALK'], sneaking: ['SWAP', 'lit', 'LIGHTS_OFF'], dark: ['SWAP', 'lit', 'LIGHTS_OFF'],
+    creeping: ['SWAP', 'lit', 'LIGHTS_OFF', 'dark', 'SNEAK'], relit: ['SWAP', 'lit', 'LIGHTS_OFF', 'dark', 'EXIT'],
+    lobby: ['SWAP', 'lit', 'LIGHTS_OFF', 'dark', 'EXIT'], toDesk: ['SWAP', 'lit', 'LIGHTS_OFF', 'dark', 'EXIT', 'desk', 'SIGN'],
+    signing: ['SWAP', 'lit', 'LIGHTS_OFF', 'dark', 'EXIT', 'desk', 'SIGN'], outro: ['SWAP', 'lit', 'LIGHTS_OFF', 'dark', 'EXIT', 'desk', 'SIGN'],
+    done: ['SWAP', 'lit', 'LIGHTS_OFF', 'dark', 'EXIT', 'desk', 'SIGN'],
+  };
+  for (const [stop, steps] of Object.entries(paths)) {
     const r = run();
     r.m.send('UNLOCK');
-    r.s.until(r.m, 'ghost');
-    if (stop === 'trying' || stop === 'tryBumped') r.m.send('TRY');
-    else if (r.m.state === 'ghost' && !['unlocking', 'scare'].includes(stop)) r.m.send('SWAP');
-    if (!['unlocking', 'scare'].includes(stop)) {
-      r.s.until(r.m, stop === 'walking' || stop === 'stopped' ? 'lit' : stop);
-      if (stop === 'walking' || stop === 'stopped') { r.m.send('WALK'); r.s.until(r.m, stop); }
-      if (['sneaking', 'relit', 'descending', 'lobby', 'signing', 'outro', 'done'].includes(stop)) {
-        if (r.m.state === 'lit') { r.m.send('LIGHTS_OFF'); r.s.until(r.m, stop); }
+    if (stop !== 'unlocking') {
+      r.s.until(r.m, ['scare'].includes(stop) ? 'scare' : 'ghost');
+      for (const st of steps) {
+        if (/^[a-z]/.test(st)) { r.s.until(r.m, st); if (st === 'lit') r.m.send('SEEN', SEEN); } else r.m.send(st);
       }
-      if (['signing', 'outro', 'done'].includes(stop) && r.m.state === 'desk') { r.m.send('SIGN'); r.s.until(r.m, stop); }
-    } else {
-      const fresh = run();
-      fresh.m.send('UNLOCK');
-      fresh.s.until(fresh.m, stop);
-      fresh.m.send('REPLAY');
-      assert.equal(fresh.m.state, 'locked', stop);
-      assert.equal(fresh.s.size, 0, stop);
-      continue;
+      r.s.until(r.m, stop);
     }
     assert.equal(r.m.state, stop, `reached ${stop}`);
+    const runBefore = r.m.ctx.run;
     assert.equal(r.m.send('REPLAY'), true, stop);
     assert.equal(r.m.state, 'locked', stop);
-    assert.equal(r.s.size, 0, stop);
+    assert.equal(r.s.size, 0, `${stop}: no timers left`);
     const c = r.m.ctx;
-    assert.deepEqual([c.floor, c.tenant, c.tries, c.walks, c.lights, c.blocked, c.stopped, c.signed, c.clause3Visible, c.ghostVisible],
-      [3, PLAYER, 0, 0, 'ON', null, null, false, false, false], stop);
+    assert.equal(c.run, runBefore + 1);
+    assert.deepEqual([c.floor, c.tenant, c.tries, c.walks, c.lights, c.blocked, c.stopped, c.signed, c.clause3Visible, c.ghostVisible, c.doorOpen],
+      [3, PLAYER, 0, 0, 'ON', null, null, false, false, false, false], stop);
     r.s.advance(60000);
     assert.equal(r.m.state, 'locked', `${stop}: nothing restarts`);
   }
+});
+
+test('pause holds story timers and resume continues them', () => {
+  const r = run();
+  r.m.send('UNLOCK');
+  r.m.pause();
+  r.s.advance(10000);
+  assert.equal(r.m.state, 'unlocking');
+  r.m.resume();
+  r.s.advance(T.unlocking + 10);
+  assert.equal(r.m.state, 'writing');
 });
 
 // ---- reduced motion

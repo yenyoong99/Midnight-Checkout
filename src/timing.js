@@ -11,7 +11,7 @@ export const T = {
   holeOpen: 250, drop: 480, fadeOut: 400,
   land: 1100,
   walk2: 1100, stop2: 800,
-  lightsOff: 600, sneak: 2600, relit: 1400,
+  lightsOff: 600, ghostLeave: 1700, relit: 1400,
   descend: 1000, arrive: 1700, sign: 1600, leave: 1900, outro: 2600,
 };
 T.unlocking = T.doorSwing + T.doorHold;
@@ -22,4 +22,4 @@ T.bumped = Math.max(T.bounce, T.bumpWalk) + 150;
 T.revenge = CLAUSE3.length * T.typeChar + T.typeTail;
 T.falling = 700 + T.fadeOut + 50;
 T.writing2 = CLAUSE213.length * T.typeChar + T.typeTail;
-T.sneaking = T.lightsOff + T.sneak;
+T.sneaking = T.lightsOff + T.ghostLeave;

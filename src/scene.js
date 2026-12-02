@@ -1,24 +1,23 @@
 import * as THREE from 'three';
 import { T } from './timing.js';
-import { PLAYER, GHOST, blocksActor, ghostSees } from './rules.js';
-import { buildHotel, makeActor, makeBlobTexture, box, L, floorY, D3, D3_CX, D2, DF, HOLE } from './scene-build.js';
+import { CONFIG } from './config.js';
+import { PLAYER, GHOST } from './rules.js';
+import { buildHotel, makeActor, makeBlobTexture, makeFocusTexture, box, L, floorY, D3, D3_CX, D2, DF, HOLE } from './scene-build.js';
+import { objectsOn } from './world/objects.js';
+import { DECOR } from './world/layout.js';
+import { addHalloween } from './scene-halloween.js';
 
-const START3 = { [PLAYER]: [D3_CX, 3.4], [GHOST]: [4.72, 4.4] };
-const LANE = { [PLAYER]: 5.5, [GHOST]: 4.6 };
-const G2 = [1.8, 1.15];           // 213: ghost guards the door
-const LAND2 = [HOLE.x, HOLE.z];   // 213: where the player lands
-const OUTRO_GHOST = [4.6, 2.8];
-
-const YAW_DOOR = Math.PI;
-const YAW_CAMERA = Math.PI / 4;
+// The scene draws: actor x/z/yaw come from the world; vertical offsets, lights, doors, fades and camera live here.
 const AMB = { 3: 1.3, 2: 0.95, 1: 1.2 };
 const KEY = { 3: 1.0, 2: 0.7, 1: 0.9 };
+const DOOR_OF = { 3: D3, 2: D2, 1: DF };
 
 const lin = (t) => t;
 const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2);
 const easeOut = (t) => 1 - (1 - t) ** 3;
 const easeIn = (t) => t * t;
 const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const angleLerp = (a, b, t) => {
   let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
   if (d < -Math.PI) d += Math.PI * 2;
@@ -26,20 +25,22 @@ const angleLerp = (a, b, t) => {
 };
 
 function setOpacity(actor, o) {
+  if (actor.opacity === o) return;
+  actor.opacity = o;
   for (const m of actor.mats) { m.transparent = o < 1; m.opacity = o; }
   actor.blob.material.opacity = o;
 }
 
-export function createScene({ container, getScale, getOverlays = () => [] }) {
+export function createScene({ container, getScale, getOverlays = () => [], world, config = CONFIG }) {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'low-power' });
   } catch {
-    return { ok: false, update() {}, resize() {}, keyRects: () => ({}) };
+    return { ok: false, update() {}, resize() {}, frame() {}, pick: () => null, project: () => null, keyRects: () => ({}) };
   }
   renderer.setClearColor(0x151319);
   renderer.domElement.setAttribute('role', 'img');
-  renderer.domElement.setAttribute('aria-label', 'A miniature hotel: room 313, room 213 and the lobby');
+  renderer.domElement.setAttribute('aria-label', 'Hotel Midnight seen from above. Your character and the ghost are in the room.');
   container.appendChild(renderer.domElement);
   const fadeEl = document.createElement('div');
   fadeEl.className = 'fade';
@@ -54,6 +55,7 @@ export function createScene({ container, getScale, getOverlays = () => [] }) {
   camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
 
   const floors = buildHotel(scene);
+  const hw = addHalloween(floors);
 
   // ---- lights live at the root so their count never changes (no shader recompiles)
   const point = (color, x, y, z, dist, decay = 1.3) => { const l = new THREE.PointLight(color, 0, dist, decay); l.position.set(x, y, z); scene.add(l); return l; };
@@ -71,13 +73,21 @@ export function createScene({ container, getScale, getOverlays = () => [] }) {
     cold1: point(0xa8dbe8, 5.2, y1 + 1.5, 0.9, 10, 1.2),
   };
   const ghostGlow = point(0xbfd6ff, 0, 0, 0, 5, 1.5);
+  // one candle light per floor for the jack-o'-lanterns; `pump` is how lit each floor's candles are (0..1)
+  const pumpLights = {
+    3: point(0xff8a3a, DECOR.pumpkin313[0], 0.95, DECOR.pumpkin313[2], 3.2, 1.6),
+    2: point(0xff8a3a, DECOR.pumpkin213[0], y2 + 0.95, DECOR.pumpkin213[2], 3.2, 1.6),
+    1: point(0xff8a3a, 5.2, y1 + 0.6, 0.7, 4.5, 1.6),
+  };
+  const pump = { 3: 1, 2: 1, 1: 1 };
+  const PUMP = 2.4;
   const BASE = { lamp3: 9, cold3: 16, lamp2: 7, moon2: 2.4, chand1: 10, cold1: 2.5 };
   const SHADE = { on3: new THREE.Color(0xffd08a), on2: new THREE.Color(0xffcf86), off: new THREE.Color(0x3a3028) };
 
-  // ---- actors and debris
+  // ---- actors, debris, focus marker
   const blobTex = makeBlobTexture();
   const actors = { [PLAYER]: makeActor(PLAYER, blobTex), [GHOST]: makeActor(GHOST, blobTex) };
-  scene.add(actors[PLAYER].group, actors[GHOST].group);
+  for (const a of Object.values(actors)) { a.dy = 0; a.hopY = 0; a.phase = 0; a.opacity = 1; a.last = null; scene.add(a.group); }
   const debrisMat = L(0x4d3a37);
   const debris = [[-0.3, -0.3], [0.3, -0.25], [-0.25, 0.3], [0.3, 0.3]].map(([dx, dz]) => {
     const d = box(0.5, 0.04, 0.5, 0, { mat: debrisMat });
@@ -85,6 +95,11 @@ export function createScene({ container, getScale, getOverlays = () => [] }) {
     scene.add(d);
     return d;
   });
+  const markMat = new THREE.MeshBasicMaterial({ map: makeFocusTexture(), transparent: true, opacity: 0, depthWrite: false });
+  const mark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), markMat);
+  mark.rotation.x = -Math.PI / 2;
+  mark.renderOrder = 7;
+  scene.add(mark);
 
   // ---- role badges (313 only)
   const badges = {};
@@ -98,6 +113,7 @@ export function createScene({ container, getScale, getOverlays = () => [] }) {
     badges[k] = b;
   }
   let lastCtx = null;
+  let lastState = 'locked';
   let badgesOn = false;
   function applyBadges(ctx) {
     for (const k of [PLAYER, GHOST]) {
@@ -116,7 +132,6 @@ export function createScene({ container, getScale, getOverlays = () => [] }) {
     const s = getScale();
     anims.push({ t: -delay * s, dur: Math.max(1, dur * s), ease, update, done });
   };
-  // ramp numeric properties: [object, target, key = 'intensity']
   function ramp(pairs, dur, delay = 0, ease = easeInOut) {
     let from = null;
     tween({
@@ -131,62 +146,28 @@ export function createScene({ container, getScale, getOverlays = () => [] }) {
     let from = null;
     tween({ dur, delay, ease: easeInOut, update: (t) => { if (!from) from = mat.color.clone(); mat.color.lerpColors(from, color, t); } });
   }
-  // fade overlay for floor changes; skipped with reduced motion (no black blink)
   const fade = { v: 0 };
   function fadeTo(v, dur, delay = 0) {
     if (reducedNow()) { fade.v = 0; return; }
     ramp([[fade, v, 'v']], dur, delay, lin);
   }
   const eyes = (a, glow, body, dur, delay = 0) => {
-    const pairs = [[a.eyeMat, glow, 'emissiveIntensity'], ...a.bodyMats.map((m) => [m, body, 'emissiveIntensity'])];
-    ramp(pairs, dur, delay);
+    ramp([[a.eyeMat, glow, 'emissiveIntensity'], ...a.bodyMats.map((m) => [m, body, 'emissiveIntensity'])], dur, delay);
   };
-
-  // ---- placement helpers
-  let shownFloor = 3;
-  function place(a, floor, [x, z], yaw) {
-    a.baseY = floorY(floor);
-    a.group.position.set(x, a.baseY, z);
-    if (yaw !== undefined) a.group.rotation.y = yaw;
-  }
-  function walkPath(a, pts, dur, { delay = 0, ease = lin, face = true, bob = true, fadeOutZ = null, done } = {}) {
-    const start = [a.group.position.x, a.group.position.z];
-    const all = [start, ...pts];
-    const lens = [];
-    let total = 0;
-    for (let i = 1; i < all.length; i++) { const l = Math.hypot(all[i][0] - all[i - 1][0], all[i][1] - all[i - 1][1]); lens.push(l); total += l; }
-    if (total < 1e-6) { done?.(); return; }
-    a.walking = true;
-    tween({
-      delay, dur, ease,
-      update: (t) => {
-        let d = t * total, i = 0;
-        while (i < lens.length - 1 && d > lens[i]) { d -= lens[i]; i++; }
-        const k = lens[i] ? Math.min(1, d / lens[i]) : 1;
-        const p0 = all[i], p1 = all[i + 1];
-        a.group.position.x = lerp(p0[0], p1[0], k);
-        a.group.position.z = lerp(p0[1], p1[1], k);
-        if (face) a.group.rotation.y = Math.atan2(p1[0] - p0[0], p1[1] - p0[1]);
-        if (bob) a.inner.position.y = Math.abs(Math.sin(t * total * 2.6)) * 0.08;
-        if (fadeOutZ !== null) setOpacity(a, 1 - Math.min(1, Math.max(0, (fadeOutZ - a.group.position.z) / 1.2)));
-      },
-      done: () => { a.walking = false; a.inner.position.y = 0; done?.(); },
-    });
-  }
-  function turnTo(a, yaw, dur, delay = 0) {
-    let y0 = null;
-    tween({ delay, dur, ease: easeOut, update: (t) => { if (y0 === null) y0 = a.group.rotation.y; a.group.rotation.y = angleLerp(y0, yaw, t); } });
-  }
-  function hop(a, dur = 300) { tween({ dur, ease: easeOut, update: (t) => { a.inner.position.y = Math.sin(t * Math.PI) * 0.18; } }); }
+  function hop(a, dur = 300) { tween({ dur, ease: easeOut, update: (t) => { a.hopY = Math.sin(t * Math.PI) * 0.18; }, done: () => { a.hopY = 0; } }); }
   function squash(a, dur, amount = 0.12) {
     tween({ dur, ease: easeOut, update: (t) => { const s = Math.sin(t * Math.PI); a.inner.scale.set(1 + amount * s, 1 - amount * 0.8 * s, 1 + amount * s); }, done: () => a.inner.scale.set(1, 1, 1) });
   }
   function swing(hinge, to, dur, delay = 0, ease = easeInOut) { ramp([[hinge.rotation, to, 'y']], dur, delay, ease); }
 
+  // ---- floors
+  let shownFloor = 3;
+  let tower = false;
   function showFloors(list) {
+    tower = list.length > 1;
     for (const f of [3, 2, 1]) floors[f].group.visible = list.includes(f);
-    floors[3].base.visible = list.length === 1;
-    floors[2].base.visible = list.length === 1;
+    floors[3].base.visible = !tower;
+    floors[2].base.visible = !tower;
   }
   function lightsOnly(f) {
     for (const k of Object.keys(lights)) lights[k].intensity = 0;
@@ -200,10 +181,12 @@ export function createScene({ container, getScale, getOverlays = () => [] }) {
     shownFloor = f;
     showFloors([f]);
     lightsOnly(f);
-    cameraTo(f, { from: 1.6, tau: 320 });
+    cam.floor = f;
+    computeBase();
+    cam.dropFrom = reducedNow() ? 0 : 1.6; // start a little higher, then ease down to the new floor
   }
 
-  // ---- reset
+  // ---- reset (positions come from the world)
   function resetAll() {
     anims = [];
     fade.v = 0;
@@ -218,23 +201,29 @@ export function createScene({ container, getScale, getOverlays = () => [] }) {
     f1.bell.position.y = 1.06;
     for (const d of debris) { d.visible = false; d.rotation.set(0, 0, 0); }
     ghostGlow.intensity = 0;
-    for (const k of [PLAYER, GHOST]) {
-      const a = actors[k];
-      place(a, 3, START3[k], k === PLAYER ? YAW_DOOR : YAW_CAMERA);
-      a.group.visible = true;
-      a.inner.position.y = 0;
+    Object.assign(pump, { 3: 1, 2: 1, 1: 1 });
+    hw.paperBats[1].rotation.z = 0;
+    hw.pumpkins[2][0].group.rotation.y = Math.PI;
+    hw.pumpkins[1].forEach((p) => { p.group.rotation.y = 0; });
+    hw.candy.visible = true;
+    for (const a of Object.values(actors)) {
+      a.dy = 0; a.hopY = 0; a.last = null;
+      a.inner.position.set(0, 0, 0);
       a.inner.scale.set(1, 1, 1);
-      a.walking = false;
+      a.opacity = -1;
       setOpacity(a, 1);
       a.eyeMat.emissiveIntensity = 0;
       a.bodyMats.forEach((m) => { m.emissiveIntensity = 1; });
     }
-    actors[GHOST].group.visible = false;
     feetStart = performance.now();
     shownFloor = 3;
     showFloors([3]);
     lightsOnly(3);
-    cameraTo(3, { snap: true });
+    cam.floor = 3;
+    cam.zoom = 1;
+    cam.dropFrom = 0;
+    cam.snap = true;
+    computeBase();
   }
 
   // ---- Room 313
@@ -245,73 +234,28 @@ export function createScene({ container, getScale, getOverlays = () => [] }) {
   }
   function scareDark() {
     const g = actors[GHOST];
-    place(g, 3, START3[GHOST], YAW_CAMERA);
-    g.group.visible = true;
-    setOpacity(g, 1);
     g.bodyMats.forEach((m) => { m.emissiveIntensity = 0.05; });
-    ramp([[ambient, 0.2], [key, 0.08], [lights.lamp3, 0.8], [lights.cold3, 3]], 400);
+    ramp([[ambient, 0.2], [key, 0.08], [lights.lamp3, 0.8], [lights.cold3, 3], [pump, 0.12, 3]], 400);
     eyes(g, 1.6, 0.05, 300, 100);
   }
   function scareRecover() {
     const g = actors[GHOST], p = actors[PLAYER];
-    ramp([[ambient, AMB[3]], [key, KEY[3]], [lights.lamp3, BASE.lamp3], [lights.cold3, BASE.cold3]], 600);
+    ramp([[ambient, AMB[3]], [key, KEY[3]], [lights.lamp3, BASE.lamp3], [lights.cold3, BASE.cold3], [pump, 1, 3]], 600);
+    hw.paperBats[1].rotation.z = Math.PI; // one paper bat has turned upside down while it was dark
     eyes(g, 0, 1, 600);
-    ghostGlow.position.set(START3[GHOST][0] + 0.4, 1.5, START3[GHOST][1] + 0.8);
     ramp([[ghostGlow, 4]], 600);
-    turnTo(p, YAW_CAMERA, 300);
     hop(p);
   }
-  function bounceFx(a, dur) {
+  function bounceFx(k, dur) {
     const bm = floors[3].barrierMat;
     tween({ dur, ease: easeOut, update: (t) => { bm.opacity = 0.8 * Math.sin(t * Math.PI); } });
-    squash(a, dur);
-  }
-  function tryWalk(ctx) {
-    const k = ctx.tenant;
-    if (!blocksActor(ctx, k)) return;
-    turnTo(actors[k], YAW_DOOR, 300);
-    walkPath(actors[k], [[actors[k].group.position.x, 0.62]], T.tryWalk, { ease: easeInOut, face: false });
-  }
-  function tryBounce(ctx) {
-    const k = ctx.blocked ?? ctx.tenant;
-    const a = actors[k];
-    bounceFx(a, T.tryBounce);
-    walkPath(a, [START3[k]], T.tryBounce, { ease: easeOut, face: false });
-    turnTo(a, YAW_CAMERA, T.tryBounce * 0.5, T.tryBounce * 0.5);
+    squash(actors[k], dur);
   }
   function swapSigs() {
     for (const b of Object.values(badges)) { b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); }
-    for (const k of [PLAYER, GHOST]) {
-      const a = actors[k];
-      let x0 = null, y0 = null;
-      tween({
-        delay: 250, dur: T.swap - 250, ease: easeInOut,
-        update: (t) => {
-          if (x0 === null) { x0 = a.group.position.x; y0 = a.group.rotation.y; }
-          a.group.rotation.y = angleLerp(y0, YAW_DOOR, t);
-          a.group.position.x = lerp(x0, LANE[k], t);
-        },
-      });
-    }
-  }
-  function escaping(ctx) {
-    for (const k of [PLAYER, GHOST]) if (blocksActor(ctx, k)) walkPath(actors[k], [[LANE[k], 0.62]], T.ghostWalk, { ease: easeInOut, face: false });
-  }
-  function bumped(ctx) {
-    for (const k of [PLAYER, GHOST]) {
-      const a = actors[k];
-      if (blocksActor(ctx, k)) {
-        bounceFx(a, T.bounce);
-        walkPath(a, [[LANE[k], 2.8]], T.bounce, { ease: easeOut, face: false });
-      } else {
-        // the LANDLORD heads for the open door...
-        walkPath(a, [[HOLE.x, HOLE.z]], T.bumpWalk, { delay: 200, face: false });
-      }
-    }
   }
   function revenge() {
     const p = actors[PLAYER];
-    turnTo(p, YAW_CAMERA, 250, 150);
     ramp([[floors[3].crackMat, 1, 'opacity']], T.revenge * 0.85, 0, easeIn);
     for (const d of debris) {
       const [dx, dz] = d.userData.offset;
@@ -337,10 +281,7 @@ export function createScene({ container, getScale, getOverlays = () => [] }) {
     debris.forEach((d, i) => {
       tween({ delay: 40 * i, dur: 500, ease: easeIn, update: (t) => { d.position.y = 0.004 - 1.8 * t; d.rotation.x = t * (1 + i * 0.4); } });
     });
-    tween({
-      delay: 120, dur: T.drop, ease: easeIn,
-      update: (t) => { p.group.position.y = p.baseY - 2.6 * t; p.inner.scale.set(1 - 0.1 * t, 1 + 0.15 * t, 1 - 0.1 * t); },
-    });
+    tween({ delay: 120, dur: T.drop, ease: easeIn, update: (t) => { p.dy = -2.6 * t; p.inner.scale.set(1 - 0.1 * t, 1 + 0.15 * t, 1 - 0.1 * t); } });
     fadeTo(1, T.fadeOut, 700);
   }
 
@@ -348,19 +289,14 @@ export function createScene({ container, getScale, getOverlays = () => [] }) {
   function landing() {
     const f2 = floors[2], p = actors[PLAYER], g = actors[GHOST];
     switchFloor(2);
-    place(g, 2, G2, YAW_CAMERA);
-    g.group.visible = true;
-    setOpacity(g, 1);
     g.eyeMat.emissiveIntensity = 0;
     g.bodyMats.forEach((m) => { m.emissiveIntensity = 1; });
-    ghostGlow.position.set(G2[0] + 0.5, floorY(2) + 1.5, G2[1] + 0.9);
     ghostGlow.intensity = 3;
-    place(p, 2, LAND2, YAW_CAMERA);
     p.inner.scale.set(1, 1, 1);
-    p.group.position.y = p.baseY + 3.4;
+    p.dy = 3.4;
     f2.shade.color.copy(SHADE.on2);
     fadeTo(0, 450, 100);
-    tween({ delay: 150, dur: 420, ease: easeIn, update: (t) => { p.group.position.y = p.baseY + 3.4 * (1 - t); }, done: () => squash(p, 260, 0.2) });
+    tween({ delay: 150, dur: 420, ease: easeIn, update: (t) => { p.dy = 3.4 * (1 - t); }, done: () => { p.dy = 0; squash(p, 260, 0.2); } });
     debris.forEach((d, i) => {
       const [dx, dz] = d.userData.offset;
       const x = HOLE.x + dx * 2.4, z = HOLE.z + dz * 2.4;
@@ -369,45 +305,30 @@ export function createScene({ container, getScale, getOverlays = () => [] }) {
       tween({ delay: 200 + 60 * i, dur: 420, ease: easeIn, update: (t) => { d.position.set(x, floorY(2) + 3.2 * (1 - t) + 0.004, z); } });
     });
   }
-  function walking2(ctx) {
-    const p = actors[PLAYER], g = actors[GHOST];
-    walkPath(p, [[4.6, 1.5], [3.9, 1.35]], T.walk2);
-    if (ghostSees(ctx)) {
-      walkPath(g, [[3.0, 1.35]], T.walk2 * 0.55, { delay: T.walk2 * 0.4, ease: easeOut, bob: false });
-      eyes(g, 1.4, 1, 300, T.walk2 * 0.4);
-    }
-  }
+  const walking2 = () => eyes(actors[GHOST], 1.4, 1, 300, 300);
   function stopped2() {
-    const p = actors[PLAYER], g = actors[GHOST];
-    squash(p, T.stop2);
-    walkPath(p, [LAND2], T.stop2, { ease: easeOut, face: false, bob: false });
-    turnTo(p, YAW_CAMERA, 250, T.stop2 - 250);
-    walkPath(g, [G2], T.stop2, { ease: easeInOut, bob: false });
-    turnTo(g, YAW_CAMERA, 250, T.stop2 - 250);
-    eyes(g, 0, 1, 400, T.stop2 - 400);
+    squash(actors[PLAYER], T.stop2);
+    eyes(actors[GHOST], 0, 1, 400, T.stop2 - 400);
   }
-  function sneaking(ctx) {
+  function sneaking() {
     const f2 = floors[2], p = actors[PLAYER], g = actors[GHOST];
-    ramp([[lights.lamp2, 0], [ambient, 0.28], [key, 0.1], [ghostGlow, 0.5], [lights.moon2, 3.2]], T.lightsOff);
+    ramp([[lights.lamp2, 0], [ambient, 0.28], [key, 0.1], [ghostGlow, 0.5], [lights.moon2, 3.2], [pump, 0, 2]], T.lightsOff);
     shadeTo(f2.shade, SHADE.off, T.lightsOff);
     eyes(g, 1.7, 0.04, T.lightsOff);
     ramp(p.bodyMats.map((m) => [m, 0.55, 'emissiveIntensity']), T.lightsOff);
-    if (!ghostSees(ctx)) {
-      // blind, it drifts to where it last saw you; you slip along the back wall
-      walkPath(g, [[3.0, 2.6], [5.0, 3.2]], 2200, { delay: 300, ease: easeInOut, bob: false });
-      walkPath(p, [[4.4, 0.7], [D2.x0 + 0.8, 0.6]], 2400, { delay: 450 });
-      swing(f2.hinge, -Math.PI / 2, 600, T.sneaking - 700);
-      ramp([[f2.spillMat, 0.6, 'opacity'], [f2.porchMat, 0.5, 'opacity']], 600, T.sneaking - 700);
-    }
+  }
+  function darkDoor() {
+    const f2 = floors[2];
+    hw.pumpkins[2][0].group.rotation.y = 0; // in the dark, the jack-o'-lantern on the chair turns to face the room
+    swing(f2.hinge, -Math.PI / 2, 600);
+    ramp([[f2.spillMat, 0.6, 'opacity'], [f2.porchMat, 0.5, 'opacity']], 600);
   }
   function relit() {
     const f2 = floors[2], p = actors[PLAYER], g = actors[GHOST];
-    walkPath(p, [[D2.x0 + 0.8, -1.4]], 700, { fadeOutZ: -0.1 });
-    ramp([[lights.lamp2, BASE.lamp2], [ambient, AMB[2]], [key, KEY[2]], [lights.moon2, BASE.moon2], [ghostGlow, 3]], 400, 350);
+    ramp([[lights.lamp2, BASE.lamp2], [ambient, AMB[2]], [key, KEY[2]], [lights.moon2, BASE.moon2], [ghostGlow, 3], [pump, 1, 2]], 400, 350);
     shadeTo(f2.shade, SHADE.on2, 400, 350);
     eyes(g, 0, 1, 400, 350);
     ramp(p.bodyMats.map((m) => [m, 1, 'emissiveIntensity']), 400, 350);
-    walkPath(g, [[2.2, 1.0]], 450, { delay: 400, ease: easeIn, bob: false, done: () => turnTo(g, YAW_CAMERA, 300, 200) });
     swing(f2.hinge, 0, 180, 800, easeIn);
     ramp([[f2.spillMat, 0, 'opacity'], [f2.porchMat, 0, 'opacity']], 300, 800);
   }
@@ -416,60 +337,54 @@ export function createScene({ container, getScale, getOverlays = () => [] }) {
   function arriveLobby() {
     const f1 = floors[1], p = actors[PLAYER];
     switchFloor(1);
-    actors[GHOST].group.visible = false;
     ghostGlow.intensity = 0;
     for (const d of debris) d.visible = false;
-    place(p, 1, [1.1, -0.4], 0);
-    setOpacity(p, 1);
     p.bodyMats.forEach((m) => { m.emissiveIntensity = 1; });
     f1.stairHinge.rotation.y = -Math.PI / 2;
     fadeTo(0, 450, 50);
-    walkPath(p, [[1.1, 1.0], [2.95, 2.6], [2.95, 4.0]], T.arrive - 250, { done: () => turnTo(p, -Math.PI / 2, 200) });
     swing(f1.stairHinge, 0, 300, 900);
   }
   function ringBell() {
     const b = floors[1].bell;
+    // both jack-o'-lanterns turn to watch the front door
+    hw.pumpkins[1].forEach((p) => { const [x, , z] = [p.group.position.x, 0, p.group.position.z]; ramp([[p.group.rotation, Math.atan2(5.2 - x, -z), 'y']], 900, 300); });
     tween({ dur: 400, update: (t) => { b.position.y = 1.06 + Math.sin(t * Math.PI) * 0.05; } });
   }
   function leaveLobby() {
-    const f1 = floors[1], p = actors[PLAYER];
+    const f1 = floors[1];
+    hw.candy.visible = false;
     swing(f1.hinge, -Math.PI / 2, 700);
     ramp([[lights.cold1, 14], [f1.spillMat, 0.85, 'opacity'], [f1.porchMat, 0.75, 'opacity']], 900);
-    walkPath(p, [[5.2, 2.2], [5.2, -1.6]], 1700, { delay: 200, fadeOutZ: -0.2 });
   }
   function outro() {
     const g = actors[GHOST];
     showFloors([3, 2, 1]);
-    // the ghost stays in 313 as its TENANT, eyes on you
-    place(g, 3, OUTRO_GHOST, YAW_CAMERA);
-    g.group.visible = true;
-    setOpacity(g, 1);
-    ghostGlow.position.set(OUTRO_GHOST[0] + 0.4, 1.5, OUTRO_GHOST[1] + 0.8);
     ramp([[lights.lamp3, 5], [lights.cold3, 10], [lights.lamp2, BASE.lamp2], [lights.moon2, BASE.moon2], [ghostGlow, 3], [ambient, 1.1]], 900);
     floors[2].shade.color.copy(SHADE.on2);
     eyes(g, 1.3, 0.6, 900, 400);
-    cameraTo('tower', { tau: 520 });
+    cam.floor = 'tower';
+    computeBase();
   }
 
   function update({ state, ctx, prev }) {
     lastCtx = ctx;
+    lastState = state;
     badgesOn = ['writing', 'ghost', 'trying', 'tryBumped', 'swapping', 'escaping', 'bumped'].includes(state);
     switch (state) {
       case 'locked': resetAll(); break;
       case 'unlocking': openDoor3(); break;
       case 'scare': scareDark(); break;
       case 'ghost': if (prev === 'scare') scareRecover(); break;
-      case 'trying': tryWalk(ctx); break;
-      case 'tryBumped': tryBounce(ctx); break;
+      case 'tryBumped': bounceFx(ctx.blocked ?? ctx.tenant, T.tryBounce); break;
       case 'swapping': swapSigs(); break;
-      case 'escaping': escaping(ctx); break;
-      case 'bumped': bumped(ctx); break;
+      case 'bumped': bounceFx(ctx.blocked ?? ctx.tenant, T.bounce); break;
       case 'revenge': revenge(); break;
       case 'falling': falling(); break;
       case 'landing': landing(); break;
-      case 'walking': walking2(ctx); break;
+      case 'walking': walking2(); break;
       case 'stopped': stopped2(); break;
-      case 'sneaking': sneaking(ctx); break;
+      case 'sneaking': sneaking(); break;
+      case 'dark': darkDoor(); break;
       case 'relit': relit(); break;
       case 'descending': fadeTo(1, 400); break;
       case 'lobby': arriveLobby(); break;
@@ -481,32 +396,31 @@ export function createScene({ container, getScale, getOverlays = () => [] }) {
     applyBadges(ctx);
   }
 
-  // ---- camera fit into the area not covered by the lease panel or the top bar
+  // ---- camera: fit the room into the area the lease and top bar leave free, then follow the player inside it
   const view = { l: -5, r: 5, t: 5, b: -5 };
-  let goal = null;
-  let camFloor = 3;
-  let tau = 120;
-  let snap = true;
-  let size = { w: 0, h: 0 };
+  const cam = { floor: 3, zoom: 1, snap: true, dropFrom: 0, base: null };
+  let size = { w: 0, h: 0, rw: 1, rh: 1 };
   const tmp = new THREE.Vector3();
   const ROOM_PTS = [
     [0, 3.1, 0], [7, 3.1, 0], [0, 3.1, 7], [7, 0, 7], [0, 0, 7], [7, 0, 0],
     [D3.x0 - 1.8, 0, -2.6], [D3.x1, 0, -2.6], [D3_CX, 3.0, 4.4], [-0.4, -0.7, 8], [7.4, -0.7, 8], [-0.4, -0.7, -1], [7.4, -0.7, -1],
   ];
+  const toCam = (x, y, z) => { tmp.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); return [tmp.x, tmp.y]; };
   function boundsPts() {
-    if (camFloor === 'tower') return [...ROOM_PTS.filter((p) => p[1] > 0).map(([x, y, z]) => [x, y, z]), ...ROOM_PTS.map(([x, y, z]) => [x, y + floorY(1), z])];
-    return ROOM_PTS.map(([x, y, z]) => [x, y + floorY(camFloor), z]);
+    if (cam.floor === 'tower') return [...ROOM_PTS.filter((p) => p[1] > 0), ...ROOM_PTS.map(([x, y, z]) => [x, y + floorY(1), z])];
+    return ROOM_PTS.map(([x, y, z]) => [x, y + floorY(cam.floor), z]);
   }
-  function computeGoal() {
+  function computeBase() {
     const { w: W, h: H } = size;
+    if (!W || !H) return;
     let x0 = Infinity, x1 = -Infinity, ya = Infinity, yb = -Infinity;
     for (const [x, y, z] of boundsPts()) {
-      tmp.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
-      x0 = Math.min(x0, tmp.x); x1 = Math.max(x1, tmp.x); ya = Math.min(ya, tmp.y); yb = Math.max(yb, tmp.y);
+      const [cx, cy] = toCam(x, y, z);
+      x0 = Math.min(x0, cx); x1 = Math.max(x1, cx); ya = Math.min(ya, cy); yb = Math.max(yb, cy);
     }
     const pad = 0.3;
     x0 -= pad; x1 += pad; ya -= pad; yb += pad;
-    const bw = x1 - x0, bh = yb - ya, rcx = (x0 + x1) / 2, rcy = (ya + yb) / 2;
+    const bw = x1 - x0, bh = yb - ya;
     const TOP = 44, GAP = 12, BOT = 8;
     const cands = [];
     const overlays = getOverlays().filter((o) => o.right > o.left && o.bottom > o.top);
@@ -522,67 +436,139 @@ export function createScene({ container, getScale, getOverlays = () => [] }) {
       if (!best || s < best.s) best = { s, c };
     }
     if (!best) best = { s: Math.max(bw / W, bh / H), c: { x: 0, y: 0, w: W, h: H } };
-    const { s, c } = best;
-    const ccx = rcx - (c.x + c.w / 2 - W / 2) * s;
-    const ccy = rcy + (c.y + c.h / 2 - H / 2) * s;
-    goal = { l: ccx - (W / 2) * s, r: ccx + (W / 2) * s, t: ccy + (H / 2) * s, b: ccy - (H / 2) * s };
+    cam.base = { s: best.s, c: best.c, room: { x0, x1, y0: ya, y1: yb } };
   }
-  function cameraTo(f, { snap: sn = false, from = 0, tau: tt = 120 } = {}) {
-    camFloor = f;
-    tau = tt;
-    computeGoal();
-    if (sn || reducedNow()) { Object.assign(view, goal); snap = true; return; }
-    if (from) { Object.assign(view, goal); view.t += from; view.b += from; }
+  // camera view for a free-area centre (fx, fy) in camera space at scale s (world units per css px)
+  function viewAt(fx, fy, s) {
+    const { c } = cam.base;
+    const { w: W, h: H } = size;
+    const ccx = fx - (c.x + c.w / 2 - W / 2) * s;
+    const ccy = fy + (c.y + c.h / 2 - H / 2) * s;
+    return { l: ccx - (W / 2) * s, r: ccx + (W / 2) * s, t: ccy + (H / 2) * s, b: ccy - (H / 2) * s };
+  }
+  // points that must stay inside the free area: the door, and every actor on this floor (with badge room)
+  function mustSee() {
+    const pts = [];
+    const f = cam.floor;
+    const d = DOOR_OF[f];
+    const y = floorY(f);
+    for (const [x, yy] of [[d.x0, 0], [d.x1, 0], [d.x0, d.h], [d.x1, d.h]]) pts.push(toCam(x, y + yy, 0));
+    for (const k of [PLAYER, GHOST]) {
+      const b = world.bodies[k], a = actors[k];
+      if (!a.group.visible || b.floor !== f || b.z < -0.3) continue;
+      for (const [dx, dz] of [[-0.4, -0.4], [0.4, 0.4], [0.4, -0.4], [-0.4, 0.4]]) for (const yy of [0, a.size.hy + 0.45]) pts.push(toCam(b.x + dx, y + yy, b.z + dz));
+    }
+    return pts;
+  }
+  function goalView() {
+    const base = cam.base;
+    if (!base) return null;
+    const { room } = base;
+    const fit = viewAt((room.x0 + room.x1) / 2, (room.y0 + room.y1) / 2, base.s);
+    if (cam.floor === 'tower' || reducedNow()) return fit;
+    const p = world.bodies[PLAYER];
+    const want = lastState === 'scare' ? config.camera.scareZoom : config.camera.zoom;
+    const [px, py] = toCam(p.x, floorY(cam.floor) + 0.7, p.z);
+    const pts = mustSee();
+    for (let Z = want; Z > 1.001; Z -= 0.04) {
+      const s = base.s / Z, { c } = base;
+      const Vw = c.w * s, Vh = c.h * s, m = config.camera.margin * s;
+      let [lx, hx] = Vw >= room.x1 - room.x0 ? [(room.x0 + room.x1) / 2, (room.x0 + room.x1) / 2] : [room.x0 + Vw / 2, room.x1 - Vw / 2];
+      let [ly, hy] = Vh >= room.y1 - room.y0 ? [(room.y0 + room.y1) / 2, (room.y0 + room.y1) / 2] : [room.y0 + Vh / 2, room.y1 - Vh / 2];
+      if (lastState === 'scare') { lx = -Infinity; hx = Infinity; ly = -Infinity; hy = Infinity; } // cinematic: centre on the player
+      for (const [x, y] of pts) {
+        lx = Math.max(lx, x - Vw / 2 + m); hx = Math.min(hx, x + Vw / 2 - m);
+        ly = Math.max(ly, y - Vh / 2 + m); hy = Math.min(hy, y + Vh / 2 - m);
+      }
+      if (lx > hx + 1e-6 || ly > hy + 1e-6) continue;
+      return viewAt(clamp(px, lx, hx), clamp(py, ly, hy), s);
+    }
+    return fit;
   }
   const applyView = () => {
-    camera.left = view.l; camera.right = view.r; camera.top = view.t; camera.bottom = view.b;
+    // snap to whole render pixels so the pixel art does not shimmer while the camera moves
+    const ux = (view.r - view.l) / size.rw, uy = (view.t - view.b) / size.rh;
+    const l = Math.round(view.l / ux) * ux, t = Math.round(view.t / uy) * uy;
+    camera.left = l; camera.right = l + (view.r - view.l); camera.top = t; camera.bottom = t - (view.t - view.b);
     camera.updateProjectionMatrix();
   };
   function resize() {
     const r = container.getBoundingClientRect();
     const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
     if (w !== size.w || h !== size.h) {
-      size = { w, h };
-      const pix = Math.min(6, Math.max(2, Math.round(Math.max(w, h) / 430)));
+      const cfg = config.render.pixel;
+      const pix = typeof cfg === 'number' ? cfg : Math.min(6, Math.max(2, Math.round(Math.max(w, h) / 430)));
+      const rw = Math.max(1, Math.floor(w / pix)), rh = Math.max(1, Math.floor(h / pix));
+      size = { w, h, rw, rh };
       renderer.setPixelRatio(1);
-      renderer.setSize(Math.max(1, Math.floor(w / pix)), Math.max(1, Math.floor(h / pix)), false);
-      snap = true;
+      renderer.setSize(rw, rh, false);
+      cam.snap = true;
     }
-    computeGoal();
+    computeBase();
   }
+
+  // ---- picking and projection (css px relative to the container)
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const hitBox = new THREE.Box3();
+  const hitPt = new THREE.Vector3();
+  function pick(clientX, clientY) {
+    const r = container.getBoundingClientRect();
+    ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    const y0 = floorY(shownFloor);
+    let id = null, best = Infinity;
+    for (const o of objectsOn(shownFloor)) {
+      const [x0, z0, x1, z1] = o.rect;
+      hitBox.min.set(x0 - 0.05, y0 + o.y[0], z0 - 0.05);
+      hitBox.max.set(x1 + 0.05, y0 + o.y[1], z1 + 0.05);
+      if (raycaster.ray.intersectBox(hitBox, hitPt)) {
+        const d = hitPt.distanceTo(raycaster.ray.origin);
+        if (d < best) { best = d; id = o.id; }
+      }
+    }
+    const t = (y0 - raycaster.ray.origin.y) / raycaster.ray.direction.y;
+    if (!Number.isFinite(t)) return null;
+    hitPt.copy(raycaster.ray.direction).multiplyScalar(t).add(raycaster.ray.origin);
+    return { x: hitPt.x, z: hitPt.z, id };
+  }
+  function project(x, y, z) {
+    tmp.set(x, y, z).project(camera);
+    return { x: (tmp.x * 0.5 + 0.5) * size.w, y: (-tmp.y * 0.5 + 0.5) * size.h };
+  }
+  function projectBox(cx, cy0, cz, hx, hy, hz) {
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [cy0, cy0 + hy]) {
+      const p = project(cx + sx * hx, y, cz + sz * hz);
+      l = Math.min(l, p.x); r = Math.max(r, p.x); t = Math.min(t, p.y); b = Math.max(b, p.y);
+    }
+    return { left: l, top: t, right: r, bottom: b };
+  }
+  function keyRects() {
+    const d = DOOR_OF[shownFloor];
+    const out = { door: projectBox((d.x0 + d.x1) / 2, floorY(shownFloor), 0, (d.x1 - d.x0) / 2, d.h, 0.05) };
+    for (const k of [PLAYER, GHOST]) {
+      const a = actors[k], b = world.bodies[k];
+      if (!a.group.visible || b.floor !== shownFloor || a.opacity < 0.5 || a.dy < -0.3) continue;
+      out[k] = projectBox(b.x, floorY(b.floor), b.z, a.size.hx, a.size.hy, a.size.hz);
+    }
+    return out;
+  }
+  const focusAnchor = () => {
+    const o = world.focus;
+    if (!o) return null;
+    const [x0, z0, x1, z1] = o.rect;
+    return project((x0 + x1) / 2, floorY(o.floor) + o.y[1] + 0.15, (z0 + z1) / 2);
+  };
+
   new ResizeObserver(resize).observe(container);
   resize();
   let feetStart = performance.now();
   resetAll();
 
-  // ---- key objects in css pixels, for visibility checks
-  function projectBox(cx, cy0, cz, hx, hy, hz) {
-    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [cy0, cy0 + hy]) {
-      tmp.set(cx + sx * hx, y, cz + sz * hz).project(camera);
-      const X = (tmp.x * 0.5 + 0.5) * size.w, Y = (-tmp.y * 0.5 + 0.5) * size.h;
-      l = Math.min(l, X); r = Math.max(r, X); t = Math.min(t, Y); b = Math.max(b, Y);
-    }
-    return { left: l, top: t, right: r, bottom: b };
-  }
-  function keyRects() {
-    const d = { 3: D3, 2: D2, 1: DF }[shownFloor];
-    const out = { door: projectBox((d.x0 + d.x1) / 2, floorY(shownFloor), 0, (d.x1 - d.x0) / 2, d.h, 0.05) };
-    for (const k of [PLAYER, GHOST]) {
-      const a = actors[k];
-      const onFloor = Math.abs(a.baseY - floorY(shownFloor)) < 0.01;
-      if (!a.group.visible || !onFloor || a.mats[1].opacity < 0.5 || a.group.position.y < a.baseY - 0.3) continue;
-      const p = a.group.position;
-      out[k] = projectBox(p.x, a.baseY, p.z, a.size.hx, a.size.hy, a.size.hz);
-    }
-    return out;
-  }
-
-  // ---- loop
-  let last = performance.now();
-  function frame(now) {
-    const dt = Math.min(50, now - last);
-    last = now;
+  // ---- per-frame (driven by main's loop after world.step)
+  function frame(dtMs, now) {
+    const dt = Math.min(50, dtMs);
     for (const a of anims.slice()) {
       a.t += dt;
       if (a.t < 0) continue;
@@ -591,8 +577,52 @@ export function createScene({ container, getScale, getOverlays = () => [] }) {
       if (p >= 1) { anims = anims.filter((x) => x !== a); a.done?.(); }
     }
     const still = !reducedNow();
-    const g = actors[GHOST];
-    if (still && g.group.visible && !g.walking) g.inner.position.y = Math.sin(now / 1000 * 2.2) * 0.05 + 0.05;
+
+    // actors from world bodies
+    for (const k of [PLAYER, GHOST]) {
+      const a = actors[k], b = world.bodies[k];
+      const jumped = !a.last || a.last.floor !== b.floor || Math.hypot(b.x - a.last.x, b.z - a.last.z) > 1.5;
+      a.baseY = floorY(b.floor);
+      a.group.position.set(b.x, a.baseY + a.dy, b.z);
+      a.group.rotation.y = jumped || !still ? b.yaw : angleLerp(a.group.rotation.y, b.yaw, 1 - Math.exp(-dt / 70));
+      a.group.visible = b.present && floors[b.floor].group.visible;
+      let bob = 0;
+      if (k === PLAYER && b.speed > 0.15 && still) { a.phase += b.speed * dt * 0.0026 * Math.PI; bob = Math.abs(Math.sin(a.phase)) * 0.07; }
+      if (k === GHOST && still) bob = Math.sin(now / 1000 * 2.2) * 0.05 + 0.05;
+      a.inner.position.y = a.hopY + bob;
+      // walking out through a doorway fades you out
+      setOpacity(a, b.z < -0.1 ? clamp(1 - (-0.1 - b.z) / 1.1, 0, 1) : 1);
+      a.last = { x: b.x, z: b.z, floor: b.floor };
+    }
+    // candles and jack-o'-lanterns: a soft, slow flicker (never a flash); steady with reduced motion
+    const fl = still ? 1 + 0.1 * Math.sin(now / 1000 * 6.3) + 0.06 * Math.sin(now / 1000 * 15.7 + 1) : 1;
+    for (const f of [3, 2, 1]) {
+      pumpLights[f].intensity = floors[f].group.visible ? PUMP * pump[f] * fl : 0;
+      for (const p of hw.pumpkins[f]) p.faceMat.color.setScalar(Math.min(1, 0.3 + 0.7 * pump[f] * (0.92 + 0.08 * fl)));
+    }
+    hw.flames.forEach((m, i) => { m.visible = pump[2] > 0.4; m.scale.y = still ? 1 + 0.2 * Math.sin(now / 1000 * (7 + i)) : 1; });
+    // a bat crosses each lit window every few seconds (hidden with reduced motion)
+    hw.flyers.forEach((w, i) => {
+      const c = (now + i * 4100) % 9000;
+      const on = still && c < 1600 && floors[i === 0 ? 3 : 2].group.visible;
+      w.bat.visible = on;
+      if (on) { const t = c / 1600; w.bat.position.z = lerp(w.z0, w.z1, t); w.bat.position.y = 1.85 + Math.sin(t * Math.PI * 3) * 0.08; w.bat.scale.y = 0.7 + 0.3 * Math.abs(Math.sin(t * Math.PI * 8)); }
+    });
+
+    const gb = world.bodies[GHOST];
+    ghostGlow.position.set(gb.x + 0.4, floorY(gb.floor) + 1.5, gb.z + 0.8);
+
+    // focus marker: dashed outline under the object you can inspect
+    const o = world.focus;
+    if (o && o.floor === shownFloor) {
+      const [x0, z0, x1, z1] = o.rect;
+      mark.position.set((x0 + x1) / 2 + (x0 < 0.15 ? 0.12 : 0), floorY(o.floor) + 0.055, Math.max(0.12, (z0 + z1) / 2));
+      mark.scale.set(Math.max(0.45, x1 - x0 + 0.2), Math.max(0.45, z1 - z0 + 0.2), 1);
+      markMat.opacity = still ? 0.55 + 0.2 * Math.sin(now / 1000 * 3) : 0.7;
+      mark.visible = true;
+    } else {
+      mark.visible = false;
+    }
 
     // feet passing outside 313 while the door is locked: walk in, stop at your door, walk on
     const f3 = floors[3];
@@ -612,29 +642,37 @@ export function createScene({ container, getScale, getOverlays = () => [] }) {
 
     fadeEl.style.opacity = fade.v.toFixed(3);
 
+    // camera
+    const goal = goalView();
     if (goal) {
-      const k = snap || !still ? 1 : 1 - Math.exp(-dt / tau);
+      if (cam.dropFrom) { Object.assign(view, goal); view.t += cam.dropFrom; view.b += cam.dropFrom; cam.dropFrom = 0; }
+      const k = cam.snap || !still ? 1 : 1 - Math.exp(-dt / config.camera.tau);
       view.l += (goal.l - view.l) * k; view.r += (goal.r - view.r) * k;
       view.t += (goal.t - view.t) * k; view.b += (goal.b - view.b) * k;
-      if (Math.abs(goal.l - view.l) + Math.abs(goal.t - view.t) < 1e-4) { Object.assign(view, goal); snap = false; }
+      cam.snap = false;
       applyView();
     }
+    const head = (k) => project(actors[k].group.position.x, actors[k].group.position.y + actors[k].badgeY + actors[k].inner.position.y, actors[k].group.position.z);
+    const heads = { [PLAYER]: head(PLAYER), [GHOST]: head(GHOST) };
     for (const k of [PLAYER, GHOST]) {
       const a = actors[k], b = badges[k];
       if (badgeShown(k)) {
-        tmp.set(a.group.position.x, a.group.position.y + a.badgeY + a.inner.position.y, a.group.position.z).project(camera);
+        const p = heads[k];
         const both = badgeShown(PLAYER) && badgeShown(GHOST);
-        const anchor = !both ? '-50%' : k === GHOST ? 'calc(-100% + 6px)' : '-6px';
-        b.style.transform = `translate(${Math.round((tmp.x * 0.5 + 0.5) * size.w)}px, ${Math.round((-tmp.y * 0.5 + 0.5) * size.h)}px) translate(${anchor}, -100%)`;
-        b.style.opacity = String(a.mats[1].opacity);
+        // side by side: the badge of whoever is further left on screen hangs to the left
+        const leftMost = heads[k].x <= heads[k === PLAYER ? GHOST : PLAYER].x;
+        const anchor = !both ? '-50%' : leftMost ? 'calc(-100% + 6px)' : '-6px';
+        b.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(${anchor}, -100%)`;
+        b.style.opacity = String(a.opacity);
       } else {
         b.style.opacity = '0';
       }
     }
     renderer.render(scene, camera);
-    requestAnimationFrame(frame);
   }
-  requestAnimationFrame(frame);
 
-  return { ok: true, update, resize, keyRects, debug: { camera, actors, floors, lights, get shownFloor() { return shownFloor; } } };
+  return {
+    ok: true, update, resize, frame, pick, project, keyRects, focusAnchor,
+    debug: { camera, actors, floors, lights, view, cam, get shownFloor() { return shownFloor; } },
+  };
 }

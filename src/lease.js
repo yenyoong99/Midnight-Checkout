@@ -14,7 +14,7 @@ export function createLease({ send, getScale, onWrite }) {
     c1word: $('c1word'), clause1: $('clause1'), clause2: $('clause2'), c2text: $('c2text'), clause3: $('clause3'), c3text: $('c3text'),
     ruling: $('ruling'), tryBtn: $('tryBtn'), swapBtn: $('swapBtn'), sigTenant: $('sigTenant'), sigLandlord: $('sigLandlord'),
     // 213
-    lightWord: $('lightWord'), l2: $('l2'), l2text: $('l2text'), ruling2: $('ruling2'), walkBtn: $('walkBtn'),
+    lightWord: $('lightWord'), l2: $('l2'), l2text: $('l2text'), ruling2: $('ruling2'), walkBtn: $('walkBtn'), sneakBtn: $('sneakBtn'),
     // ledger
     outCell: $('outCell'), signBtn: $('signBtn'), rowGhost: $('rowGhost'), stamp: $('stamp'),
   };
@@ -112,6 +112,8 @@ export function createLease({ send, getScale, onWrite }) {
     el.ruling2.textContent = '';
     el.walkBtn.hidden = true;
     el.walkBtn.disabled = false;
+    el.sneakBtn.hidden = true;
+    el.sneakBtn.disabled = false;
     resetLedger();
     el.lease.dataset.state = 'locked';
   }
@@ -119,6 +121,7 @@ export function createLease({ send, getScale, onWrite }) {
   el.tryBtn.addEventListener('click', () => send('TRY'));
   el.swapBtn.addEventListener('click', () => send('SWAP'));
   el.walkBtn.addEventListener('click', () => send('WALK'));
+  el.sneakBtn.addEventListener('click', () => send('SNEAK'));
   el.replay.addEventListener('click', () => send('REPLAY'));
 
   return {
@@ -177,6 +180,7 @@ export function createLease({ send, getScale, onWrite }) {
           el.walkBtn.hidden = false;
           el.walkBtn.disabled = false;
           if (prev === 'stopped') { say(el.ruling2.textContent); focusIf(el.walkBtn); }
+          else if (prev === 'walking') { say('The ghost did not see you.'); focusIf(el.walkBtn); }
           else { say('The ghost may stop any guest it can see. Walk to the door, or change the lights.'); focusIf(lightsBtn()); }
           break;
         case 'walking': lightsWord('disabled'); el.walkBtn.disabled = true; el.ruling2.textContent = ''; say('You walk to the door.'); break;
@@ -188,9 +192,17 @@ export function createLease({ send, getScale, onWrite }) {
           lightsWord('off');
           el.walkBtn.hidden = true;
           el.ruling2.textContent = 'Lights OFF: the ghost cannot see you.';
-          say('Lights off. The ghost cannot see you. You sneak to the door.');
+          say('Lights off. The ghost cannot see you. It drifts away from the door.');
           break;
+        case 'dark':
+          el.sneakBtn.hidden = false;
+          el.sneakBtn.disabled = false;
+          say('The door is open. Walk out in the dark, or sneak to the door.');
+          focusIf(el.sneakBtn);
+          break;
+        case 'creeping': el.sneakBtn.disabled = true; say('You sneak to the door.'); break;
         case 'relit':
+          el.sneakBtn.hidden = true;
           lightsWord('relit');
           el.ruling2.textContent = 'The ghost turned the lights back ON. You are already out.';
           say(el.ruling2.textContent);
@@ -199,6 +211,7 @@ export function createLease({ send, getScale, onWrite }) {
         // ---- lobby
         case 'lobby': say('The lobby. The front desk is empty. The ledger is open.'); break;
         case 'desk': el.signBtn.hidden = false; say('Room 313, checked in October 31, 1987. Sign out.'); focusIf(el.signBtn); break;
+        case 'toDesk': el.signBtn.disabled = true; say('You walk to the front desk.'); break;
         case 'signing':
           el.outCell.innerHTML = '<span class="written sig-ink">Guest</span>';
           el.stamp.classList.add('on');

@@ -1,33 +1,25 @@
-# Verification (V3, final build)
-
+# Verification (V4 Phase 1 + Halloween slice)
 Commands: `npm test`, `npm run build`, `npm run preview`, `node scripts/shots.mjs` in local Chrome.
 
 | Check | Result |
 |---|---|
-| `npm test`: door rule, sight rule, direct run visits all 21 states in order, floor changes, both optional loops, repeated and out-of-order events, Replay from 16 different states (timers cleared, nothing restarts), reduced-motion scare minimum | 10/10 pass |
+| `npm test`: rules (door; sight with lights, line of sight, distance, room), direct run through all 24 states, floor changes, both optional loops, unseen walk, dark room waits for the exit, repeated and out-of-order events, inspect validation, Replay from 18 states (no timers left, run id +1, nothing restarts), pause/resume, reduced-motion scare minimum | pass |
+| `npm test`: pathfinding detours, wall and furniture clicks, sliding collision, line of sight, keyboard acceleration and deceleration, click paths never inside furniture, click-to-inspect, focus and movement hold, ghost one tile behind after the scare, doorway walk = Try the door, every walk-driven beat finishes from the world (not the fallback), swap choreography, 213 stop and push-back, dark exit, Replay during movement, reduced motion, decorations keep spots and objects reachable, Halloween text follows the story and resets | 33/33 pass |
 | `npm run build` | pass |
-| `scripts/shots.mjs` | 100/100 pass |
-| Full run with Try the door and Walk to the door at 1280×720, 390×780, 780×390 | pass |
-| Scare overlay covers the whole game at all three sizes, then disappears | pass |
+| `scripts/shots.mjs` | 134/134 pass, no console errors or warnings |
+| Lease-only full run with Try the door, Walk to the door and Sneak to the door at 1280×720, 390×780, 780×390 | pass |
+| Movement-driven run on desktop (A key, mouse clicks, E) and on a phone (taps only): walk around the table, inspect the wardrobe, clock and ledger, no movement during the scare, ghost one tile behind, doorway blocks the TENANT, walking up to the 213 ghost gets you stopped, walking out in the dark triggers the counter-edit only after the exit, Sign out walks to the desk first, no page overflow | pass |
 | Door, Player, Ghost on screen and clear of the lease and top bar in: 313 door open, ghost, try bump, bump; 213 lit, stopped, dark; lobby (door, Player) | pass at all three sizes |
-| Double click on LOCKED, Try, Walk and Sign out acts once | pass |
-| Ruling notes: "Blocked: Guest (TENANT), clause 2", "Blocked: Ghost (TENANT)", "Stopped: the ghost can see you (lights ON), clause 2" | pass |
-| Stamp clear of Replay and ledger rows; ghost's ledger line shown; all three floors visible in the outro | pass |
-| Replay during scare, trying, falling, walking, sneaking, outro: floor 313, page, lights, door, hole, Player position, overlay and fade all reset, nothing restarts after 6 s | pass |
-| Fullscreen entered in Room 213 and left again with progress kept; rejected request keeps the layout | pass |
-| Keyboard-only run: focus moves to Swap, Try, ON, Walk, Sign out and Replay; visible focus ring | pass |
-| Reduced motion: still face (no lunge or shake), no black fade between floors, whole run in seconds; mute toggle | pass |
-| Console errors and warnings | none |
+| Replay during scare, trying, falling, walking, sneaking, creeping, toDesk, outro: floor 313, page, lights, door, hole, Player position, overlay, fade, path and inspection card all reset, nothing restarts after 6 s | pass |
+| Fullscreen in Room 213 and back with progress kept; rejected request keeps the layout and is reported | pass |
+| Keyboard-only run: focus moves to Swap, Try, ON, Walk, Sneak to the door, Sign out and Replay; visible focus ring | pass |
+| Reduced motion: still face, no black fade between floors, static camera, scripted walks snap, steady candles, no window bats; mute toggle | pass |
 
-Screenshots (viewed): `docs/shots/v3/{desktop,phone,landscape}-{01-start … 12-end}.png` and `desktop-13-fullscreen.png`.
+Screenshots (viewed): `docs/shots/v4/{desktop,phone,landscape}-{01-start … 12-end}.png`, `desktop-13-fullscreen.png`, `{desktop,phone}-20-inspect.png`.
 
 ## Not verified
-- Real audio output. Effects and heartbeat were only checked to run without errors.
-- Real phones and Safari; phone sizes were emulated in desktop Chrome.
-- Fullscreen with a real user gesture on a real display.
-- A manual photosensitivity review. By design the scare and all fades ramp over at least 300 ms, use no white, and happen once.
+- Real audio output; real phones and Safari (phone sizes were emulated in desktop Chrome); fullscreen with a real user gesture; a manual photosensitivity review of the candle flicker (by design ±16 % brightness on one small light, two slow sines, steady with reduced motion).
+- Frame rate on low-end devices.
 
-## To do by hand
-- Deploy `dist/`, re-test the live URL.
-- Record the screen following `docs/demo-script.md`.
-- Push to a public repo with `.kiro/` at the root; fill in the Devpost form.
+## Not built yet (later phases)
+Inventory, notebook, evidence and clue combination; lease history; Watcher, Floater and Mimic ghosts with AI states; hiding, noise, flashlight; intro, title screen and horror warning; audio channels and music; Black Cat NPC; virtual joystick, settings, pause menu, loading screen. See `.kiro/specs/midnight-checkout/tasks.md`.

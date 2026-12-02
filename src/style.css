@@ -1,5 +1,7 @@
 :root {
   --bg: #151319; --wall: #382e3b; --paper: #e8d6b2; --ink: #28201e; --cold: #a8dbe8; --stamp: #a8443c; --amber: #ffb868;
+  /* Halloween Night (R26.3): midnight blue, dark purple (--wall), pumpkin orange, muted blood red (--stamp), candle gold (--amber) */
+  --midnight: #1c2340; --pumpkin: #e0782e;
   --pixel: "Press Start 2P", "Courier New", ui-monospace, monospace;
   --body: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
   --hand: "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive;
@@ -13,7 +15,7 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
 .game { position: relative; width: 100%; height: 100vh; height: 100dvh; background: var(--bg); overflow: hidden; }
 .room { position: absolute; inset: 0; }
 .room canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
-.vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 55% 45%, transparent 50%, #000a 100%); }
+.vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 55% 45%, transparent 50%, #0b0f22b3 100%); }
 .vignette::after {
   content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 0.9s ease;
   background: radial-gradient(ellipse at 55% 50%, transparent 30%, #0c0a1099 100%);
@@ -175,5 +177,47 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
 .scare canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; transform-origin: 50% 48%; }
 .reduced .ledger tr.appear { animation-duration: 0.001s; }
 .nowrap { white-space: nowrap; }
+
+/* ---- exploration: prompt above the object in reach, inspection card, controls hint */
+.room canvas { cursor: pointer; touch-action: manipulation; }
+.prompt {
+  position: absolute; left: 0; top: 0; z-index: 4; white-space: nowrap; will-change: transform;
+  font: 13px/1 var(--body); color: var(--paper); background: #151319e6; border: 1px solid #a8dbe8aa; border-radius: 3px;
+  padding: 5px 8px 5px 5px; cursor: pointer;
+}
+.prompt[hidden] { display: none; }
+.prompt kbd, .inspect kbd {
+  font-family: var(--pixel); font-size: 8px; line-height: 1; padding: 3px 4px 2px; margin-right: 4px; border: 1px solid currentColor; border-radius: 2px;
+  color: var(--cold);
+}
+.inspect {
+  position: absolute; z-index: 7; right: var(--gap); bottom: var(--gap); width: min(340px, calc(100% - 2 * var(--gap)));
+  background: #1d1a21f2; color: var(--paper); border: 2px solid #e8d6b255; border-radius: 3px; padding: 14px 16px 12px;
+  box-shadow: 0 10px 26px #000a;
+}
+.inspect[hidden] { display: none; }
+.inspect-title { margin: 0 0 8px; font-family: var(--pixel); font-weight: 400; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--pumpkin); }
+.inspect-text { margin: 0 0 12px; font-size: 16px; line-height: 1.45; }
+.inspect-close {
+  font: 14px/1 var(--body); color: var(--paper); background: transparent; border: 1px solid #e8d6b277; border-radius: 3px; padding: 6px 10px; cursor: pointer;
+}
+.inspect-close:hover { background: #2b2530; }
+.inspect-close kbd { margin: 0 0 0 6px; }
+.hint { position: absolute; z-index: 5; top: 14px; left: 12px; margin: 0; font-size: 13px; color: #e8d6b2aa; pointer-events: none; transition: opacity 1.2s ease 2s; }
+.hint-touch { display: none; }
+@media (pointer: coarse) { .hint-keys, .inspect-close kbd { display: none; } .hint-touch { display: inline; } }
+.game[data-state="outro"] .hint, .game[data-state="done"] .hint { opacity: 0; transition-delay: 0s; }
+@media (max-width: 760px) {
+  .hint { top: 46px; left: 10px; font-size: 12px; }
+  .game.moved .hint { opacity: 0; }
+  .inspect { top: 52px; bottom: auto; left: 10px; right: 10px; width: auto; }
+  .inspect-text { font-size: 15px; }
+}
+@media (min-width: 761px) and (max-height: 500px) {
+  .hint { top: 12px; font-size: 12px; }
+  .inspect { top: 44px; bottom: auto; width: 300px; padding: 10px 12px; }
+  .inspect-text { font-size: 14px; margin-bottom: 8px; }
+}
+.reduced .hint { transition-duration: 0.3s; transition-delay: 0s; }
 /* double clicks on actions should not select the ink that replaces them */
 .lease { -webkit-user-select: none; user-select: none; }

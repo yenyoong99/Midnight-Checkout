@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Midnight Checkout</title>
-  <meta name="description" content="Escape Hotel Midnight by rewriting your lease. A pixel horror puzzle." />
+  <meta name="description" content="Explore Hotel Midnight and escape by rewriting your lease. A pixel horror puzzle." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23151319'/%3E%3Crect x='4' y='2' width='8' height='12' fill='%23A8DBE8'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -46,6 +46,7 @@
             <p class="ruling" id="ruling2"></p>
             <div class="action-row">
               <button class="hot alt" id="walkBtn" type="button" hidden>Walk to the door</button>
+              <button class="hot" id="sneakBtn" type="button" hidden>Sneak to the door</button>
             </div>
           </section>
 
@@ -62,6 +63,14 @@
         </div>
       </article>
     </aside>
+
+    <button class="prompt" id="prompt" type="button" tabindex="-1" hidden></button>
+    <section class="inspect" id="inspect" role="dialog" aria-labelledby="inspectTitle" aria-describedby="inspectText" hidden>
+      <h2 class="inspect-title" id="inspectTitle"></h2>
+      <p class="inspect-text" id="inspectText"></p>
+      <button class="inspect-close" id="inspectClose" type="button">Close <kbd>Esc</kbd></button>
+    </section>
+    <p class="hint" id="hint"><span class="hint-keys">WASD or click to move · E to inspect · Shift to sneak</span><span class="hint-touch">Tap the floor to walk. Tap things to look.</span></p>
 
     <div class="hud" id="hud">
       <button type="button" id="soundBtn" aria-pressed="false">Sound on</button>

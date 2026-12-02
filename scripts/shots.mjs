@@ -1,9 +1,9 @@
-// V3 browser check. Usage: npm run preview, then node scripts/shots.mjs [url]
+// V4 browser check. Usage: npm run preview, then node scripts/shots.mjs [url]
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 
 const url = process.argv[2] || 'http://localhost:4173/';
-const out = 'docs/shots/v3';
+const out = 'docs/shots/v4';
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({
   executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -125,11 +125,14 @@ async function fullRun(vp) {
 
   await until(page, 'lit');
   await page.click('#lightsBtn');
-  await wait(1700);
-  check(`${L}: lights OFF, ghost cannot see`, (await ctxOf(page)).lights === 'OFF' && (await ctxOf(page)).stopped === null);
+  await until(page, 'dark');
+  await wait(500);
+  check(`${L}: lights OFF, ghost cannot see, it left the door`, (await ctxOf(page)).lights === 'OFF' && (await ctxOf(page)).stopped === null
+    && (await page.evaluate(() => { const g = window.__mc.world.bodies.ghost; return Math.hypot(g.x - 1.8, g.z - 1.15) > 1.5; })));
+  check(`${L}: Sneak to the door usable`, await usable(page, ['sneakBtn']));
   await clear(page, `${L} 213 dark`, ['door', 'player', 'ghost']);
   await shot(page, vp, '10-213-dark');
-
+  await page.click('#sneakBtn');
   await until(page, 'relit');
   await until(page, 'desk');
   await wait(300);
@@ -160,13 +163,14 @@ async function fullRun(vp) {
 async function replayMid() {
   const vp = VIEWPORTS[0];
   const plan = [
-    ['scare', []], ['trying', ['TRY']], ['falling', ['SWAP']], ['walking', ['SWAP', 'WALK']], ['sneaking', ['SWAP', 'LIGHTS_OFF']], ['outro', ['SWAP', 'LIGHTS_OFF', 'SIGN']],
+    ['scare', []], ['trying', ['TRY']], ['falling', ['SWAP']], ['walking', ['SWAP', 'WALK']], ['sneaking', ['SWAP', 'LIGHTS_OFF']],
+    ['creeping', ['SWAP', 'LIGHTS_OFF', 'SNEAK']], ['toDesk', ['SWAP', 'LIGHTS_OFF', 'SNEAK', 'SIGN']], ['outro', ['SWAP', 'LIGHTS_OFF', 'SNEAK', 'SIGN']],
   ];
   for (const [stop, steps] of plan) {
     const { ctx, page } = await open(vp);
     await page.click('#lockedBtn');
-    const clickFor = { TRY: '#tryBtn', SWAP: '#swapBtn', WALK: '#walkBtn', LIGHTS_OFF: '#lightsBtn', SIGN: '#signBtn' };
-    const waitFor = { TRY: 'ghost', SWAP: 'ghost', WALK: 'lit', LIGHTS_OFF: 'lit', SIGN: 'desk' };
+    const clickFor = { TRY: '#tryBtn', SWAP: '#swapBtn', WALK: '#walkBtn', LIGHTS_OFF: '#lightsBtn', SNEAK: '#sneakBtn', SIGN: '#signBtn' };
+    const waitFor = { TRY: 'ghost', SWAP: 'ghost', WALK: 'lit', LIGHTS_OFF: 'lit', SNEAK: 'dark', SIGN: 'desk' };
     for (const s of steps) { await until(page, waitFor[s], 20000); await wait(150); await page.click(clickFor[s]); }
     await until(page, stop, 20000);
     await wait(300);
@@ -181,11 +185,12 @@ async function replayMid() {
         scare: document.getElementById('scare').classList.contains('on'), fade: document.querySelector('.fade').style.opacity,
         page3: !document.getElementById('page3').hidden, title: document.getElementById('leaseTitle').textContent,
         lamp: d.lights.lamp3.intensity, lamp2: d.lights.lamp2.intensity, hole: d.floors[3].hole.visible, door: d.floors[3].hinge.rotation.y,
+        path: window.__mc.world.path, inspect: !document.getElementById('inspect').hidden,
       };
     });
     const ok = r.state === 'locked' && r.ctx.floor === 3 && r.ctx.tries === 0 && r.ctx.walks === 0 && r.ctx.lights === 'ON' && r.shown === 3
       && r.vis.join() === 'true,false,false' && !r.ghost && r.p.join() === '5.1,0,3.4' && !r.scare && Number(r.fade) === 0
-      && r.page3 && r.title === 'Room 313 · Lease' && r.lamp === 9 && r.lamp2 === 0 && !r.hole && r.door === 0;
+      && r.page3 && r.title === 'Room 313 · Lease' && r.lamp === 9 && r.lamp2 === 0 && !r.hole && r.door === 0 && r.path === null && !r.inspect;
     check(`replay during ${stop} restores floor 313 and nothing restarts`, ok, JSON.stringify(r));
     await ctx.close();
   }
@@ -209,6 +214,8 @@ async function fullscreen() {
   const b = await page.evaluate(() => ({ el: document.fullscreenElement?.id ?? null, st: window.__mc.state }));
   check('fullscreen: exits, progress kept', b.el === null && b.st === 'lit', JSON.stringify(b));
   await page.click('#lightsBtn');
+  await until(page, 'dark', 20000);
+  await page.click('#sneakBtn');
   await until(page, 'desk', 20000);
   check('fullscreen: game continues after toggling', true);
   await ctx.close();
@@ -257,6 +264,10 @@ async function keyboard() {
   check('kbd: focus returns to Walk to the door', (await focused()) === 'walkBtn');
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Enter');
+  await until(page, 'dark', 20000);
+  await wait(200);
+  check('kbd: Sneak to the door takes focus in the dark', (await focused()) === 'sneakBtn');
+  await page.keyboard.press('Enter');
   await until(page, 'desk', 20000);
   await wait(200);
   check('kbd: Sign out takes focus in the lobby', (await focused()) === 'signBtn');
@@ -289,6 +300,8 @@ async function reduced() {
   await page.click('#swapBtn');
   await until(page, 'lit', 3000);
   await page.click('#lightsBtn');
+  await until(page, 'dark', 3000);
+  await page.click('#sneakBtn');
   await until(page, 'desk', 3000);
   check('reduced: no black fade between floors (max opacity seen is 0)', (await page.evaluate(() => window.__fadeMax)) === 0);
   await page.click('#signBtn');
@@ -297,7 +310,99 @@ async function reduced() {
   await ctx.close();
 }
 
+// V4 Phase 1: the same story driven by moving the character (keyboard on desktop, taps on phones).
+async function explore(vp) {
+  const { ctx, page } = await open(vp);
+  const L = `${vp.name} explore`;
+  const pos = () => page.evaluate(() => { const p = window.__mc.world.bodies.player; return { x: p.x, z: p.z }; });
+  const inSolid = () => page.evaluate(() => {
+    const w = window.__mc.world, p = w.bodies.player;
+    return w.solids(p.floor).some(({ r: [x0, z0, x1, z1] }) => Math.hypot(Math.max(x0 - p.x, 0, p.x - x1), Math.max(z0 - p.z, 0, p.z - z1)) < p.radius - 1e-3);
+  });
+  const at = (x, y, z) => page.evaluate(([x, y, z]) => {
+    const s = window.__mc.scene.project(x, y, z), b = document.getElementById('room').getBoundingClientRect();
+    return { x: s.x + b.left, y: s.y + b.top };
+  }, [x, y, z]);
+  const press = async (x, y, z) => { const r = await at(x, y, z); if (vp.mobile) await page.touchscreen.tap(r.x, r.y); else await page.mouse.click(r.x, r.y); };
+  const inspectTitle = () => page.evaluate(() => (document.getElementById('inspect').hidden ? null : document.getElementById('inspectTitle').textContent));
+  const watchSolid = async (ms) => { let hit = false; for (let t = 0; t < ms; t += 100) { if (await inSolid()) hit = true; await wait(100); } return hit; };
+
+  if (!vp.mobile) {
+    const a = await pos();
+    await page.keyboard.down('KeyA'); await wait(700); await page.keyboard.up('KeyA'); await wait(300);
+    const b = await pos();
+    check(`${L}: A walks left on screen`, b.x < a.x - 0.5 && b.z > a.z + 0.5, JSON.stringify([a, b]));
+  }
+  await press(1.0, 0, 3.6); // past the table, between the bed and the window
+  const hit = await watchSolid(3500);
+  const c = await pos();
+  check(`${L}: click/tap on the floor walks there around furniture`, !hit && Math.hypot(c.x - 1.0, c.z - 3.6) < 0.2, JSON.stringify(c));
+  await press(3.15, 1.2, 0.3); // the wardrobe
+  await wait(2500);
+  check(`${L}: click/tap an object walks to it and opens the inspection`, (await inspectTitle()) === 'Wardrobe');
+  check(`${L}: prompt hidden while inspecting`, await page.evaluate(() => document.getElementById('prompt').hidden));
+  await shot(page, vp, '20-inspect');
+  if (vp.mobile) await page.tap('#inspectClose'); else await page.keyboard.press('Escape');
+  await wait(200);
+  check(`${L}: inspection closes`, (await inspectTitle()) === null);
+  if (!vp.mobile) {
+    await press(0.6, 0, 3.3); await wait(2200); // next to the wall clock
+    check(`${L}: prompt shows E and the object in reach`, /E\s*Clock/.test(await page.textContent('#prompt')) && !(await page.evaluate(() => document.getElementById('prompt').hidden)));
+    await page.keyboard.press('KeyE');
+    await wait(200);
+    check(`${L}: E inspects the object in reach`, (await inspectTitle()) === 'Clock');
+    await page.keyboard.press('KeyE');
+  }
+  await page.click('#lockedBtn');
+  await until(page, 'scare');
+  if (!vp.mobile) {
+    const a = await pos();
+    await page.keyboard.down('KeyD'); await wait(600); await page.keyboard.up('KeyD');
+    const b = await pos();
+    check(`${L}: no movement during the scare`, a.x === b.x && a.z === b.z);
+  }
+  await until(page, 'ghost');
+  await wait(800);
+  const gp = await page.evaluate(() => { const p = window.__mc.world.bodies.player, g = window.__mc.world.bodies.ghost; return Math.hypot(p.x - g.x, p.z - g.z); });
+  check(`${L}: ghost stands one tile behind you`, Math.abs(gp - 1) < 0.05, String(gp));
+  await press(5.1, 0, 0.5); // the doorway
+  await until(page, 'tryBumped', 8000);
+  await wait(300);
+  check(`${L}: walking into the doorway as TENANT: Blocked: Guest (TENANT), clause 2`, /Blocked: Guest \(TENANT\), clause 2/.test(await page.textContent('#ruling')));
+  await until(page, 'ghost');
+  await page.click('#swapBtn');
+  await until(page, 'lit', 20000);
+  await wait(300);
+  await press(2.7, -3.6, 1.4); // up to the ghost by the door
+  await until(page, 'stopped', 8000);
+  check(`${L}: walking up to the ghost while lit gets you stopped`, (await ctxOf(page)).stopped === 'player');
+  await until(page, 'lit');
+  check(`${L}: pushed back to a free spot`, !(await inSolid()));
+  await page.click('#lightsBtn');
+  await until(page, 'dark');
+  await wait(400);
+  await press(1.8, -3.6, -0.1); // the open doorway
+  await until(page, 'relit', 8000);
+  const d = await page.evaluate(() => ({ z: window.__mc.world.bodies.player.z, lights: window.__mc.ctx.lights }));
+  check(`${L}: walking out in the dark triggers the counter-edit after the exit`, d.z < 0.4 && d.lights === 'ON', JSON.stringify(d));
+  await until(page, 'desk', 20000);
+  await press(1.75, -7.2 + 1.1, 4.4); // the ledger on the desk
+  await wait(2200);
+  check(`${L}: inspect the Guest Ledger`, (await inspectTitle()) === 'Guest Ledger');
+  if (vp.mobile) await page.tap('#inspectClose'); else await page.keyboard.press('Escape');
+  await press(5.6, -7.2, 5.6);
+  await wait(1200);
+  await page.click('#signBtn');
+  await until(page, 'done', 20000);
+  check(`${L}: Sign out walks to the desk first, then the run ends`, true);
+  const ov = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight);
+  check(`${L}: no page overflow`, ov);
+  await ctx.close();
+}
+
 for (const vp of VIEWPORTS) await fullRun(vp);
+await explore(VIEWPORTS[0]);
+await explore(VIEWPORTS[1]);
 await replayMid();
 await fullscreen();
 await keyboard();

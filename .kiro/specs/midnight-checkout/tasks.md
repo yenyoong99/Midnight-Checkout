@@ -1,15 +1,52 @@
 # Tasks
 
-## V1, V2 (done)
-- [x] Single room, door rule, swap, try the door, full-bleed layout, fullscreen
+## V1–V3 (done)
+- [x] Single room, door rule, swap, try the door, full-bleed layout, fullscreen (V1, V2)
+- [x] Hotel Midnight: three floors, scare, fall, dark room, lobby checkout, outro (V3). Snapshot: branch `backup/v3-before-v4`.
 
-## V3: Hotel Midnight
-- [x] 1. Steering and spec (this folder)
-- [x] 2. Rules (`ghostSees`, `stoppedActor`), timing, machine states, tests (R2–R7)
-- [x] 3. Lease pages: 313 clause 3, 213 page, Guest Ledger; ghost ink (R4–R6)
-- [x] 4. Scare overlay and pixel face (R2)
-- [x] 5. Scene: floors, 313 hole and footsteps, 213 dark room, Lobby, outro tower (R1, R4–R6, R8)
-- [x] 6. Audio: new sfx and heartbeat (R9)
-- [x] 7. Screenshots and visual passes at three sizes
-- [x] 8. Browser checks: full run, both optional loops, Replay per floor, fullscreen, keyboard, reduced motion
-- [x] 9. `npm test`, `npm run build`, README, demo script, verification notes
+## V4 Phase 1: Core Game Foundation (done)
+- [x] 1. Steering and spec for V4 (`requirements.md` is the V4 document; design and tasks updated)
+- [x] 2. Managed timers with run id and pause (`core/timers.js`); config (`config.js`)
+- [x] 3. World layout, solids, collision, grid A*, line of sight (`world/layout.js`, `world/nav.js`) (R10.5)
+- [x] 4. Interactive objects with contextual text (`world/objects.js`): 7 in 313, 6 in 213, 8 in the lobby (R11 basic)
+- [x] 5. World controller: free movement, click paths, scripted walks, trigger zones, focus, `SEEN` (`world/world.js`) (R10, R2.4, R3, R5)
+- [x] 6. Machine: payload and silent events, FREE states, walk-driven beats with fallback, `dark`/`creeping`/`toDesk`; `ghostSees` with LOS and distance (R5.2, R5.5, R21)
+- [x] 7. Scene: draws world bodies, follow camera with must-see clamp and pixel snap, scare zoom, picking, focus marker; wardrobe, nightstand phone, wall clock (R1.2, R8.5, R10.6)
+- [x] 8. Input (`core/input.js`), inspection card and prompt (`ui/inspect.js`), hint, lease Sneak and walk-to-desk states, single loop, hidden-tab pause (`main.js`)
+- [x] 9. Tests: `npm test` (machine, rules, nav, world)
+- [x] 10. Browser checks at 1280×720, 390×780, 780×390 (`scripts/shots.mjs`), screenshots in `docs/shots/v4/`
+- [x] 11. README, verification notes
+
+## R26–R30 Halloween Night: Phase 1 slice (done)
+- [x] Halloween palette (R26.3) in CSS and scene; midnight-blue night windows with a full moon
+- [x] Decorations on every floor (R26.4): 313 jack-o'-lantern and paper-bat garland; 213 jack-o'-lantern on the chair, black candles, cobweb; lobby jack-o'-lanterns at the door, candy basket, pennants
+- [x] Inspectable decorations with state-based text that hints at 1987 (R26.6, R27.2 text only, R27.3 text only, R30.1)
+- [x] Flickering pumpkins and candles, bats crossing the windows (R26.7 partly; moving shadows later)
+- [x] Decorations react to the story and reset on Replay (R30.3, R27.8): paper bat flips after the scare, 213 pumpkin turns in the dark and its candle goes out, lobby pumpkins turn to the door at checkout
+- [x] Decorations keep paths and every object reachable (R26.8, tested)
+
+## V4 Phase 2: Lease & Detective Systems
+- [ ] R27.2/27.3/30.1: pumpkin clues and candy-basket items as real evidence and inventory items
+- [ ] R27.4/27.5: Black Cat NPC to inspect; it leads you to hidden evidence (linked to state, optional, resets)
+- [ ] R30.2/30.4: Halloween photographs with hidden guests; portraits that react to movement
+- [ ] Lease history and counter-edit log; animated page changes
+- [ ] Inventory (items, acquisition, use) and Notebook (evidence, dates, identities, sightings, questions) with keyboard, mouse and touch
+- [ ] Evidence collection from objects, clue relationships and combination; more R11 objects (mirror, footprints, light switch, notice board, photographs)
+- [ ] Mobile: interaction button and panel access
+
+## V4 Phase 3: Ghost AI & Survival
+- [ ] Ghost entity model and per-ghost AI state machine with transition tables; Rulekeeper on top of the story beats
+- [ ] Watcher, Floater, Mimic; detection (distance, LOS, light, noise, hiding); patrol, chase, search; fairness rules
+- [ ] Hiding, sneaking noise, noise events, flashlight with battery
+
+## V4 Phase 4: Cinematic Horror
+- [ ] R28: Halloween intro (full moon, bats, fog, vehicle, the player enters, entrance closes, bell rings by itself, ledger reveals 313, HOTEL MIDNIGHT / OCTOBER 31, 1987, skippable, reduced motion); exterior with twisted trees, fog, jack-o'-lanterns (R26.5)
+- [ ] R29: original Halloween soundtrack, wind, bats, owls, clock chimes, lobby music, event sounds; mute and volumes; no autoplay
+- [ ] R26.7 moving shadows; R30.5 the hotel grows stranger as you go; R30.6 outro reinforces 1987
+- [ ] Intro (skippable), title screen, horror warning, ENTER HOTEL audio unlock
+- [ ] Audio channels and music per state, ghost audio, spatial audio, footsteps
+- [ ] Mirror events, environmental anomalies, lighting effects, floor-collapse and checkout cinematics
+
+## V4 Phase 5: Polish & Release
+- [ ] Virtual joystick, touch buttons, compact HUD with floor indicator, pause menu, settings (volumes, pixel density)
+- [ ] Loading screen, performance pass, browser compatibility, Replay stress tests
