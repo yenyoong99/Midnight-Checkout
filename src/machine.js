@@ -1,5 +1,5 @@
 import { T } from './timing.js';
-import { PLAYER, other } from './rules.js';
+import { PLAYER, other, blockedActor } from './rules.js';
 
 export const initialContext = () => ({
   doorOpen: false,
@@ -8,6 +8,8 @@ export const initialContext = () => ({
   ghostVisible: false,
   tenant: PLAYER,
   stamped: false,
+  tries: 0,
+  blocked: null, // actor the door just stopped
 });
 
 // state -> event -> { to, apply(ctx), after?: [ms, event] }
@@ -22,14 +24,22 @@ const table = {
     WRITE_DONE: { to: 'ghost', apply: (c) => ({ ...c, ghostVisible: true }) },
   },
   ghost: {
-    SWAP: { to: 'swapping', apply: (c) => ({ ...c, tenant: other(c.tenant) }), after: [T.swap, 'SWAP_DONE'] },
+    SWAP: { to: 'swapping', apply: (c) => ({ ...c, tenant: other(c.tenant), blocked: null }), after: [T.swap, 'SWAP_DONE'] },
+    TRY: { to: 'trying', apply: (c) => ({ ...c, tries: c.tries + 1, blocked: null }), after: [T.tryWalk, 'TRY_BUMP'] },
+  },
+  // Optional: the TENANT walks at the door and is bounced. The scene asks blocksActor() too.
+  trying: {
+    TRY_BUMP: { to: 'tryBumped', apply: (c) => ({ ...c, blocked: blockedActor(c) }), after: [T.tryBounce, 'TRY_DONE'] },
+  },
+  tryBumped: {
+    TRY_DONE: { to: 'ghost', apply: (c) => c },
   },
   swapping: {
     SWAP_DONE: { to: 'escaping', apply: (c) => c, after: [T.escaping, 'BUMP'] },
   },
   // The TENANT walks at the door. The scene asks blocksActor() to decide who is bounced.
   escaping: {
-    BUMP: { to: 'bumped', apply: (c) => c, after: [T.bumped, 'ESCAPE_DONE'] },
+    BUMP: { to: 'bumped', apply: (c) => ({ ...c, blocked: blockedActor(c) }), after: [T.bumped, 'ESCAPE_DONE'] },
   },
   bumped: {
     ESCAPE_DONE: { to: 'done', apply: (c) => ({ ...c, stamped: true }) },

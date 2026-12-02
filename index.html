@@ -4,36 +4,48 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Midnight Checkout</title>
-  <meta name="description" content="You and the ghost trap each other with the same lease. A 40-second Three.js game." />
+  <meta name="description" content="You and the ghost trap each other with the same lease. A pixel horror puzzle in one room." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23151319'/%3E%3Crect x='4' y='2' width='8' height='12' fill='%23A8DBE8'/%3E%3C/svg%3E" />
 </head>
 <body>
-  <main class="stage">
-    <section class="lease-wrap" aria-label="Lease">
-      <article class="lease" id="lease">
-        <h1 class="lease-title">Residential Lease</h1>
-        <ol class="clauses">
-          <li class="clause" id="clause1"><span class="no">1.</span><p>After midnight, the door must remain <span id="c1word"></span>.</p></li>
-          <li class="clause" id="clause2" hidden><span class="no">2.</span><p id="c2text"></p></li>
-        </ol>
-        <div class="action-row"><button class="hot" id="swapBtn" type="button" hidden>Swap signatures</button><div class="stamp" id="stamp" aria-hidden="true">CHECKED OUT</div></div>
-        <div class="sigs" id="sigs">
-          <div class="sig" data-slot="tenant"><span class="role">TENANT</span><span class="name" id="sigTenant"></span></div>
-          <div class="sig" data-slot="landlord"><span class="role">LANDLORD</span><span class="name" id="sigLandlord"></span></div>
+  <div class="game" id="game" data-state="locked">
+    <div class="room" id="room"></div>
+    <div class="vignette" aria-hidden="true"></div>
+    <p class="nogl" id="nogl" hidden>This room needs WebGL. The lease still works.</p>
+
+    <aside class="panel" id="panel" data-open="true" aria-label="Lease">
+      <article class="lease" id="lease" data-state="locked">
+        <header class="lease-head">
+          <h1 class="lease-title">Residential Lease</h1>
+          <button class="replay" id="replayBtn" type="button">Replay</button>
+          <button class="drawer-btn" id="drawerBtn" type="button" aria-expanded="true" aria-controls="leaseBody">Hide</button>
+        </header>
+        <div id="leaseBody">
+          <ol class="clauses">
+            <li class="clause latest" id="clause1"><span class="no">1.</span><p>After midnight, the door must remain <span id="c1word"></span>.</p></li>
+            <li class="clause pending" id="clause2"><span class="no">2.</span><p id="c2text"></p></li>
+          </ol>
+          <p class="ruling" id="ruling"></p>
+          <div class="action-row">
+            <button class="hot" id="tryBtn" type="button" hidden>Try the door</button>
+            <button class="hot" id="swapBtn" type="button" hidden>Swap signatures</button>
+            <div class="stamp" id="stamp" aria-hidden="true">CHECKED OUT</div>
+          </div>
+          <div class="sigs" id="sigs">
+            <div class="sig" data-slot="tenant"><span class="role">TENANT</span><span class="name" id="sigTenant"></span></div>
+            <div class="sig" data-slot="landlord"><span class="role">LANDLORD</span><span class="name" id="sigLandlord"></span></div>
+          </div>
         </div>
-        <div class="foot"><button class="replay" id="replayBtn" type="button">Replay</button></div>
       </article>
-      <div class="toggles">
-        <button type="button" id="soundBtn" aria-pressed="false">Sound on</button>
-        <button type="button" id="motionBtn" aria-pressed="false">Motion on</button>
-      </div>
-    </section>
-    <section class="room-wrap" aria-label="Room">
-      <div class="room" id="room"></div>
-      <p class="nogl" id="nogl" hidden>This room needs WebGL. The lease still works.</p>
-    </section>
+    </aside>
+    <div class="hud" id="hud">
+      <button type="button" id="soundBtn" aria-pressed="false">Sound on</button>
+      <button type="button" id="motionBtn" aria-pressed="false">Motion on</button>
+      <button type="button" id="fsBtn" aria-pressed="false" hidden>Fullscreen</button>
+    </div>
+
     <p class="sr" id="live" role="status" aria-live="polite"></p>
-  </main>
+  </div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

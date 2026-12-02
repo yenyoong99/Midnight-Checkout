@@ -1,13 +1,26 @@
 # Tasks
 
-Time box: 2 h total. Whole loop by minute 55, polish by 85, last 35 min for submission.
+## V1 (done)
+- [x] Machine, rules, scene, lease, audio, tests, browser checks, README, demo script
 
-- [x] 1. Walking skeleton: machine + rules + blocky scene. Door opens, ghost appears, swap, ghost bounces, player leaves. (Checkpoint at 20 min: click the door in a local page and see the ghost. If 3D blocks, build the CSS Grid room on the same machine.)
-  - [x] 1.1 `rules.js`, `machine.js`, `timing.js` with tests (R3.5, R4.3)
-  - [x] 1.2 `scene.js` room, door, actors, light patch, shadows
-  - [x] 1.3 `lease.js` text, actionable words, signatures, stamp
-  - [x] 1.4 `main.js` wiring
-- [x] 2. Audio, mute, reduced motion (R5.3, R5.4)
-- [x] 3. Visual pass: camera fit, light contrast, scare timing, mobile layout (R2.3, R5.1)
-- [x] 4. Browser verification: screenshots for start, door open, ghost, end, narrow; console errors; keyboard; double click; replay
-- [x] 5. `npm run build`, README, LICENSE, 60 s demo script, verification notes
+## V2 Phase 1: full-bleed layout and picture
+- [x] 1.1 Update steering and spec (this folder)
+- [x] 1.2 Full-viewport canvas, bottom-left lease card, bottom drawer, HUD (R6.1–6.3)
+- [x] 1.3 Camera fit into the free rectangle, eased, stable against panel growth (R6.4)
+- [x] 1.4 Fullscreen toggle with failure path (R6.5, R6.6)
+- [x] 1.5 Hotel look: wallpaper, wood, room plate, lamp, vignette; Ghost-appears sample first (R7)
+- [x] 1.6 Evaluate post-processing addons from a screenshot (decision: not needed, see docs/verification.md)
+- [x] 1.7 Check 1280×720, 390×780, 780×390 for door open, ghost, bump
+
+## V2 Phase 2: Try the door and rule feedback
+- [x] 2.1 `blockedActor`, context fields, `trying` and `tryBumped` states, tests (R3, R5)
+- [x] 2.2 Scene: try walk, barrier pulse, bounce back, role badges (R3.2, R4.2)
+- [x] 2.3 Lease: two actions, ruling note, marked clause 2 (R3.3–3.5, R4.3)
+- [x] 2.4 Audio: thud on `tryBumped`
+- [x] 2.5 Replay clears try state, timers, animations (R5.1)
+
+## Verify
+- [x] 3.1 `npm test`, `npm run build`
+- [x] 3.2 Direct run, try-then-swap run, replay mid-try, fullscreen in and out
+- [x] 3.3 Save desktop and phone screenshots: door open, ghost, bump, end
+- [x] 3.4 Update README, demo script, `docs/verification.md`

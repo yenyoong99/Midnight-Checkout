@@ -11,6 +11,8 @@ export const T = {
   playerDelay: 250,
   playerWalk: 1500,
   stampDelay: 350,
+  tryWalk: 1100,
+  tryBounce: 800,
 };
 T.unlocking = T.doorSwing + T.doorHold;
 export const CLAUSE2 = 'The TENANT may not leave.';

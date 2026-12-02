@@ -8,3 +8,6 @@ export const landlordOf = (ctx) => other(ctx.tenant);
 export function blocksActor(ctx, actor) {
   return Boolean(ctx.clause2Visible) && ctx.tenant === actor;
 }
+
+// The actor the door is stopping right now, or null.
+export const blockedActor = (ctx) => [PLAYER, GHOST].find((a) => blocksActor(ctx, a)) ?? null;
