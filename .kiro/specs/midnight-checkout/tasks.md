@@ -1,26 +1,15 @@
 # Tasks
 
-## V1 (done)
-- [x] Machine, rules, scene, lease, audio, tests, browser checks, README, demo script
+## V1, V2 (done)
+- [x] Single room, door rule, swap, try the door, full-bleed layout, fullscreen
 
-## V2 Phase 1: full-bleed layout and picture
-- [x] 1.1 Update steering and spec (this folder)
-- [x] 1.2 Full-viewport canvas, bottom-left lease card, bottom drawer, HUD (R6.1–6.3)
-- [x] 1.3 Camera fit into the free rectangle, eased, stable against panel growth (R6.4)
-- [x] 1.4 Fullscreen toggle with failure path (R6.5, R6.6)
-- [x] 1.5 Hotel look: wallpaper, wood, room plate, lamp, vignette; Ghost-appears sample first (R7)
-- [x] 1.6 Evaluate post-processing addons from a screenshot (decision: not needed, see docs/verification.md)
-- [x] 1.7 Check 1280×720, 390×780, 780×390 for door open, ghost, bump
-
-## V2 Phase 2: Try the door and rule feedback
-- [x] 2.1 `blockedActor`, context fields, `trying` and `tryBumped` states, tests (R3, R5)
-- [x] 2.2 Scene: try walk, barrier pulse, bounce back, role badges (R3.2, R4.2)
-- [x] 2.3 Lease: two actions, ruling note, marked clause 2 (R3.3–3.5, R4.3)
-- [x] 2.4 Audio: thud on `tryBumped`
-- [x] 2.5 Replay clears try state, timers, animations (R5.1)
-
-## Verify
-- [x] 3.1 `npm test`, `npm run build`
-- [x] 3.2 Direct run, try-then-swap run, replay mid-try, fullscreen in and out
-- [x] 3.3 Save desktop and phone screenshots: door open, ghost, bump, end
-- [x] 3.4 Update README, demo script, `docs/verification.md`
+## V3: Hotel Midnight
+- [x] 1. Steering and spec (this folder)
+- [x] 2. Rules (`ghostSees`, `stoppedActor`), timing, machine states, tests (R2–R7)
+- [x] 3. Lease pages: 313 clause 3, 213 page, Guest Ledger; ghost ink (R4–R6)
+- [x] 4. Scare overlay and pixel face (R2)
+- [x] 5. Scene: floors, 313 hole and footsteps, 213 dark room, Lobby, outro tower (R1, R4–R6, R8)
+- [x] 6. Audio: new sfx and heartbeat (R9)
+- [x] 7. Screenshots and visual passes at three sizes
+- [x] 8. Browser checks: full run, both optional loops, Replay per floor, fullscreen, keyboard, reduced motion
+- [x] 9. `npm test`, `npm run build`, README, demo script, verification notes

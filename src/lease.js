@@ -1,83 +1,124 @@
-import { T, CLAUSE2 } from './timing.js';
+import { T, CLAUSE2, CLAUSE3, CLAUSE213 } from './timing.js';
 import { PLAYER, landlordOf } from './rules.js';
 
 const NAMES = { [PLAYER]: 'Guest', ghost: 'Ghost' };
+const TITLES = { 3: 'Room 313 · Lease', 2: 'Room 213 · Lease', 1: 'Guest Ledger' };
 const $ = (id) => document.getElementById(id);
+const bold = (word) => (s) => s.replace(word, `<strong>${word}</strong>`);
 
 export function createLease({ send, getScale, onWrite }) {
   const el = {
-    c1word: $('c1word'), clause1: $('clause1'), clause2: $('clause2'), c2text: $('c2text'), ruling: $('ruling'),
-    tryBtn: $('tryBtn'), swapBtn: $('swapBtn'), stamp: $('stamp'), replay: $('replayBtn'), lease: $('lease'),
-    sigTenant: $('sigTenant'), sigLandlord: $('sigLandlord'), live: $('live'),
+    lease: $('lease'), title: $('leaseTitle'), replay: $('replayBtn'), live: $('live'),
+    pages: { 3: $('page3'), 2: $('page2'), 1: $('page1') },
+    // 313
+    c1word: $('c1word'), clause1: $('clause1'), clause2: $('clause2'), c2text: $('c2text'), clause3: $('clause3'), c3text: $('c3text'),
+    ruling: $('ruling'), tryBtn: $('tryBtn'), swapBtn: $('swapBtn'), sigTenant: $('sigTenant'), sigLandlord: $('sigLandlord'),
+    // 213
+    lightWord: $('lightWord'), l2: $('l2'), l2text: $('l2text'), ruling2: $('ruling2'), walkBtn: $('walkBtn'),
+    // ledger
+    outCell: $('outCell'), signBtn: $('signBtn'), rowGhost: $('rowGhost'), stamp: $('stamp'),
   };
+
   let typer = null;
   let lastKeyboard = false;
   addEventListener('keydown', () => { lastKeyboard = true; }, true);
   addEventListener('pointerdown', () => { lastKeyboard = false; }, true);
-  const focusIf = (node) => { if (lastKeyboard && !node.hidden && !node.disabled) node.focus({ preventScroll: true }); };
+  const focusIf = (node) => { if (lastKeyboard && node && !node.hidden && !node.disabled) node.focus({ preventScroll: true }); };
   const say = (t) => { el.live.textContent = t; };
-  const fmt = (s) => s.replace('TENANT', '<strong>TENANT</strong>');
 
+  function stopTyper() { if (typer) { clearInterval(typer); typer = null; } }
+  function type(node, text, fmt) {
+    stopTyper();
+    const scale = getScale();
+    if (scale < 0.1) { node.innerHTML = fmt(text); return; }
+    let i = 0;
+    node.innerHTML = '';
+    typer = setInterval(() => {
+      i++;
+      node.innerHTML = fmt(text.slice(0, i)) + '<span class="caret"></span>';
+      onWrite();
+      if (i >= text.length) { stopTyper(); node.innerHTML = fmt(text); }
+    }, T.typeChar * scale);
+  }
+  const reveal = (li) => li.classList.remove('pending');
+  const makeLatest = (li, ...others) => { li.classList.add('latest'); others.forEach((o) => o.classList.remove('latest')); };
+
+  function showPage(floor) {
+    for (const [k, node] of Object.entries(el.pages)) node.hidden = Number(k) !== floor;
+    el.title.textContent = TITLES[floor];
+  }
+
+  // ---- 313
   function lockedWord() {
     el.c1word.innerHTML = '<button class="hot" type="button" id="lockedBtn">LOCKED</button>';
     $('lockedBtn').addEventListener('click', () => send('UNLOCK'));
   }
   const unlockedWord = () => { el.c1word.innerHTML = '<s class="struck">LOCKED</s> <span class="written">UNLOCKED</span>'; };
-
   function setSigs(ctx, animate) {
     el.sigTenant.textContent = NAMES[ctx.tenant];
     el.sigLandlord.textContent = NAMES[landlordOf(ctx)];
     if (!animate) return;
     for (const n of [el.sigTenant, el.sigLandlord]) { n.classList.remove('swapped'); void n.offsetWidth; n.classList.add('swapped'); }
   }
-
-  function stopTyper() { if (typer) { clearInterval(typer); typer = null; } }
-  function typeClause() {
-    stopTyper();
-    const scale = getScale();
-    if (scale < 0.1) { el.c2text.innerHTML = fmt(CLAUSE2); return; }
-    let i = 0;
-    el.c2text.innerHTML = '';
-    typer = setInterval(() => {
-      i++;
-      el.c2text.innerHTML = fmt(CLAUSE2.slice(0, i)) + '<span class="caret"></span>';
-      onWrite();
-      if (i >= CLAUSE2.length) { stopTyper(); el.c2text.innerHTML = fmt(CLAUSE2); }
-    }, T.typeChar * scale);
-  }
-
-  // The ruling note names who the door stopped and which clause did it.
-  function ruling(ctx, state) {
-    if (!ctx.blocked) return '';
+  function ruling313(ctx, state) {
+    if (!ctx.blocked || state === 'revenge' || state === 'falling') return '';
     let t = `Blocked: ${NAMES[ctx.blocked]} (TENANT), clause 2.`;
-    if (state === 'bumped' || state === 'done') t += ` ${NAMES[landlordOf(ctx)]} (LANDLORD) may leave.`;
+    if (state === 'bumped') t += ` ${NAMES[landlordOf(ctx)]} (LANDLORD) may leave.`;
     return t;
   }
-
-  function showActions({ tryOn, swapOn, enabled }) {
+  function actions313({ tryOn, swapOn, enabled }) {
     el.tryBtn.hidden = !tryOn;
     el.swapBtn.hidden = !swapOn;
-    el.tryBtn.disabled = !enabled;
-    el.swapBtn.disabled = !enabled;
+    el.tryBtn.disabled = el.swapBtn.disabled = !enabled;
+  }
+
+  // ---- 213
+  function lightsWord(mode) {
+    if (mode === 'plain') el.lightWord.textContent = 'ON';
+    if (mode === 'hot') {
+      el.lightWord.innerHTML = '<button class="hot" type="button" id="lightsBtn">ON</button>';
+      $('lightsBtn').addEventListener('click', () => send('LIGHTS_OFF'));
+    }
+    if (mode === 'disabled') { const b = $('lightsBtn'); if (b) b.disabled = true; }
+    if (mode === 'off') el.lightWord.innerHTML = '<s class="struck">ON</s> <span class="written">OFF</span>';
+    if (mode === 'relit') el.lightWord.innerHTML = '<s class="struck">ON</s> <s class="struck">OFF</s> <span class="ghost-written">ON</span>';
+  }
+  const lightsBtn = () => $('lightsBtn');
+
+  // ---- ledger
+  function resetLedger() {
+    el.outCell.innerHTML = '<button class="hot" type="button" id="signBtn" hidden>Sign out</button>';
+    el.signBtn = $('signBtn');
+    el.signBtn.addEventListener('click', () => send('SIGN'));
+    el.rowGhost.classList.add('gone');
+    el.rowGhost.classList.remove('appear');
+    el.stamp.classList.remove('on');
   }
 
   function reset(ctx) {
     stopTyper();
+    showPage(3);
     lockedWord();
-    el.clause2.classList.add('pending');
-    el.clause2.classList.remove('blocked');
+    for (const li of [el.clause2, el.clause3]) { li.classList.add('pending'); li.classList.remove('latest', 'blocked'); }
     el.clause1.classList.add('latest');
-    el.clause2.classList.remove('latest');
     el.c2text.textContent = '';
+    el.c3text.textContent = '';
     el.ruling.textContent = '';
-    showActions({ tryOn: false, swapOn: false, enabled: true });
-    el.stamp.classList.remove('on');
-    el.lease.dataset.state = 'locked';
+    actions313({ tryOn: false, swapOn: false, enabled: true });
     setSigs(ctx, false);
+    lightsWord('plain');
+    el.l2.classList.add('pending');
+    el.l2text.textContent = '';
+    el.ruling2.textContent = '';
+    el.walkBtn.hidden = true;
+    el.walkBtn.disabled = false;
+    resetLedger();
+    el.lease.dataset.state = 'locked';
   }
 
   el.tryBtn.addEventListener('click', () => send('TRY'));
   el.swapBtn.addEventListener('click', () => send('SWAP'));
+  el.walkBtn.addEventListener('click', () => send('WALK'));
   el.replay.addEventListener('click', () => send('REPLAY'));
 
   return {
@@ -87,37 +128,90 @@ export function createLease({ send, getScale, onWrite }) {
       el.replay.classList.toggle('show', state !== 'locked');
       el.replay.tabIndex = state === 'locked' ? -1 : 0;
       if (state === 'locked') { reset(ctx); say('Lease reset.'); return; }
+      showPage(ctx.floor);
 
-      el.ruling.textContent = ruling(ctx, state);
-      el.clause2.classList.toggle('blocked', Boolean(ctx.blocked));
+      if (ctx.floor === 3) {
+        el.ruling.textContent = ruling313(ctx, state);
+        el.clause2.classList.toggle('blocked', Boolean(ctx.blocked) && state !== 'revenge' && state !== 'falling');
+      }
 
-      if (state === 'unlocking') { unlockedWord(); say('Door unlocked.'); }
-      if (state === 'writing') {
-        el.clause2.classList.remove('pending');
-        el.clause1.classList.remove('latest');
-        el.clause2.classList.add('latest');
-        typeClause();
+      switch (state) {
+        // ---- 313
+        case 'unlocking': unlockedWord(); say('Door unlocked.'); break;
+        case 'writing':
+          reveal(el.clause2); makeLatest(el.clause2, el.clause1);
+          type(el.c2text, CLAUSE2, bold('TENANT'));
+          break;
+        case 'scare': say('Something is right behind you.'); break;
+        case 'ghost':
+          actions313({ tryOn: true, swapOn: true, enabled: true });
+          if (prev === 'scare') {
+            say('A ghost stands behind you. The tenant may not leave. Try the door, or swap signatures.');
+            focusIf(el.swapBtn);
+          } else {
+            say(el.ruling.textContent);
+            focusIf(el.tryBtn);
+          }
+          break;
+        case 'trying': actions313({ tryOn: true, swapOn: true, enabled: false }); say('You try the door.'); break;
+        case 'tryBumped': say(el.ruling.textContent); break;
+        case 'swapping':
+          actions313({ tryOn: false, swapOn: true, enabled: false });
+          setSigs(ctx, true);
+          say('Signatures swapped. The ghost is now the tenant.');
+          break;
+        case 'escaping': actions313({ tryOn: false, swapOn: false, enabled: false }); break;
+        case 'bumped': say(el.ruling.textContent); break;
+        case 'revenge':
+          reveal(el.clause3); makeLatest(el.clause3, el.clause2);
+          type(el.c3text, CLAUSE3, bold('LANDLORD'));
+          say('The ghost adds a clause: the landlord shall go down.');
+          break;
+        case 'falling': say('The floor gives way.'); break;
+
+        // ---- 213
+        case 'landing': lightsWord('plain'); say('You fall into Room 213. The ghost is already here, by the door.'); break;
+        case 'writing2': reveal(el.l2); type(el.l2text, CLAUSE213, (s) => s); break;
+        case 'lit':
+          lightsWord('hot');
+          el.walkBtn.hidden = false;
+          el.walkBtn.disabled = false;
+          if (prev === 'stopped') { say(el.ruling2.textContent); focusIf(el.walkBtn); }
+          else { say('The ghost may stop any guest it can see. Walk to the door, or change the lights.'); focusIf(lightsBtn()); }
+          break;
+        case 'walking': lightsWord('disabled'); el.walkBtn.disabled = true; el.ruling2.textContent = ''; say('You walk to the door.'); break;
+        case 'stopped':
+          el.ruling2.textContent = 'Stopped: the ghost can see you (lights ON), clause 2.';
+          say(el.ruling2.textContent);
+          break;
+        case 'sneaking':
+          lightsWord('off');
+          el.walkBtn.hidden = true;
+          el.ruling2.textContent = 'Lights OFF: the ghost cannot see you.';
+          say('Lights off. The ghost cannot see you. You sneak to the door.');
+          break;
+        case 'relit':
+          lightsWord('relit');
+          el.ruling2.textContent = 'The ghost turned the lights back ON. You are already out.';
+          say(el.ruling2.textContent);
+          break;
+
+        // ---- lobby
+        case 'lobby': say('The lobby. The front desk is empty. The ledger is open.'); break;
+        case 'desk': el.signBtn.hidden = false; say('Room 313, checked in October 31, 1987. Sign out.'); focusIf(el.signBtn); break;
+        case 'signing':
+          el.outCell.innerHTML = '<span class="written sig-ink">Guest</span>';
+          el.stamp.classList.add('on');
+          say('Checked out.');
+          break;
+        case 'leaving':
+          el.rowGhost.classList.remove('gone');
+          el.rowGhost.classList.add('appear');
+          say('A new line appears in red ink: Room 313, Ghost, checked in tonight, out never.');
+          break;
+        case 'done': focusIf(el.replay); break;
+        default: break;
       }
-      if (state === 'ghost') {
-        showActions({ tryOn: true, swapOn: true, enabled: true });
-        if (prev === 'writing') {
-          say('A ghost stands behind you. The lease says the tenant may not leave. Try the door, or swap signatures.');
-          focusIf(el.swapBtn);
-        } else {
-          say(ruling(ctx, state));
-          focusIf(el.tryBtn);
-        }
-      }
-      if (state === 'trying') { showActions({ tryOn: true, swapOn: true, enabled: false }); say('You try the door.'); }
-      if (state === 'tryBumped') say(ruling(ctx, state));
-      if (state === 'swapping') {
-        showActions({ tryOn: false, swapOn: true, enabled: false });
-        setSigs(ctx, true);
-        say('Signatures swapped. The ghost is now the tenant.');
-      }
-      if (state === 'escaping') showActions({ tryOn: false, swapOn: false, enabled: false });
-      if (state === 'bumped') say(ruling(ctx, state));
-      if (state === 'done') { el.stamp.classList.add('on'); say('Checked out.'); focusIf(el.replay); }
     },
   };
 }

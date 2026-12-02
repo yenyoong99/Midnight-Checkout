@@ -18,8 +18,7 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
   content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 0.9s ease;
   background: radial-gradient(ellipse at 55% 50%, transparent 30%, #0c0a1099 100%);
 }
-.game[data-state="ghost"] .vignette::after, .game[data-state="trying"] .vignette::after, .game[data-state="tryBumped"] .vignette::after,
-.game[data-state="swapping"] .vignette::after, .game[data-state="escaping"] .vignette::after, .game[data-state="bumped"] .vignette::after { opacity: 1; }
+.game[data-tension="1"] .vignette::after { opacity: 1; }
 .nogl { position: absolute; top: 56px; left: 12px; margin: 0; padding: 8px 10px; background: #000a; font-size: 14px; z-index: 4; }
 
 .hud { position: absolute; top: 10px; right: 10px; z-index: 6; display: flex; gap: 6px; }
@@ -67,13 +66,17 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
 .clause .no { opacity: 0.6; min-width: 1.4em; }
 .clause p { margin: 0; }
 .written { font-family: var(--hand); font-size: 1.12em; color: #1f3d52; font-weight: 700; display: inline-block; animation: write 0.5s steps(8) both; }
-#c2text { color: #1f3d52; font-family: var(--hand); font-size: 1.1em; }
-#c2text strong { color: #12293a; }
+/* ink: player blue, ghost dark red */
+.ghost-ink p, .ghost-ink td { color: #7a221c; font-family: var(--hand); }
+.clause.ghost-ink p { font-size: 1.08em; }
+.ghost-ink strong { color: #5e140f; }
+.ghost-written { font-family: var(--hand); font-weight: 700; color: #7a221c; display: inline-block; animation: write 0.5s steps(8) both; }
 .struck { text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: var(--stamp); opacity: 0.75; }
 .caret { display: inline-block; width: 2px; height: 1em; background: currentColor; vertical-align: -0.12em; margin-left: 1px; }
 @keyframes write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 
-.ruling { margin: 0; padding: 4px 0 0 2.4em; min-height: 2.6em; font-family: var(--hand); font-weight: 700; font-size: 1em; color: var(--stamp); line-height: 1.25; }
+.ruling { margin: 0; padding: 4px 0 0 2.4em; min-height: 2.6em; font-style: italic; font-size: 0.92em; color: var(--ink); line-height: 1.3; }
+.ruling:not(:empty)::before { content: ""; display: inline-block; width: 0.55em; height: 0.55em; background: var(--stamp); margin-right: 0.45em; vertical-align: 0.05em; }
 
 .hot {
   font: inherit; color: var(--ink); font-weight: 700; background: #e8c97a; border: 0; border-bottom: 3px solid var(--ink);
@@ -88,8 +91,8 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
 
 .action-row { position: relative; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; min-height: 4.6rem; padding: 14px 0 4px 2.4em; }
 .action-row .hot { font-size: 1em; padding: 3px 10px; }
-#tryBtn { background: transparent; border: 2px solid var(--ink); border-bottom-width: 3px; animation: none; }
-#tryBtn:hover { background: #28201e14; }
+.hot.alt { background: transparent; border: 2px solid var(--ink); border-bottom-width: 3px; animation: none; }
+.hot.alt:hover { background: #28201e14; }
 
 .sigs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 4px; }
 .sig { border-top: 1px solid var(--ink); padding-top: 3px; display: flex; flex-direction: column-reverse; min-height: 3rem; justify-content: flex-start; }
@@ -109,7 +112,7 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
 @keyframes stamp { to { transform: rotate(-7deg) scale(1); opacity: 0.92; } }
 
 /* ---- collapsed panel: latest clause, ruling, actions and Replay stay */
-.panel[data-open="false"] .sigs, .panel[data-open="false"] .clause:not(.latest) { display: none; }
+.panel[data-open="false"] .sigs, .panel[data-open="false"] .clause:not(.latest), .panel[data-open="false"] .ledger thead { display: none; }
 .panel[data-open="false"] .action-row { min-height: 4rem; }
 
 .reduced .hot, .reduced .written, .reduced .stamp.on, .reduced .name.swapped, .reduced .badge.pulse { animation-duration: 0.001s; }
@@ -149,3 +152,28 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
   .hud { top: 6px; right: 6px; }
   .hud button { padding: 5px 8px; font-size: 12px; }
 }
+
+/* ---- pages */
+.page[hidden] { display: none; }
+
+/* ---- guest ledger */
+.ledger { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9em; }
+.ledger th { font-weight: 400; font-size: 0.68em; letter-spacing: 0.12em; text-transform: uppercase; text-align: left; border-bottom: 1px solid var(--ink); padding: 4px 6px 4px 0; opacity: 0.8; }
+.ledger td { padding: 8px 6px 8px 0; border-bottom: 1px solid #28201e55; vertical-align: middle; }
+.ledger .ink, .ledger .sig-ink { font-family: var(--hand); color: #1f3d52; font-size: 1.12em; }
+.ledger tr.gone { visibility: hidden; }
+.ledger tr.appear { animation: inkIn 0.9s ease both; }
+.ledger .hot { padding: 2px 8px; }
+@keyframes inkIn { from { opacity: 0; } to { opacity: 1; } }
+.ledger-foot { position: relative; min-height: 4.4rem; }
+.ledger-foot .stamp { right: auto; left: 18%; }
+
+/* ---- floor fade (scene-owned) and full-screen scare */
+.fade { position: absolute; inset: 0; z-index: 4; background: #000; opacity: 0; pointer-events: none; }
+.scare { position: absolute; inset: 0; z-index: 20; pointer-events: none; background: #000; opacity: 0; visibility: hidden; overflow: hidden; }
+.scare.on { visibility: visible; }
+.scare canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; transform-origin: 50% 48%; }
+.reduced .ledger tr.appear { animation-duration: 0.001s; }
+.nowrap { white-space: nowrap; }
+/* double clicks on actions should not select the ink that replaces them */
+.lease { -webkit-user-select: none; user-select: none; }

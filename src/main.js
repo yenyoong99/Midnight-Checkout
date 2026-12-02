@@ -3,7 +3,8 @@ import './style.css';
 import { createMachine } from './machine.js';
 import { createLease } from './lease.js';
 import { createScene } from './scene.js';
-import { sfx, isMuted, setMuted } from './audio.js';
+import { createScare } from './scare.js';
+import { sfx, setHeart, isMuted, setMuted } from './audio.js';
 import { initDrawer, initFullscreen } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,13 +19,13 @@ const machine = createMachine({ getScale });
 const send = (e) => machine.send(e);
 const say = (t) => { $('live').textContent = t; };
 
-// The panel top used for camera fit is the highest seen for this mode and viewport,
-// so content growth (clause 2, ruling note) never re-zooms the room.
+// Camera fit uses the highest panel top seen per (drawer mode, viewport, floor),
+// so text appearing on a page never re-zooms the room.
 const stable = { key: '', top: Infinity };
 function getOverlays() {
   const root = game.getBoundingClientRect();
   const r = panel.getBoundingClientRect();
-  const key = `${panel.dataset.open}|${Math.round(root.width)}x${Math.round(root.height)}`;
+  const key = `${panel.dataset.open}|${Math.round(root.width)}x${Math.round(root.height)}|${game.dataset.floor}`;
   if (key !== stable.key) { stable.key = key; stable.top = Infinity; }
   stable.top = Math.min(stable.top, r.top - root.top);
   return [{ left: r.left - root.left, right: r.right - root.left, top: stable.top, bottom: r.bottom - root.top }];
@@ -32,18 +33,42 @@ function getOverlays() {
 
 const lease = createLease({ send, getScale, onWrite: () => sfx.write() });
 const scene = createScene({ container: $('room'), getScale, getOverlays });
+const scare = createScare({ root: $('scare'), canvas: $('scareFace'), getScale });
 if (!scene.ok) $('nogl').hidden = false;
 
+// Pure mappings from machine state to presentation (no game state here).
+const HEART = {
+  writing: 1, scare: 3, ghost: 2, trying: 2, tryBumped: 2, swapping: 2, escaping: 2, bumped: 2, revenge: 3, falling: 3,
+  landing: 2, writing2: 2, lit: 2, walking: 2, stopped: 3, sneaking: 3, relit: 2, descending: 1,
+};
+const TENSE = new Set(['scare', 'ghost', 'trying', 'tryBumped', 'swapping', 'escaping', 'bumped', 'revenge', 'falling', 'landing', 'writing2', 'lit', 'walking', 'stopped', 'sneaking', 'relit']);
+const SOUND = {
+  unlocking: () => sfx.creak(),
+  scare: () => { sfx.knock(); sfx.sting(reduced ? 0 : 0.45); },
+  swapping: () => sfx.chime(),
+  tryBumped: () => sfx.thud(),
+  bumped: () => sfx.thud(),
+  revenge: () => sfx.rumble(),
+  falling: () => { sfx.crack(); sfx.whoosh(0.15); },
+  landing: () => sfx.land(reduced ? 0 : 0.6),
+  stopped: () => sfx.thud(),
+  sneaking: () => sfx.click(),
+  relit: () => { sfx.click(0.35); sfx.slam(0.8); },
+  descending: () => sfx.steps(),
+  signing: () => { sfx.bell(); sfx.stamp(0.35); },
+  leaving: () => sfx.creak(),
+};
+
 machine.subscribe((info) => {
-  const { state, prev } = info;
+  const { state, ctx } = info;
   game.dataset.state = state;
+  game.dataset.floor = String(ctx.floor);
+  game.dataset.tension = TENSE.has(state) ? '1' : '0';
   lease.update(info);
   scene.update(info);
-  if (state === 'unlocking') sfx.creak();
-  if (state === 'ghost' && prev === 'writing') sfx.knock();
-  if (state === 'swapping') sfx.chime();
-  if (state === 'tryBumped' || state === 'bumped') sfx.thud();
-  if (state === 'done') sfx.stamp();
+  scare.update(info);
+  SOUND[state]?.();
+  setHeart(HEART[state] ?? 0);
 });
 
 lease.reset(machine.ctx);

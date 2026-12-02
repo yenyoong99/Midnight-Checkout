@@ -1,64 +1,67 @@
-# Requirements: Midnight Checkout V2
+# Requirements: Midnight Checkout V3
 
-An immersive single-room pixel horror puzzle. The player learns one rule by trying the door and swapping signatures: **the door blocks whoever holds TENANT**.
+A pixel horror puzzle in Hotel Midnight. The player escapes from Room 313 down to the front desk by editing leases. Each floor teaches one rule. The ghost answers each edit with an edit of its own.
 
 ## Glossary
-- **Lease**: the paper contract (HTML) shown as an overlay.
-- **Room**: the full-viewport Three.js scene, fixed orthographic camera.
-- **Panel**: the lease container. Bottom-left card on desktop, bottom drawer on phones.
-- **TENANT / LANDLORD**: the two roles. Each is held by exactly one actor, the Player ("Guest") or the Ghost.
-- **Door rule**: once clause 2 ("The TENANT may not leave.") exists, the door blocks whoever currently holds TENANT.
-- **Key objects**: the door, the Player and the Ghost.
+- **Lease**: the paper overlay. It shows one page per floor: Room 313 lease, Room 213 lease, Guest Ledger.
+- **Room**: the full-viewport Three.js scene. Floors are stacked; one is shown at a time.
+- **TENANT / LANDLORD**: roles in Room 313, each held by exactly one actor (Player "Guest" or Ghost).
+- **Door rule**: once 313 clause 2 exists, the door blocks whoever holds TENANT.
+- **Sight rule**: in Room 213, the ghost stops any guest it can see; it can see while the lights are ON.
+- **Scare**: the full-screen pixel ghost face shown once per run.
 
-## R1 Open the door
-1. WHEN the page loads, THE Lease SHALL show "After midnight, the door must remain LOCKED." with LOCKED as the only actionable word.
-2. WHEN the player activates LOCKED, THE Lease SHALL strike it and write UNLOCKED, AND THE Room SHALL swing the door open around its hinge and spread a cold-blue light patch from the threshold across the floor.
-3. WHILE the door is open and before clause 2, THE Room SHALL hold still for about one second.
+## R1 Room 313: open the door
+1. WHEN the page loads, THE Lease SHALL show "After midnight, the door must remain LOCKED." with LOCKED as the only action.
+2. WHILE the door is locked, THE Room SHALL show corridor light under the door with the shadow of feet passing and stopping outside.
+3. WHEN the player activates LOCKED, THE Lease SHALL strike it and write UNLOCKED, AND THE Room SHALL open the door and spread cold light across the floor.
 
-## R2 Ghost rewrites the lease
-1. WHEN the hold ends, THE Lease SHALL write "The TENANT may not leave." by itself.
-2. WHEN that text is complete, THE Audio SHALL play one short knock AND THE Ghost SHALL appear one cell behind the Player.
-3. THE open door and the Ghost SHALL be fully visible in the same frame, and the door leaf SHALL NOT cover the Ghost.
-4. WHEN the Ghost has appeared, THE Lease SHALL show two actions: **Try the door** and **Swap signatures**.
+## R2 Room 313: the scare
+1. WHEN the door has been open for about one second, THE Lease SHALL write "The TENANT may not leave." in ghost ink.
+2. WHEN that text is complete, THE Audio SHALL knock, THE Room SHALL go dark within 450 ms leaving the Ghost's eyes behind the Player, AND THE Scare SHALL fill the whole game area with a pixel ghost face.
+3. THE Scare SHALL ramp opacity in and out over at least 300 ms, SHALL NOT use white, and SHALL appear once per run.
+4. WHEN the Scare ends, THE Room SHALL relight over at least 500 ms with the Ghost one cell behind the Player, AND THE Lease SHALL offer Try the door and Swap signatures.
+5. WHILE reduced motion is on, THE Scare SHALL show a still face for at least 1 s without lunge or shake.
 
-## R3 Try the door (optional)
-1. WHEN the player activates Try the door, THE current TENANT SHALL walk to the doorway.
-2. WHEN the TENANT reaches the doorway, THE Room SHALL show a barrier pulse and bounce the TENANT back to the start cell, AND THE Audio SHALL play a thud.
-3. WHEN the bounce starts, THE Lease SHALL name the blocked actor and the clause: "Blocked: Guest (TENANT), clause 2." AND SHALL mark clause 2.
-4. WHEN the bounce ends, THE Lease SHALL show Try the door and Swap signatures again. The player MAY try again.
-5. WHILE a try is running, THE Lease SHALL disable both actions, AND repeated activation SHALL be ignored.
-6. **Only the actor holding TENANT is blocked.** Which actor is blocked SHALL be decided by `blocksActor(ctx, actor)`, never by the scene or the lease.
+## R3 Room 313: try the door and swap (as V2)
+1. Try the door walks the current TENANT to the doorway; the door bounces it back; THE Lease SHALL show "Blocked: Guest (TENANT), clause 2." Try may repeat.
+2. Swap signatures exchanges TENANT and LANDLORD and updates both role badges.
+3. **Only the actor holding TENANT is blocked.** `blocksActor(ctx, actor)` decides.
+4. WHEN the Ghost (TENANT) is bounced, THE Player SHALL head for the door.
 
-## R4 Swap and escape
-1. WHEN the player activates Swap signatures, THE system SHALL exchange TENANT and LANDLORD, so the Ghost becomes TENANT and the Player becomes LANDLORD. Swap SHALL work with or without a prior try.
-2. WHEN roles change, THE Room SHALL update the role badge over each actor (TENANT or LANDLORD) AND THE Lease SHALL swap the two signatures.
-3. WHEN the Ghost (TENANT) walks into the doorway, THE Room SHALL bounce it back with the barrier pulse and thud, AND THE Lease SHALL name the Ghost and clause 2 as blocked.
-4. WHEN the Player (LANDLORD) walks to the doorway, THE Player SHALL leave through the door.
-5. WHEN the Player has left, THE Lease SHALL show a slightly tilted red "CHECKED OUT" stamp that does not cover Replay or the active clause.
+## R4 Room 313: the fall
+1. WHEN the Ghost has been bounced after the swap, THE Lease SHALL write clause 3 "The LANDLORD shall go DOWN." in ghost ink.
+2. WHILE clause 3 is written, THE floor under the Player SHALL crack.
+3. WHEN clause 3 is complete, THE floor SHALL open into a hole AND THE Player SHALL fall through it; THE Room SHALL fade to black over at least 300 ms.
 
-## R5 Replay and repeated input
-1. WHEN the player activates Replay at any time, THE system SHALL restore door, signatures, clauses, ruling note, try count, light, role badges, actor positions and facing, AND cancel every pending timer and animation.
-2. WHEN an action is activated more than once (double click, key repeat), THE system SHALL perform it once. Events not valid in the current state SHALL be ignored.
+## R5 Room 213: the dark room
+1. WHEN the Player lands, THE Room SHALL show Room 213 with the Ghost guarding the exit door, AND THE Lease SHALL show the Room 213 page: "After midnight, the lights must stay ON." and, in ghost ink, "The ghost may stop any guest it can see."
+2. THE Lease SHALL then offer the word ON and the optional Walk to the door.
+3. WHEN the player activates Walk to the door WHILE the lights are ON, THE Ghost SHALL step into the Player's path and THE Player SHALL be pushed back, AND THE Lease SHALL show "Stopped: the ghost can see you (lights ON), clause 2." Walk may repeat.
+4. WHEN the player activates ON, THE Lease SHALL strike ON and write OFF, THE Room SHALL go dark over at least 300 ms leaving only the Ghost's eyes and faint moonlight, THE Ghost SHALL wander away from the door AND THE Player SHALL sneak out through it.
+5. WHEN the Player is through the door, THE Ghost SHALL rewrite OFF to ON in ghost ink, THE lights SHALL return AND the door SHALL slam.
+6. Whether the Ghost stops the Player SHALL be decided by `ghostSees(ctx)`.
 
-## R6 Full-bleed layout
-1. THE Room canvas SHALL cover the whole viewport.
-2. On desktop THE Panel SHALL be a bottom-left card. On phones (width ≤ 760 px) THE Panel SHALL be a bottom drawer that can collapse and expand.
-3. WHILE the drawer is collapsed, THE Lease SHALL still show the latest clause, the ruling note and the current actions, all usable.
-4. THE camera SHALL fit the whole room into the part of the viewport not covered by the Panel or the top control bar, so that at 1280×720, 390×780 and 780×390 the key objects are visible and not under the Panel, in the door-open, ghost-appears and door-bump scenes.
-5. WHEN the browser supports it, THE Fullscreen button SHALL toggle the whole game container. WHEN fullscreen is entered or left, THE camera and UI SHALL re-fit AND the game progress SHALL be kept.
-6. IF the fullscreen request fails or is unsupported, THEN THE game SHALL keep the current layout and report it in the status line (or hide the button when unsupported).
+## R6 Lobby: checkout and outro
+1. WHEN the Player arrives, THE Room SHALL show the Lobby (front desk, bell, ledger, key rack, chandelier) AND THE Lease SHALL show the Guest Ledger with "313 · Guest · Oct 31, 1987" and a Sign out action.
+2. WHEN the player activates Sign out, THE Lease SHALL write the signature and stamp CHECKED OUT, AND THE bell SHALL ring.
+3. THEN THE Ledger SHALL reveal a new line in ghost ink "313 · Ghost · tonight · never", THE front door SHALL open AND THE Player SHALL walk out.
+4. THEN THE camera SHALL zoom out to show all three floors with the Ghost in Room 313, and Replay SHALL be focused for keyboard users.
 
-## R7 Visual direction: midnight old hotel
-1. THE Room SHALL show a room number plate, striped wallpaper, wood floor and wainscot, a bed, a rug and a low table with an amber lamp.
-2. Light hierarchy: amber lamp warms the interior, cold blue door light is the strongest cold value, red is used for the stamp and the barrier.
-3. THE Player SHALL read as a warm yellow block figure and the Ghost as a taller grey-white silhouette with two small black eyes, also at video-preview size.
-4. THE canvas SHALL render at low resolution and scale with nearest-neighbour filtering. The Lease SHALL use normal-resolution HTML text.
+## R7 Replay and repeated input
+1. WHEN Replay is activated at any time, THE system SHALL restore floor 313, every clause, page, ruling note, counter, light, door, hole, actor and camera, AND cancel every pending timer, animation, scare and heartbeat.
+2. Repeated or out-of-order events SHALL be ignored.
 
-## R8 Accessibility and safety
-1. Actionable words SHALL look clickable and show a visible keyboard focus ring. Every action, the drawer toggle and Fullscreen SHALL work from the keyboard.
-2. THE app SHALL provide a mute toggle and a reduced-motion toggle (default from `prefers-reduced-motion`). Reduced motion snaps animations and the camera re-fit and skips typing.
-3. THE app SHALL NOT produce full-screen flashes. Light, vignette and barrier changes SHALL ramp over at least 300 ms.
-4. THE app SHALL run as a static site (`npm run build`) with no backend.
+## R8 Layout, fullscreen, look (as V2)
+1. Full-viewport canvas; bottom-left card on desktop; bottom drawer on phones that, when collapsed, still shows the latest clause, ruling and actions.
+2. At 1280×720, 390×780 and 780×390 the door, the Player and the Ghost SHALL be on screen and outside the lease and top bar in: 313 door open, 313 ghost, 313 bump, 213 lit, 213 dark. In the Lobby the Player SHALL be on screen and outside the lease.
+3. Fullscreen toggles the game container and keeps progress; a failed request keeps the layout and is reported.
+4. Each floor has its own wallpaper, floor and props; low-res canvas with nearest-neighbour scaling.
+
+## R9 Atmosphere and accessibility
+1. THE Audio SHALL play a heartbeat whose rate rises with tension, and SHALL stop on mute, Replay and in calm states.
+2. Every action works from the keyboard with a visible focus ring. Mute and reduced motion toggles remain.
+3. No full-screen flashes: fades, light changes and the scare ramp over at least 300 ms.
+4. Static site via `npm run build`.
 
 ## Out of scope
-More rooms, saving, accounts, player camera control, mouse-look, extra puzzle actions beyond Try the door and Swap signatures.
+More floors, saving, player camera control, voice audio, branching endings.

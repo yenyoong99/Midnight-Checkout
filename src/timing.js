@@ -1,21 +1,25 @@
 // Durations in ms, shared by the machine (timers) and the scene (animations).
+export const CLAUSE2 = 'The TENANT may not leave.';
+export const CLAUSE3 = 'The LANDLORD shall go DOWN.';
+export const CLAUSE213 = 'The ghost may stop any guest it can see.';
+
 export const T = {
-  doorSwing: 900,
-  doorHold: 1000,
-  typeChar: 42,
-  typeTail: 250,
-  ghostPop: 320,
-  swap: 900,
-  ghostWalk: 1300,
-  bounce: 600,
-  playerDelay: 250,
-  playerWalk: 1500,
-  stampDelay: 350,
-  tryWalk: 1100,
-  tryBounce: 800,
+  doorSwing: 900, doorHold: 1000, typeChar: 42, typeTail: 250,
+  scareDark: 450, scareIn: 300, scareHold: 850, scareOut: 350, scareMin: 1300,
+  swap: 900, ghostWalk: 1300, bounce: 600, bumpWalk: 900,
+  tryWalk: 1100, tryBounce: 800,
+  holeOpen: 250, drop: 480, fadeOut: 400,
+  land: 1100,
+  walk2: 1100, stop2: 800,
+  lightsOff: 600, sneak: 2600, relit: 1400,
+  descend: 1000, arrive: 1700, sign: 1600, leave: 1900, outro: 2600,
 };
 T.unlocking = T.doorSwing + T.doorHold;
-export const CLAUSE2 = 'The TENANT may not leave.';
 T.writing = CLAUSE2.length * T.typeChar + T.typeTail;
+T.scare = T.scareDark + T.scareIn + T.scareHold + T.scareOut;
 T.escaping = T.ghostWalk;
-T.bumped = Math.max(T.bounce, T.playerDelay + T.playerWalk) + T.stampDelay;
+T.bumped = Math.max(T.bounce, T.bumpWalk) + 150;
+T.revenge = CLAUSE3.length * T.typeChar + T.typeTail;
+T.falling = 700 + T.fadeOut + 50;
+T.writing2 = CLAUSE213.length * T.typeChar + T.typeTail;
+T.sneaking = T.lightsOff + T.sneak;
