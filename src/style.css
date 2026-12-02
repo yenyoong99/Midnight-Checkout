@@ -1,0 +1,112 @@
+:root {
+  --bg: #151319; --wall: #382e3b; --paper: #e8d6b2; --ink: #28201e; --cold: #a8dbe8; --stamp: #a8443c;
+  --pixel: "Press Start 2P", "Courier New", ui-monospace, monospace;
+  --body: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  --hand: "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper); font-family: var(--body); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.stage {
+  height: 100dvh; display: grid; grid-template-columns: minmax(340px, 5fr) 7fr; gap: clamp(12px, 2.5vw, 36px);
+  padding: clamp(12px, 2.5vw, 32px); align-items: stretch;
+}
+.lease-wrap { display: flex; flex-direction: column; justify-content: center; gap: 12px; min-height: 0; }
+.room-wrap { position: relative; min-height: 0; min-width: 0; border-radius: 6px; overflow: hidden; background: var(--bg); box-shadow: 0 0 0 2px #2a2430; }
+.room { position: absolute; inset: 0; }
+.room canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+.nogl { position: absolute; inset: auto 12px 12px; margin: 0; padding: 8px 10px; background: #000a; font-size: 14px; }
+
+/* ---- lease paper */
+.lease {
+  position: relative; background: var(--paper); color: var(--ink); padding: clamp(18px, 3vw, 34px) clamp(18px, 3vw, 36px) 14px;
+  border-radius: 2px; box-shadow: 0 2px 0 #b9a77f, 0 14px 30px #0009; transform: rotate(-0.6deg);
+  background-image: repeating-linear-gradient(0deg, transparent 0 31px, #28201e0d 31px 32px);
+  font-size: clamp(17px, 1.7vw, 22px); line-height: 1.45;
+}
+.lease-title {
+  font-family: var(--pixel); font-weight: 400; font-size: clamp(11px, 1.15vw, 14px); letter-spacing: 0.04em; text-transform: uppercase;
+  margin: 0 0 14px; padding-bottom: 12px; border-bottom: 2px solid var(--ink);
+}
+.clauses { list-style: none; margin: 0; padding: 0; }
+.clause { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid #28201e55; }
+.clause[hidden] { display: none; }
+.clause .no { opacity: 0.6; min-width: 1.4em; }
+.clause p { margin: 0; }
+.clause strong { letter-spacing: 0.02em; }
+.written { font-family: var(--hand); font-size: 1.12em; color: #1f3d52; font-weight: 700; display: inline-block; animation: write 0.5s steps(8) both; }
+#c2text { color: #1f3d52; font-family: var(--hand); font-size: 1.1em; }
+#c2text strong { color: #12293a; }
+.struck { text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: var(--stamp); opacity: 0.75; }
+.caret { display: inline-block; width: 2px; height: 1em; background: currentColor; vertical-align: -0.12em; margin-left: 1px; }
+@keyframes write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+.hot {
+  font: inherit; color: var(--ink); font-weight: 700; background: #e8c97a; border: 0; border-bottom: 3px solid var(--ink);
+  padding: 0 6px; cursor: pointer; border-radius: 2px; animation: nudge 1.6s ease-in-out infinite;
+}
+.hot:hover { background: #f3d98f; }
+:focus-visible { outline: 3px solid #1d6fa5; outline-offset: 3px; }
+.hot:active { transform: translateY(1px); }
+@keyframes nudge { 50% { background: #f1d98f; } }
+.hot:disabled { animation: none; opacity: 0.5; cursor: default; }
+
+.action-row { position: relative; min-height: 4.2rem; padding: 12px 0 2px 2.4em; }
+.action-row .hot { font-size: 1.05em; padding: 3px 10px; }
+.action-row .hot[hidden] { display: none; }
+
+.sigs { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 10px; }
+.sig { border-top: 1px solid var(--ink); padding-top: 4px; display: flex; flex-direction: column-reverse; min-height: 3.2rem; justify-content: flex-start; }
+.sig .role { font-size: 0.62em; letter-spacing: 0.12em; opacity: 0.8; }
+.sig .name { font-family: var(--hand); font-size: 1.5em; color: #1f3d52; line-height: 1.1; min-height: 1.1em; }
+.name.swapped { animation: swapIn 0.7s ease-out both; }
+[data-slot="tenant"] .name.swapped { --from: 120%; }
+[data-slot="landlord"] .name.swapped { --from: -120%; }
+@keyframes swapIn { from { transform: translateX(var(--from)); opacity: 0.2; } to { transform: none; opacity: 1; } }
+
+.stamp {
+  position: absolute; right: 4%; top: 50%; margin-top: -1.3rem; padding: 6px 12px; border: 4px solid var(--stamp); color: var(--stamp);
+  font-family: var(--pixel); font-size: clamp(13px, 1.5vw, 19px); letter-spacing: 0.04em; line-height: 1.3; text-align: center; border-radius: 3px;
+  transform: rotate(-7deg) scale(1.6); opacity: 0; pointer-events: none; mix-blend-mode: multiply; background: #a8443c14;
+}
+.stamp.on { animation: stamp 0.28s cubic-bezier(.2,.9,.3,1) forwards; }
+@keyframes stamp { to { transform: rotate(-7deg) scale(1); opacity: 0.92; } }
+
+.foot { display: flex; justify-content: flex-end; min-height: 2.4rem; padding-top: 10px; }
+.replay {
+  font: inherit; font-size: 0.85em; color: var(--ink); background: transparent; border: 2px solid var(--ink); border-radius: 2px;
+  padding: 2px 14px; cursor: pointer; visibility: hidden;
+}
+.replay.show { visibility: visible; }
+.replay:hover { background: #28201e14; }
+
+.toggles { display: flex; gap: 8px; }
+.toggles button {
+  font: 13px/1 var(--body); color: var(--paper); background: transparent; border: 1px solid #e8d6b277; border-radius: 3px; padding: 7px 10px; cursor: pointer;
+}
+.toggles button:hover { background: #ffffff12; }
+.toggles :focus-visible { outline-color: var(--cold); }
+
+.reduced .hot, .reduced .written, .reduced .stamp.on, .reduced .name.swapped { animation-duration: 0.001s; }
+@media (prefers-reduced-motion: reduce) {
+  .hot, .written, .stamp.on, .name.swapped { animation-duration: 0.001s; }
+}
+
+/* ---- narrow: room on top, active clause right below */
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .stage { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; padding: 8px; gap: 8px; }
+  .room-wrap { order: 1; }
+  .lease-wrap { order: 2; justify-content: flex-start; gap: 6px; }
+  .lease { padding: 10px 14px 6px; font-size: 15px; line-height: 1.35; transform: none; }
+  .lease-title { font-size: 9px; margin-bottom: 4px; padding-bottom: 6px; }
+  .clause { padding: 5px 0; }
+  .action-row { padding: 6px 0 0 2em; }
+  .sigs { margin-top: 4px; gap: 10px; }
+  .sig { min-height: 2.2rem; }
+  .sig .name { font-size: 1.2em; }
+  .foot { min-height: 1.9rem; padding-top: 4px; }
+  .stamp { font-size: 11px; padding: 4px 8px; margin-top: -1rem; right: 2%; }
+  .action-row { min-height: 2.6rem; }
+  .toggles button { padding: 5px 8px; font-size: 12px; }
+}
