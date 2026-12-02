@@ -1,12 +1,13 @@
 import '@fontsource/press-start-2p/400.css';
 import './style.css';
-import { createMachine, PREGAME } from './machine.js';
+import { createMachine, PREGAME, CASE_OK } from './machine.js';
 import { createWorld } from './world/world.js';
 import { createLease } from './lease.js';
 import { createScene } from './scene.js';
 import { createScare } from './scare.js';
 import { createInput } from './core/input.js';
-import { createInspect, createPrompt } from './ui/inspect.js';
+import { createInspect, createPrompt, foundLine } from './ui/inspect.js';
+import { createCaseFile } from './ui/casefile.js';
 import { createScreens } from './ui/screens.js';
 import { sfx, cues, setHeart, setWind, cutCues, unlockAudio, isMuted, setMuted } from './audio.js';
 import { initDrawer, initFullscreen } from './ui.js';
@@ -30,11 +31,13 @@ const input = createInput({
   onEscape: () => {
     if (PREGAME.has(machine.state) && machine.state !== 'warning' && machine.state !== 'title') send('SKIP');
     else if (machine.state === 'title') screens.closePanel();
-    else inspect.close();
+    else if (!casefile.close()) inspect.close();
   },
+  onItems: () => { inspect.close(); casefile.toggle('Items'); },
+  onNotes: () => { inspect.close(); casefile.toggle('Evidence'); },
   onMute: () => soundBtn.click(),
   onPoint: (x, y) => {
-    if (inspect.isOpen) { inspect.close(); return; }
+    if (inspect.isOpen || casefile.isOpen) { inspect.close(); casefile.close(); return; }
     game.classList.add('moved');
     const hit = scene.pick(x, y);
     if (hit) world.clickAt(hit.x, hit.z, hit.id);
@@ -59,15 +62,27 @@ const lease = createLease({ send, getScale, onWrite: () => sfx.write() });
 const scene = createScene({ container: $('room'), getScale, getOverlays, world });
 const scare = createScare({ root: $('scare'), canvas: $('scareFace'), getScale });
 if (!scene.ok) $('nogl').hidden = false;
+// Movement holds while a card or the case file is open (R11.5.1).
+const syncHold = () => world.setHold(inspect.isOpen || casefile.isOpen);
 const inspect = createInspect({
   root: $('inspect'), title: $('inspectTitle'), text: $('inspectText'), closeBtn: $('inspectClose'),
-  onOpenChange: (open) => world.setHold(open),
+  found: $('inspectFound'), actions: $('inspectActions'),
+  onAction: (a) => (send(a.event, a.payload) ? { state: machine.state, ctx: machine.ctx } : false),
+  onOpenChange: () => syncHold(),
 });
+const casefile = createCaseFile({ send, getCtx: () => machine.ctx, canOpen: () => CASE_OK.has(machine.state), onOpenChange: () => syncHold(), say });
+machine.onCtx(() => casefile.render());
 world.onInteract = (id) => {
+  const before = machine.ctx;
   if (!send('INSPECT', { id })) return;
-  inspect.open(id, machine.state, machine.ctx);
-  say(`${$('inspectTitle').textContent}. ${$('inspectText').textContent}`);
+  casefile.close();
+  const line = foundLine(before, machine.ctx);
+  inspect.open(id, machine.state, machine.ctx, line);
+  say(`${$('inspectTitle').textContent}. ${$('inspectText').textContent} ${line}`);
 };
+const actBtn = $('actBtn');
+actBtn.addEventListener('click', () => world.interact());
+const coarse = matchMedia('(pointer: coarse)');
 const prompt = createPrompt({ el: $('prompt'), onPress: () => world.interact() });
 
 // Pure mappings from machine state to presentation (no game state here).
@@ -111,6 +126,9 @@ machine.subscribe((info) => {
   game.dataset.control = machine.control;
   game.dataset.tension = TENSE.has(state) ? '1' : '0';
   if (machine.control !== 'free' || state === 'locked') inspect.close();
+  if (state === 'locked') casefile.reset();
+  else if (!CASE_OK.has(state)) casefile.close();
+  casefile.render();
   lease.update(info);
   scene.update(info);
   scare.update(info);
@@ -133,7 +151,15 @@ function loop(now) {
   last = now;
   world.step(dt);
   scene.frame(dt, now);
-  prompt.update(world.focus, scene.focusAnchor?.(), inspect.isOpen);
+  const blocked = inspect.isOpen || casefile.isOpen;
+  prompt.update(world.focus, scene.focusAnchor?.(), blocked);
+  // R10.4: a large Inspect button for touch, bottom-right above the lease drawer
+  const showAct = coarse.matches && Boolean(world.focus) && !blocked;
+  if (actBtn.hidden === showAct) actBtn.hidden = !showAct;
+  if (showAct) {
+    actBtn.textContent = `Inspect ${world.focus.name}`;
+    actBtn.style.bottom = `${Math.max(12, game.clientHeight - panel.getBoundingClientRect().top + game.getBoundingClientRect().top + 10)}px`;
+  }
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

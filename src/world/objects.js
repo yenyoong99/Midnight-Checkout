@@ -1,6 +1,8 @@
-// Interactive objects. `rect` is the floor footprint used for range, highlight and walking up to it;
+// Interactive objects (R11.1). `rect` is the floor footprint used for range, highlight and walking up to it;
 // `y` is the vertical extent used for mouse picking; `text` returns the description for the current state.
-// Descriptions depend on story state and on how often the object was inspected (ctx.inspected[id]).
+// Descriptions depend on story state and on how often the object was inspected (n = ctx.inspected[id]).
+// Optional: `finds` (clue reference: evidence, items, cat guide), `hidden(ctx)` (not discoverable yet),
+// `actions(ctx)` (buttons on the inspection card), `follows: 'cat'` (the footprint moves with the cat).
 import { D3, D2, DS, DF } from './layout.js';
 import { PLAYER } from '../rules.js';
 
@@ -29,8 +31,22 @@ export const OBJECTS = [
   {
     id: 'bed', floor: 3, name: 'Bed', rect: [0.1, 0.1, 1.8, 2.65], y: [0, 0.8], range: 0.7,
     text: ({ n }) => (n > 1
-      ? 'Under the bed: dust, and a single shoe print, pointing at the door.'
+      ? 'Under the pillow: a brass key tag, 313. No key.'
       : 'Made with hospital corners. Nobody has slept in it, but the pillow is still warm.'),
+    finds: ({ n }) => (n > 1 ? { items: 'keytag' } : null),
+  },
+  {
+    id: 'underbed', floor: 3, name: 'Under the bed', rect: [1.72, 1.55, 1.85, 2.35], y: [0, 0.4], range: 0.75, priority: 4,
+    hidden: (ctx) => !ctx.cat[3],
+    text: ({ n }) => (n > 1 ? 'Only dust now, and the cat.' : 'Where the cat is staring, under the bed: a folded guest registration form.'),
+    finds: () => ({ evidence: 'registration' }),
+  },
+  {
+    id: 'cat3', floor: 3, name: 'Black cat', follows: 'cat', rect: [0, 0, 0, 0], y: [0, 0.5], range: 0.8, priority: 3, npc: true,
+    text: ({ n }) => (n > 1
+      ? 'The cat sits by the bed and stares underneath it.'
+      : 'A black cat with a brass collar tag: 313. It looks at you, then at the bed, and pads over to it.'),
+    finds: () => ({ cat: 3 }),
   },
   {
     id: 'phone313', floor: 3, name: 'Telephone', rect: [1.95, 0.1, 2.45, 0.55], y: [0, 0.85], range: 0.7,
@@ -58,9 +74,10 @@ export const OBJECTS = [
     text: ({ n }) => (n > 1
       ? "Carved into the back, small and careful: 'Rm 313 · 10/31/87'."
       : 'A jack-o\'-lantern with a crooked grin. The candle inside is fresh. Someone lit it tonight, in a room nobody has rented since 1987.'),
+    finds: ({ n }) => (n > 1 ? { evidence: 'carving' } : null),
   },
   {
-    id: 'garland313', floor: 3, name: 'Paper bats', rect: [0.3, 0, 1.7, 0.1], y: [2.0, 2.55], range: 3.0, halloween: true,
+    id: 'garland313', floor: 3, name: 'Paper bats', rect: [0.3, 0, 1.7, 0.1], y: [2.0, 2.55], range: 1.2, halloween: true,
     text: ({ state }) => (after313(state)
       ? 'Paper bats on a string above the bed. One of them has turned around to face you.'
       : 'Paper bats on a string above the bed, faded grey. Decorations from a Halloween party a long time ago.'),
@@ -75,9 +92,25 @@ export const OBJECTS = [
   },
   {
     id: 'lamp213', floor: 2, name: 'Floor lamp', rect: [5.95, 5.35, 6.45, 5.85], y: [0, 1.9], range: 0.8,
-    text: ({ ctx }) => (ctx.lights === 'ON'
-      ? 'The only light in the room. The switch is jammed; only the lease can turn it off.'
-      : 'Off. The bulb ticks as it cools.'),
+    text: ({ ctx, n }) => {
+      if (n > 1) return 'A paper tag is tied to the cord: a maintenance note, dated Oct 31, 1987.';
+      return ctx.lights === 'ON' ? 'The only light in the room, and it has no switch. Only the lease can turn it off.' : 'Off. The bulb ticks as it cools.';
+    },
+    finds: ({ n }) => (n > 1 ? { evidence: 'maintenance213' } : null),
+  },
+  {
+    id: 'vent213', floor: 2, name: 'Wall vent', rect: [4.4, 0, 4.95, 0.1], y: [0.08, 0.55], range: 0.8, priority: 4,
+    hidden: (ctx) => !ctx.cat[2],
+    text: ({ n }) => (n > 1 ? 'Nothing else behind the grille. A cold draught from the floor below.' : 'The grille where the cat sits is loose. Behind it: an old photograph, curled at the edges.'),
+    finds: () => ({ evidence: 'ghostPhoto', items: 'photo' }),
+  },
+  {
+    id: 'cat2', floor: 2, name: 'Black cat', follows: 'cat', rect: [0, 0, 0, 0], y: [0, 0.5], range: 0.8, priority: 3, npc: true,
+    text: ({ ctx, n }) => {
+      if (n <= 1) return 'The black cat again. It got here before you. It blinks at you and walks to the vent in the wall.';
+      return ctx.lights === 'ON' ? 'It waits by the vent, tail curled around its paws.' : 'Two green eyes by the vent. The cat can see in the dark; the ghost cannot.';
+    },
+    finds: () => ({ cat: 2 }),
   },
   {
     id: 'tub', floor: 2, name: 'Bathtub', rect: [0.15, 4.0, 1.45, 6.4], y: [0, 0.75], range: 0.7,
@@ -121,14 +154,40 @@ export const OBJECTS = [
   },
   {
     id: 'desk', floor: 1, name: 'Front desk', rect: [1.27, 2.3, 2.23, 5.7], y: [0, 1.06], range: 0.7,
-    text: () => 'Thick dust everywhere, except on the ledger. Someone has been reading it.',
+    text: ({ n }) => (n > 1 ? 'Under the ledger: a typed report, dated Nov 1, 1987.' : 'Thick dust everywhere, except on the ledger. Someone has been reading it.'),
+    finds: ({ n }) => (n > 1 ? { evidence: 'missingReport' } : null),
+  },
+  {
+    id: 'board', floor: 1, name: 'Notice board', rect: [0, 5.9, 0.1, 6.7], y: [1.2, 2.2], range: 0.9,
+    text: () => 'A poster for the Hotel Midnight Halloween Ball, Oct 31, 1987, and a newspaper notice pinned next to it.',
+    finds: () => ({ evidence: 'newspaper' }),
+  },
+  {
+    id: 'portrait', floor: 1, name: 'Portrait', rect: [2.45, 0, 3.55, 0.1], y: [1.35, 2.45], range: 1.2, halloween: true,
+    text: ({ ctx }) => (ctx.signed
+      ? 'The manager is smiling now.'
+      : 'The manager of Hotel Midnight, painted in 1987. Its eyes follow you around the lobby.'),
+  },
+  {
+    id: 'tile1', floor: 1, name: 'Loose tile', rect: [1.84, 0.62, 2.36, 1.14], y: [0, 0.08], range: 0.7, priority: 4,
+    hidden: (ctx) => !ctx.cat[1],
+    text: ({ n }) => (n > 1 ? 'An empty hollow under the tile.' : 'The tile the cat is sitting on lifts. Underneath: a staff diary with a dial lock.'),
+    finds: () => ({ items: 'diary', evidence: 'diaryLocked' }),
+  },
+  {
+    id: 'cat1', floor: 1, name: 'Black cat', follows: 'cat', rect: [0, 0, 0, 0], y: [0, 0.5], range: 0.8, priority: 3, npc: true,
+    text: ({ ctx }) => {
+      if (ctx.cat[1]) return 'The cat sits on a loose tile under the portrait, purring.';
+      return ctx.items.includes('candy') ? 'The cat sits up and stares at the candy in your pocket.' : 'The cat stares at the candy basket on the desk, then at you.';
+    },
+    actions: ({ ctx }) => (!ctx.cat[1] && ctx.items.includes('candy') ? [{ label: 'Offer the candy', event: 'USE', payload: { item: 'candy', on: 'cat1' }, done: 'The cat takes the candy, then trots off to a loose tile under the portrait and sits on it.' }] : []),
   },
   {
     id: 'keyrack', floor: 1, name: 'Key rack', rect: [0, 3.1, 0.1, 4.9], y: [1.35, 2.15], range: 0.9,
     text: () => 'A hook for every room. The hook for 313 is empty.',
   },
   {
-    id: 'chandelier', floor: 1, name: 'Chandelier', rect: [3.3, 3.3, 3.9, 3.9], y: [2.3, 3.0], range: 0.6,
+    id: 'chandelier', floor: 1, name: 'Chandelier', rect: [3.3, 3.3, 3.9, 3.9], y: [2.48, 2.75], range: 0.6,
     text: () => 'It sways a little, though there is no draught.',
   },
   {
@@ -149,11 +208,14 @@ export const OBJECTS = [
     id: 'candy', floor: 1, name: 'Candy basket', rect: [1.6, 5.1, 1.9, 5.4], y: [1.06, 1.3], range: 1.15, priority: 2, halloween: true,
     text: ({ ctx, n }) => {
       if (ctx.signed) return 'The basket is empty now.';
-      return n > 1 ? 'Every wrapper is printed with the same date: Oct 31, 1987.' : 'A basket of wrapped candy for trick-or-treaters. One piece has "313" written on it in pencil.';
+      return n > 1 ? 'Every wrapper is printed with the same date: Oct 31, 1987.' : 'A basket of wrapped candy for trick-or-treaters. One piece has "313" pencilled on it. You take it.';
     },
+    finds: ({ ctx, n }) => (n === 1 && !ctx.signed ? { items: 'candy' } : null),
   },
 ];
 
 export const OBJECT_BY_ID = Object.fromEntries(OBJECTS.map((o) => [o.id, o]));
 export const objectsOn = (floor) => OBJECTS.filter((o) => o.floor === floor);
 export const describe = (id, state, ctx) => OBJECT_BY_ID[id]?.text({ state, ctx, n: ctx.inspected?.[id] ?? 0 }) ?? '';
+export const actionsFor = (id, state, ctx) => OBJECT_BY_ID[id]?.actions?.({ state, ctx }) ?? [];
+export const isHidden = (o, ctx) => Boolean(o.hidden?.(ctx));

@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import { PLAYER, other, blockedActor, stoppedActor } from './rules.js';
 import { OBJECT_BY_ID } from './world/objects.js';
 import { createTimers } from './core/timers.js';
+import { EVIDENCE, ITEMS, combine } from './clues.js';
 
 export const initialContext = (run = 1) => ({
   run, // increments on every Replay; timers from older runs never fire
@@ -23,9 +24,25 @@ export const initialContext = (run = 1) => ({
   stopped: null, // actor the ghost just stopped in 213
   // Lobby
   signed: false,
-  // investigation
+  // investigation (R11, R12, R14.3, R27)
   inspected: {},
+  evidence: [], // ids from clues.js, in the order found
+  items: [], // inventory ids
+  insights: [], // combination results
+  opened: {}, // items unlocked with a code
+  cat: { 3: false, 2: false, 1: false }, // the black cat has led you to its spot on this floor
+  history: [], // lease edits: { who: 'guest' | 'ghost', floor, text }
+  sightings: [],
+  observations: [],
 });
+
+// ---- small ctx helpers used by transitions
+const uniq = (list, ...add) => [...list, ...add.filter((x) => x && !list.includes(x))];
+const evid = (c, ...ids) => ({ ...c, evidence: uniq(c.evidence, ...ids) });
+const edit = (c, who, text) => ({ ...c, history: [...c.history, { who, floor: c.floor, text }] });
+const sight = (c, text) => ({ ...c, sightings: uniq(c.sightings, text) });
+const observe = (c, text) => ({ ...c, observations: uniq(c.observations, text) });
+const pipe = (c, ...fns) => fns.reduce((x, f) => f(x), c);
 
 // States where the player has movement control. Everything else is a scripted beat.
 export const FREE = new Set(['locked', 'unlocking', 'writing', 'ghost', 'lit', 'dark', 'desk']);
@@ -37,6 +54,7 @@ const SHOT_MS = { introMoon: T.shotMoon, introHotel: T.shotHotel, introArrive: T
 export const shotMs = (shot, scale = 1) => Math.max(SHOT_MS[shot] * scale, T.shotMin);
 
 const same = (c) => c;
+const relight = (c) => pipe({ ...c, lights: 'ON' }, (x) => edit(x, 'ghost', 'Room 213, clause 1: OFF → ON, once you were through the door.'), (x) => observe(x, 'It changed the light back only after you had crossed the exit.'));
 const FB = CONFIG.fallback; // walk-driven steps: the world sends the event on arrival, this is the safety net
 
 // state -> event -> { to, apply(ctx, payload), after?: [ms, event, minMs?] }
@@ -44,52 +62,52 @@ const table = {
   warning: { ENTER: { to: SHOTS[0], apply: same, after: [SHOT_MS[SHOTS[0]], 'NEXT', T.shotMin] } },
   title: { NEW_GAME: { to: 'locked', apply: same } },
   locked: {
-    UNLOCK: { to: 'unlocking', apply: (c) => ({ ...c, doorOpen: true, clause1: 'UNLOCKED' }), after: [T.unlocking, 'DOOR_DONE'] },
+    UNLOCK: { to: 'unlocking', apply: (c) => pipe({ ...c, doorOpen: true, clause1: 'UNLOCKED' }, (x) => edit(x, 'guest', 'Clause 1: LOCKED → UNLOCKED.'), (x) => evid(x, 'lease313')), after: [T.unlocking, 'DOOR_DONE'] },
   },
   unlocking: {
-    DOOR_DONE: { to: 'writing', apply: (c) => ({ ...c, clause2Visible: true }), after: [T.writing, 'WRITE_DONE'] },
+    DOOR_DONE: { to: 'writing', apply: (c) => edit({ ...c, clause2Visible: true }, 'ghost', 'Clause 2: The TENANT may not leave.'), after: [T.writing, 'WRITE_DONE'] },
   },
   writing: {
     WRITE_DONE: { to: 'scare', apply: (c) => ({ ...c, ghostVisible: true }), after: [T.scare, 'SCARE_DONE', T.scareMin] },
   },
-  scare: { SCARE_DONE: { to: 'ghost', apply: same } },
+  scare: { SCARE_DONE: { to: 'ghost', apply: (c) => sight(c, 'Room 313: right behind you, after the lights went out.') } },
   ghost: {
-    SWAP: { to: 'swapping', apply: (c) => ({ ...c, tenant: other(c.tenant), blocked: null }), after: [T.swap, 'SWAP_DONE'] },
+    SWAP: { to: 'swapping', apply: (c) => edit({ ...c, tenant: other(c.tenant), blocked: null }, 'guest', 'Signatures swapped: the Ghost is TENANT, the Guest is LANDLORD.'), after: [T.swap, 'SWAP_DONE'] },
     TRY: { to: 'trying', apply: (c) => ({ ...c, tries: c.tries + 1, blocked: null }), after: [FB, 'TRY_BUMP'] },
   },
-  trying: { TRY_BUMP: { to: 'tryBumped', apply: (c) => ({ ...c, blocked: blockedActor(c) }), after: [T.tryBounce, 'TRY_DONE'] } },
+  trying: { TRY_BUMP: { to: 'tryBumped', apply: (c) => observe({ ...c, blocked: blockedActor(c) }, 'The 313 door blocks whoever holds TENANT.'), after: [T.tryBounce, 'TRY_DONE'] } },
   tryBumped: { TRY_DONE: { to: 'ghost', apply: same } },
   swapping: { SWAP_DONE: { to: 'escaping', apply: same, after: [FB, 'BUMP'] } },
-  escaping: { BUMP: { to: 'bumped', apply: (c) => ({ ...c, blocked: blockedActor(c) }), after: [FB, 'BUMP_DONE'] } },
-  bumped: { BUMP_DONE: { to: 'revenge', apply: (c) => ({ ...c, clause3Visible: true }), after: [T.revenge, 'REVENGE_DONE'] } },
+  escaping: { BUMP: { to: 'bumped', apply: (c) => observe({ ...c, blocked: blockedActor(c) }, 'After the swap the door blocked the ghost, not you.'), after: [FB, 'BUMP_DONE'] } },
+  bumped: { BUMP_DONE: { to: 'revenge', apply: (c) => edit({ ...c, clause3Visible: true }, 'ghost', 'Clause 3: The LANDLORD shall go DOWN.'), after: [T.revenge, 'REVENGE_DONE'] } },
   revenge: { REVENGE_DONE: { to: 'falling', apply: same, after: [T.falling, 'FALL_DONE'] } },
   falling: { FALL_DONE: { to: 'landing', apply: (c) => ({ ...c, floor: 2 }), after: [T.land, 'LAND_DONE'] } },
 
-  landing: { LAND_DONE: { to: 'writing2', apply: same, after: [T.writing2, 'WRITE2_DONE'] } },
-  writing2: { WRITE2_DONE: { to: 'lit', apply: same } },
+  landing: { LAND_DONE: { to: 'writing2', apply: (c) => sight(c, 'Room 213: already here, guarding the door.'), after: [T.writing2, 'WRITE2_DONE'] } },
+  writing2: { WRITE2_DONE: { to: 'lit', apply: (c) => evid(edit(c, 'ghost', 'Room 213, clause 2: The ghost may stop any guest it can see.'), 'lease213') } },
   lit: {
     WALK: { to: 'walking', apply: (c) => ({ ...c, walks: c.walks + 1, stopped: null }), after: [FB, 'WALK_STOP'] },
-    LIGHTS_OFF: { to: 'sneaking', apply: (c) => ({ ...c, lights: 'OFF', stopped: null }), after: [T.sneaking, 'SNEAK_DONE'] },
+    LIGHTS_OFF: { to: 'sneaking', apply: (c) => pipe({ ...c, lights: 'OFF', stopped: null }, (x) => edit(x, 'guest', 'Room 213, clause 1: ON → OFF.'), (x) => observe(x, 'With the lights OFF the ghost cannot see you.')), after: [T.sneaking, 'SNEAK_DONE'] },
   },
   walking: {
     // the rule decides: seen -> stopped and pushed back; unseen -> nothing happens
-    WALK_STOP: { to: (c) => (c.stopped ? 'stopped' : 'lit'), apply: (c) => ({ ...c, stopped: stoppedActor(c) }), after: [T.stop2, 'STOP_DONE'] },
+    WALK_STOP: { to: (c) => (c.stopped ? 'stopped' : 'lit'), apply: (c) => { const n = { ...c, stopped: stoppedActor(c) }; return n.stopped ? observe(n, 'In Room 213 the ghost stops any guest it can see.') : n; }, after: [T.stop2, 'STOP_DONE'] },
   },
   stopped: { STOP_DONE: { to: 'lit', apply: same } },
-  sneaking: { SNEAK_DONE: { to: 'dark', apply: same } },
+  sneaking: { SNEAK_DONE: { to: 'dark', apply: (c) => sight(c, 'Room 213 in the dark: only its eyes, away from the door.') } },
   dark: {
-    EXIT: { to: 'relit', apply: (c) => ({ ...c, lights: 'ON' }), after: [T.relit, 'RELIT_DONE'] },
+    EXIT: { to: 'relit', apply: (c) => relight(c), after: [T.relit, 'RELIT_DONE'] },
     SNEAK: { to: 'creeping', apply: same, after: [FB, 'EXIT'] },
   },
-  creeping: { EXIT: { to: 'relit', apply: (c) => ({ ...c, lights: 'ON' }), after: [T.relit, 'RELIT_DONE'] } },
+  creeping: { EXIT: { to: 'relit', apply: (c) => relight(c), after: [T.relit, 'RELIT_DONE'] } },
   relit: { RELIT_DONE: { to: 'descending', apply: same, after: [T.descend, 'DESC_DONE'] } },
   descending: { DESC_DONE: { to: 'lobby', apply: (c) => ({ ...c, floor: 1 }), after: [FB, 'ARRIVE_DONE'] } },
 
   lobby: { ARRIVE_DONE: { to: 'desk', apply: same } },
   desk: { SIGN: { to: 'toDesk', apply: same, after: [FB, 'AT_DESK'] } },
-  toDesk: { AT_DESK: { to: 'signing', apply: (c) => ({ ...c, signed: true }), after: [T.sign, 'SIGN_DONE'] } },
-  signing: { SIGN_DONE: { to: 'leaving', apply: same, after: [FB, 'LEAVE_DONE'] } },
-  leaving: { LEAVE_DONE: { to: 'outro', apply: same, after: [T.outro, 'OUTRO_DONE'] } },
+  toDesk: { AT_DESK: { to: 'signing', apply: (c) => evid(edit({ ...c, signed: true }, 'guest', 'Guest Ledger: signed out of Room 313.'), 'ledgerRecord'), after: [T.sign, 'SIGN_DONE'] } },
+  signing: { SIGN_DONE: { to: 'leaving', apply: (c) => evid(edit(c, 'ghost', 'Guest Ledger: 313 · Ghost · tonight · never.'), 'ghostEntry'), after: [FB, 'LEAVE_DONE'] } },
+  leaving: { LEAVE_DONE: { to: 'outro', apply: (c) => sight(c, 'Room 313, from the street: in the window where you used to stand.'), after: [T.outro, 'OUTRO_DONE'] } },
   outro: { OUTRO_DONE: { to: 'done', apply: same } },
   done: {},
 };
@@ -104,15 +122,44 @@ SHOTS.forEach((shot, i) => {
 // a transition whose `to` depends on the result keeps its timer only when it lands in the expected state
 table.walking.WALK_STOP.afterIn = 'stopped';
 
-// Context-only events: they change ctx but not the state, and do not notify listeners.
+// The notebook and inventory stay usable while you can move, and at the end.
+export const CASE_OK = new Set([...FREE, 'done']);
+
+// Context-only events: they change ctx but not the state. State listeners are not called; ctx listeners are.
 const silent = {
   SEEN: (state, c, p) => (c.floor === 2 && p && Number.isFinite(p.dist) ? { ...c, view: { dist: p.dist, clear: Boolean(p.clear) } } : null),
   INSPECT: (state, c, p) => {
     const o = OBJECT_BY_ID[p?.id];
-    if (!FREE.has(state) || !o || o.floor !== c.floor) return null;
-    return { ...c, inspected: { ...c.inspected, [o.id]: (c.inspected[o.id] ?? 0) + 1 } };
+    if (!FREE.has(state) || !o || o.floor !== c.floor || o.hidden?.(c)) return null;
+    const n = (c.inspected[o.id] ?? 0) + 1;
+    let next = { ...c, inspected: { ...c.inspected, [o.id]: n } };
+    const f = o.finds?.({ state, ctx: next, n }) ?? {};
+    if (f.evidence) next = evid(next, ...[].concat(f.evidence));
+    if (f.items) next = { ...next, items: uniq(next.items, ...[].concat(f.items)) };
+    if (f.cat) next = { ...next, cat: { ...next.cat, [f.cat]: true } };
+    return next;
+  },
+  // R12.4: compare evidence you hold; only an exact, new combination is accepted
+  COMBINE: (state, c, p) => {
+    const ids = p?.ids ?? [];
+    if (!CASE_OK.has(state) || ids.length < 2 || !ids.every((id) => c.evidence.includes(id))) return null;
+    const hit = combine(ids);
+    if (!hit || c.insights.includes(hit.id)) return null;
+    return { ...c, insights: [...c.insights, hit.id] };
+  },
+  // R27.3/27.5: offer the lobby candy to the black cat
+  USE: (state, c, p) => {
+    if (!FREE.has(state) || p?.item !== 'candy' || p?.on !== 'cat1' || c.floor !== 1 || !c.items.includes('candy') || c.cat[1]) return null;
+    return { ...c, items: c.items.filter((i) => i !== 'candy'), cat: { ...c.cat, 1: true } };
+  },
+  // a password clue opens a locked item
+  CODE: (state, c, p) => {
+    const it = ITEMS[p?.item];
+    if (!CASE_OK.has(state) || !it?.code || !c.items.includes(p.item) || c.opened[p.item] || String(p.code) !== it.code) return null;
+    return evid({ ...c, opened: { ...c.opened, [p.item]: true } }, 'staffDiary');
   },
 };
+export const evidenceTitle = (id) => EVIDENCE[id]?.title ?? id;
 
 export const STATES = Object.keys(table);
 
@@ -121,6 +168,7 @@ export function createMachine({ scheduler = globalThis, getScale = () => 1, star
   let ctx = initialContext();
   const timers = createTimers({ scheduler });
   const listeners = new Set();
+  const ctxListeners = new Set();
 
   function emit(info) { listeners.forEach((fn) => fn(info)); }
 
@@ -137,7 +185,9 @@ export function createMachine({ scheduler = globalThis, getScale = () => 1, star
     if (silent[event]) {
       const next = silent[event](state, ctx, payload);
       if (!next) return false;
+      const before = ctx;
       ctx = next;
+      ctxListeners.forEach((fn) => fn({ event, payload, ctx, before }));
       return true;
     }
     const tr = table[state]?.[event];
@@ -165,5 +215,6 @@ export function createMachine({ scheduler = globalThis, getScale = () => 1, star
     pause: () => timers.pause(),
     resume: () => timers.resume(),
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    onCtx(fn) { ctxListeners.add(fn); return () => ctxListeners.delete(fn); },
   };
 }

@@ -106,12 +106,36 @@
     </aside>
 
     <button class="prompt" id="prompt" type="button" tabindex="-1" hidden></button>
+    <!-- R12 case file: inventory and notebook (I / J) -->
+    <div class="case-btns" id="caseBtns">
+      <button class="case-btn" id="itemsBtn" type="button" aria-controls="casePanel" aria-expanded="false">Items <span class="count" id="itemsCount">0</span></button>
+      <button class="case-btn" id="notesBtn" type="button" aria-controls="casePanel" aria-expanded="false"><span class="long">Notebook</span><span class="short">Notes</span> <span class="count" id="notesCount">0</span></button>
+    </div>
+    <section class="case" id="casePanel" role="dialog" aria-labelledby="caseTitle" hidden>
+      <header class="case-head">
+        <h2 class="case-title" id="caseTitle">Case file</h2>
+        <button class="inspect-close" id="caseClose" type="button">Close <kbd>Esc</kbd></button>
+      </header>
+      <div class="tabs" role="tablist" aria-label="Case file">
+        <button class="tab" role="tab" id="tabItems" type="button" aria-controls="paneItems" aria-selected="true">Items</button>
+        <button class="tab" role="tab" id="tabEvidence" type="button" aria-controls="paneEvidence" aria-selected="false">Evidence</button>
+        <button class="tab" role="tab" id="tabNotes" type="button" aria-controls="paneNotes" aria-selected="false">Notes</button>
+        <button class="tab" role="tab" id="tabLease" type="button" aria-controls="paneLease" aria-selected="false">Lease history</button>
+      </div>
+      <div class="pane" id="paneItems" role="tabpanel" aria-labelledby="tabItems"></div>
+      <div class="pane" id="paneEvidence" role="tabpanel" aria-labelledby="tabEvidence" hidden></div>
+      <div class="pane" id="paneNotes" role="tabpanel" aria-labelledby="tabNotes" hidden></div>
+      <div class="pane" id="paneLease" role="tabpanel" aria-labelledby="tabLease" hidden></div>
+    </section>
+    <button class="act-btn" id="actBtn" type="button" hidden>Inspect</button>
     <section class="inspect" id="inspect" role="dialog" aria-labelledby="inspectTitle" aria-describedby="inspectText" hidden>
       <h2 class="inspect-title" id="inspectTitle"></h2>
       <p class="inspect-text" id="inspectText"></p>
+      <p class="inspect-found" id="inspectFound" hidden></p>
+      <div class="inspect-actions" id="inspectActions"></div>
       <button class="inspect-close" id="inspectClose" type="button">Close <kbd>Esc</kbd></button>
     </section>
-    <p class="hint" id="hint"><span class="hint-keys">WASD or click to move · E to inspect · Shift to sneak</span><span class="hint-touch">Tap the floor to walk. Tap things to look.</span></p>
+    <p class="hint" id="hint"><span class="hint-keys">WASD or click to move · E inspect · Shift sneak · I items · J notebook</span><span class="hint-touch">Tap the floor to walk. Tap things to look.</span></p>
 
     <div class="hud" id="hud">
       <button type="button" id="soundBtn" aria-pressed="false">Sound on</button>

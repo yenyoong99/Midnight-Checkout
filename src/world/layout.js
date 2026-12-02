@@ -73,6 +73,9 @@ export const SPOTS = {
   frontDoor1: [5.2, 0.6],
   out1: [5.2, -1.7],
   outroGhost3: [4.6, 2.8],
+  // R27.4/27.5: the black cat sits here on each floor, and leads you to its spot
+  catSit: { 3: [3.95, 5.75], 2: [3.4, 4.7], 1: [3.1, 5.9] },
+  catSpot: { 3: [2.08, 1.95], 2: [4.68, 0.42], 1: [2.1, 0.88] }, // lobby: under the portrait, clear of the chandelier
 };
 
 // Trigger zones [x0, z0, x1, z1]

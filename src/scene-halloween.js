@@ -71,6 +71,73 @@ function nightWindow(g, z) {
   return { bat, z0: z + 0.7, z1: z - 0.7 };
 }
 
+// R27.4 black cat: boxes only. `eyeMat` glows more in the dark; `tail` sways while it sits.
+export function makeCat() {
+  const group = new THREE.Group();
+  const inner = new THREE.Group();
+  group.add(inner);
+  const fur = L(0x141018), fur2 = L(0x1d1822);
+  const body = box(0.18, 0.18, 0.4, 0, { y: 0.1, mat: fur });
+  inner.add(body);
+  for (const [x, z] of [[-0.06, 0.14], [0.06, 0.14], [-0.06, -0.14], [0.06, -0.14]]) inner.add(box(0.05, 0.1, 0.05, 0, { x, z, mat: fur2 }));
+  const head = new THREE.Group();
+  head.position.set(0, 0.26, 0.2);
+  head.add(box(0.17, 0.15, 0.15, 0, { mat: fur }));
+  head.add(box(0.05, 0.07, 0.04, 0, { x: -0.055, y: 0.15, mat: fur }), box(0.05, 0.07, 0.04, 0, { x: 0.055, y: 0.15, mat: fur }));
+  const eyeMat = new THREE.MeshLambertMaterial({ color: 0x0b0a08, emissive: 0xc8e06a, emissiveIntensity: 0.6 });
+  head.add(box(0.035, 0.035, 0.02, 0, { x: -0.04, y: 0.07, z: 0.077, mat: eyeMat }), box(0.035, 0.035, 0.02, 0, { x: 0.04, y: 0.07, z: 0.077, mat: eyeMat }));
+  head.add(box(0.06, 0.02, 0.02, 0, { y: -0.012, z: 0.078, mat: new THREE.MeshLambertMaterial({ color: 0xb08a2e, emissive: 0x2a1c05 }) })); // collar tag
+  inner.add(head);
+  const tail = new THREE.Group();
+  tail.position.set(0, 0.2, -0.19);
+  tail.add(box(0.04, 0.3, 0.04, 0, { mat: fur }));
+  tail.rotation.x = -0.5;
+  inner.add(tail);
+  group.scale.setScalar(1.45);
+  return { group, inner, body, head, tail, eyeMat };
+}
+
+// Phase 2 props (R11.3/11.4, R30.4): 213 wall vent, lobby notice board, loose tile, the manager's portrait
+function addProps(floors) {
+  const f2 = floors[2].group, f1 = floors[1].group;
+  f2.add(box(0.55, 0.4, 0.04, 0, { x: 4.675, y: 0.1, z: 0.02, mat: L(0x1a1f22) }));
+  for (let i = 0; i < 4; i++) f2.add(box(0.5, 0.035, 0.05, 0, { x: 4.675, y: 0.16 + i * 0.09, z: 0.03, mat: L(0x5e625e) }));
+  // notice board on the side wall past the desk
+  f1.add(box(0.05, 0.9, 0.8, 0, { x: 0.03, y: 1.25, z: 6.3, mat: L(0x7a5a33) }));
+  const poster = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.5), new THREE.MeshBasicMaterial({ map: tex(8, 12, (g) => {
+    px(g, '#e0782e', 0, 0, 8, 12); px(g, '#28201e', 1, 1, 6, 1); px(g, '#28201e', 2, 3, 4, 3); px(g, '#ffb868', 3, 4, 1, 1); px(g, '#ffb868', 4, 4, 1, 1); px(g, '#28201e', 1, 8, 6, 1); px(g, '#28201e', 2, 10, 4, 1);
+  }) }));
+  poster.rotation.y = Math.PI / 2;
+  poster.position.set(0.06, 1.72, 6.12);
+  const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.38), new THREE.MeshBasicMaterial({ map: tex(8, 10, (g) => {
+    px(g, '#d9cfb8', 0, 0, 8, 10); for (let y = 1; y < 10; y += 2) px(g, '#7a6d5e', 1, y, y === 1 ? 6 : 5, 1);
+  }) }));
+  paper.rotation.y = Math.PI / 2;
+  paper.position.set(0.06, 1.62, 6.5);
+  f1.add(poster, paper);
+  // a loose floor tile under the portrait
+  const tile = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ map: tex(8, 8, (g) => {
+    px(g, '#b7a98a', 0, 0, 8, 8); px(g, '#2b2427', 0, 0, 8, 1); px(g, '#2b2427', 0, 7, 8, 1); px(g, '#2b2427', 0, 0, 1, 8); px(g, '#2b2427', 7, 0, 1, 8); px(g, '#6a5f4c', 2, 3, 3, 1);
+  }) }));
+  tile.rotation.x = -Math.PI / 2;
+  tile.rotation.z = 0.05;
+  tile.position.set(2.1, 0.008, 0.88);
+  f1.add(tile);
+  // portrait of the manager between the doors; eyes follow the player (scene moves the pupils)
+  f1.add(box(1.1, 1.1, 0.06, 0, { x: 3.0, y: 1.35, z: 0.03, mat: L(0x6a4b22) }));
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: tex(12, 12, (g) => {
+    px(g, '#2a1d2f', 0, 0, 12, 12); px(g, '#8a6a5a', 3, 2, 6, 7); px(g, '#1c1418', 2, 1, 8, 2); px(g, '#3a2a30', 2, 9, 8, 3); px(g, '#e8d6b2', 5, 10, 2, 2);
+    px(g, '#e8e2d0', 4, 5, 1, 1); px(g, '#e8e2d0', 7, 5, 1, 1);
+  }) }));
+  face.position.set(3.0, 1.9, 0.065);
+  f1.add(face);
+  const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0a0608 });
+  const pupils = [-0.11, 0.11].map((dx) => { const m = box(0.04, 0.05, 0.01, 0, { x: 3.0 + dx * 1.02, y: 1.9125, z: 0.075, mat: pupilMat }); f1.add(m); return { m, x0: m.position.x }; });
+  const mouth = box(0.2, 0.03, 0.01, 0, { x: 3.0, y: 1.71, z: 0.075, mat: new THREE.MeshBasicMaterial({ color: 0x3a1418 }) });
+  f1.add(mouth);
+  return { pupils, mouth };
+}
+
 export function addHalloween(floors) {
   const f3 = floors[3].group, f2 = floors[2].group, f1 = floors[1].group;
   const out = { pumpkins: {}, flames: [], flyers: [] };
@@ -127,5 +194,6 @@ export function addHalloween(floors) {
   });
   f1.add(out.candy);
   bunting(f1, DECOR.bunting1);
+  Object.assign(out, addProps(floors));
   return out;
 }

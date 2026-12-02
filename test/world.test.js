@@ -213,7 +213,11 @@ test('R26.8: Halloween decorations leave every story spot and every object reach
       const end = g.path(from[f], SPOTS[name])?.at(-1);
       assert.ok(end && Math.hypot(end[0] - SPOTS[name][0], end[1] - SPOTS[name][1]) < 0.05, `${name} reachable on floor ${f}`);
     }
-    for (const o of objectsOn(f)) {
+    for (const name of ['catSit', 'catSpot']) {
+      const end = g.path(from[f], SPOTS[name][f])?.at(-1);
+      assert.ok(end, `${name} reachable on floor ${f}`);
+    }
+    for (const o of objectsOn(f).filter((x) => !x.follows)) {
       const [x0, z0, x1, z1] = o.rect;
       const end = g.path(from[f], [(x0 + x1) / 2, (z0 + z1) / 2])?.at(-1);
       assert.ok(end && rectDist(o.rect, end[0], end[1]) <= o.range, `${o.id} can be reached and inspected`);

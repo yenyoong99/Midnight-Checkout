@@ -3,9 +3,8 @@ import { T } from './timing.js';
 import { CONFIG } from './config.js';
 import { PLAYER, GHOST } from './rules.js';
 import { buildHotel, makeActor, makeBlobTexture, makeFocusTexture, box, L, floorY, D3, D3_CX, D2, DF, HOLE } from './scene-build.js';
-import { objectsOn } from './world/objects.js';
 import { DECOR } from './world/layout.js';
-import { addHalloween } from './scene-halloween.js';
+import { addHalloween, makeCat } from './scene-halloween.js';
 import { createIntro } from './scene-intro.js';
 
 // The scene draws: actor x/z/yaw come from the world; vertical offsets, lights, doors, fades and camera live here.
@@ -90,6 +89,10 @@ export function createScene({ container, getScale, getOverlays = () => [], world
   const blobTex = makeBlobTexture();
   const actors = { [PLAYER]: makeActor(PLAYER, blobTex), [GHOST]: makeActor(GHOST, blobTex) };
   for (const a of Object.values(actors)) { a.dy = 0; a.hopY = 0; a.phase = 0; a.opacity = 1; a.last = null; scene.add(a.group); }
+  const cat = makeCat();
+  cat.last = null;
+  cat.phase = 0;
+  scene.add(cat.group);
   const debrisMat = L(0x4d3a37);
   const debris = [[-0.3, -0.3], [0.3, -0.25], [-0.25, 0.3], [0.3, 0.3]].map(([dx, dz]) => {
     const d = box(0.5, 0.04, 0.5, 0, { mat: debrisMat });
@@ -521,16 +524,19 @@ export function createScene({ container, getScale, getOverlays = () => [], world
     ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
     const y0 = floorY(shownFloor);
-    let id = null, best = Infinity;
-    for (const o of objectsOn(shownFloor)) {
-      const [x0, z0, x1, z1] = o.rect;
+    const hits = [];
+    for (const o of world.visibleObjects(shownFloor)) {
+      const [x0, z0, x1, z1] = world.rectOf(o);
       hitBox.min.set(x0 - 0.05, y0 + o.y[0], z0 - 0.05);
       hitBox.max.set(x1 + 0.05, y0 + o.y[1], z1 + 0.05);
-      if (raycaster.ray.intersectBox(hitBox, hitPt)) {
-        const d = hitPt.distanceTo(raycaster.ray.origin);
-        if (d < best) { best = d; id = o.id; }
-      }
+      if (raycaster.ray.intersectBox(hitBox, hitPt)) hits.push({ o, d: hitPt.distanceTo(raycaster.ray.origin) });
     }
+    // the nearest hit, unless something with a higher priority is right next to it along the ray
+    // (a pumpkin on a table, the clue the cat is sitting on)
+    hits.sort((a, b) => a.d - b.d);
+    const near = hits.filter((h) => h.d < (hits[0]?.d ?? 0) + 0.6);
+    near.sort((a, b) => (b.o.priority ?? 1) - (a.o.priority ?? 1) || a.d - b.d);
+    const id = near[0]?.o.id ?? null;
     const t = (y0 - raycaster.ray.origin.y) / raycaster.ray.direction.y;
     if (!Number.isFinite(t)) return null;
     hitPt.copy(raycaster.ray.direction).multiplyScalar(t).add(raycaster.ray.origin);
@@ -561,7 +567,7 @@ export function createScene({ container, getScale, getOverlays = () => [], world
   const focusAnchor = () => {
     const o = world.focus;
     if (!o) return null;
-    const [x0, z0, x1, z1] = o.rect;
+    const [x0, z0, x1, z1] = world.rectOf(o);
     return project((x0 + x1) / 2, floorY(o.floor) + o.y[1] + 0.15, (z0 + z1) / 2);
   };
 
@@ -620,13 +626,36 @@ export function createScene({ container, getScale, getOverlays = () => [], world
       if (on) { const t = c / 1600; w.bat.position.z = lerp(w.z0, w.z1, t); w.bat.position.y = 1.85 + Math.sin(t * Math.PI * 3) * 0.08; w.bat.scale.y = 0.7 + 0.3 * Math.abs(Math.sin(t * Math.PI * 8)); }
     });
 
+    // the black cat: trots, sits with a slow tail sway, eyes brighter in the dark
+    const kb = world.bodies.cat;
+    const kj = !cat.last || cat.last.floor !== kb.floor || Math.hypot(kb.x - cat.last.x, kb.z - cat.last.z) > 1.5;
+    cat.group.visible = kb.present && floors[kb.floor].group.visible;
+    cat.group.position.set(kb.x, floorY(kb.floor), kb.z);
+    cat.group.rotation.y = kj || !still ? kb.yaw : angleLerp(cat.group.rotation.y, kb.yaw, 1 - Math.exp(-dt / 90));
+    const trot = kb.speed > 0.1 && still;
+    if (trot) cat.phase += kb.speed * dt * 0.01;
+    cat.inner.position.y = trot ? Math.abs(Math.sin(cat.phase * 2)) * 0.03 : 0;
+    cat.body.rotation.x = trot ? 0 : -0.35; // sitting: haunches down
+    cat.body.position.y = trot ? 0.1 : 0.06;
+    cat.tail.rotation.z = still ? Math.sin(now / 1000 * (trot ? 6 : 1.4)) * 0.35 : 0;
+    const darkRoom = lastCtx?.lights === 'OFF' && kb.floor === 2;
+    cat.eyeMat.emissiveIntensity = darkRoom ? 1.8 : 0.6;
+    cat.last = { x: kb.x, z: kb.z, floor: kb.floor };
+    // the manager's portrait watches you (R30.4)
+    if (shownFloor === 1) {
+      const pb = world.bodies[PLAYER];
+      const lookX = clamp((pb.x - 3.0) * 0.012, -0.022, 0.022), lookY = clamp(-(pb.z - 2) * 0.004, -0.012, 0.006);
+      for (const e of hw.pupils) { e.m.position.x = e.x0 + (still ? lookX : 0); e.m.position.y = 1.9125 + (still ? lookY : 0); }
+      hw.mouth.scale.set(lastCtx?.signed ? 1.4 : 1, lastCtx?.signed ? 2 : 1, 1);
+    }
+
     const gb = world.bodies[GHOST];
     ghostGlow.position.set(gb.x + 0.4, floorY(gb.floor) + 1.5, gb.z + 0.8);
 
     // focus marker: dashed outline under the object you can inspect
     const o = world.focus;
     if (o && o.floor === shownFloor) {
-      const [x0, z0, x1, z1] = o.rect;
+      const [x0, z0, x1, z1] = world.rectOf(o);
       mark.position.set((x0 + x1) / 2 + (x0 < 0.15 ? 0.12 : 0), floorY(o.floor) + 0.055, Math.max(0.12, (z0 + z1) / 2));
       mark.scale.set(Math.max(0.45, x1 - x0 + 0.2), Math.max(0.45, z1 - z0 + 0.2), 1);
       markMat.opacity = still ? 0.55 + 0.2 * Math.sin(now / 1000 * 3) : 0.7;

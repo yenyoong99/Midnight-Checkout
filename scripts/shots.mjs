@@ -478,15 +478,165 @@ async function intro() {
   await rm.ctx.close();
 }
 
-await intro();
-for (const vp of VIEWPORTS) await fullRun(vp);
-await explore(VIEWPORTS[0]);
-await explore(VIEWPORTS[1]);
-await replayMid();
-await fullscreen();
-await keyboard();
-await reduced();
+// Phase 2: the cat, hidden clues, notebook, combining evidence, items, a password clue, lease history, Replay
+async function detective(vp) {
+  const { ctx, page } = await open(vp);
+  const L = `${vp.name} detective`;
+  const at = (x, y, z) => page.evaluate(([x, y, z]) => {
+    const s = window.__mc.scene.project(x, y, z), b = document.getElementById('room').getBoundingClientRect();
+    return { x: s.x + b.left, y: s.y + b.top };
+  }, [x, y, z]);
+  const press = async (x, y, z) => { const r = await at(x, y, z); if (vp.mobile) await page.touchscreen.tap(r.x, r.y); else await page.mouse.click(r.x, r.y); };
+  const tapEl = (sel) => (vp.mobile ? page.tap(sel) : page.click(sel));
+  const card = () => page.evaluate(() => (document.getElementById('inspect').hidden ? null : { title: document.getElementById('inspectTitle').textContent, found: document.getElementById('inspectFound').textContent }));
+  const closeCard = async () => { await tapEl('#inspectClose'); await wait(250); };
+  const cx = () => page.evaluate(() => window.__mc.ctx);
+  const cat = () => page.evaluate(() => { const k = window.__mc.world.bodies.cat; return [k.x, k.z]; });
 
+  check(`${L}: Items and Notebook buttons usable, both empty`, (await usable(page, ['itemsBtn', 'notesBtn'])) && (await page.textContent('#itemsCount')) === '0' && (await page.textContent('#notesCount')) === '0');
+  const [kx, kz] = await cat();
+  await press(kx, 0.25, kz);
+  await wait(3000);
+  check(`${L}: click the black cat: it is inspected and trots to the bed`, (await card())?.title === 'Black cat');
+  await closeCard();
+  await wait(2500);
+  const [kx2, kz2] = await cat();
+  check(`${L}: the cat now sits by the bed`, Math.hypot(kx2 - 2.08, kz2 - 1.95) < 0.1, JSON.stringify([kx2, kz2]));
+  await press(1.79, 0.15, 1.95);
+  await wait(2500);
+  const c1 = await card();
+  check(`${L}: the hidden spot under the bed gives the registration form`, c1?.title === 'Under the bed' && /Guest registration form/.test(c1.found), JSON.stringify(c1));
+  await shot(page, vp, '30-clue');
+  await closeCard();
+  check(`${L}: Notebook count 1 and marked new`, (await page.textContent('#notesCount')) === '1' && await page.evaluate(() => document.getElementById('notesBtn').classList.contains('new')));
+  for (let i = 0; i < 2; i++) { await press(3.42, 0.6, 4.18); await wait(2600); await closeCard(); }
+  check(`${L}: second look at the jack-o'-lantern finds the carving`, (await cx()).evidence.includes('carving'));
+  if (!vp.mobile) {
+    await page.keyboard.press('KeyJ');
+  } else await tapEl('#notesBtn');
+  await wait(300);
+  check(`${L}: Notebook opens on Evidence, panel on screen`, await page.evaluate(() => {
+    const p = document.getElementById('casePanel').getBoundingClientRect();
+    return !document.getElementById('casePanel').hidden && p.top >= 0 && p.bottom <= innerHeight && p.left >= 0 && p.right <= innerWidth && document.getElementById('tabEvidence').getAttribute('aria-selected') === 'true';
+  }));
+  if (!vp.mobile) {
+    const before = await page.evaluate(() => { const p = window.__mc.world.bodies.player; return [p.x, p.z]; });
+    await page.keyboard.down('KeyW'); await wait(400); await page.keyboard.up('KeyW');
+    const after = await page.evaluate(() => { const p = window.__mc.world.bodies.player; return [p.x, p.z]; });
+    check(`${L}: no walking while the case file is open`, before.join() === after.join());
+  }
+  await tapEl('input[data-id="carving"]');
+  await tapEl('input[data-id="registration"]');
+  await tapEl('#compareBtn');
+  await wait(200);
+  check(`${L}: comparing carving + registration gives an insight`, /New insight: The guest of 1987/.test(await page.textContent('.compare-msg')) && (await cx()).insights.includes('ballGuest'));
+  await tapEl('#tabNotes');
+  await wait(150);
+  check(`${L}: Notes: the question about 1987 is answered, Oct 31, 1987 is listed`, await page.evaluate(() => {
+    const t = document.getElementById('paneNotes').textContent;
+    return /✓\s*Who stayed in Room 313/.test(t) && t.includes('Oct 31, 1987');
+  }));
+  await shot(page, vp, '31-notebook');
+  await tapEl('#caseClose');
+  await wait(200);
+  for (let i = 0; i < 2; i++) { await press(0.55, 0.75, 0.9); await wait(2600); await closeCard(); } // away from any floating prompt
+  check(`${L}: the bed, looked at twice, gives the key tag`, (await cx()).items.includes('keytag') && (await page.textContent('#itemsCount')) === '1');
+  await tapEl('#itemsBtn');
+  await wait(200);
+  await tapEl('.item');
+  check(`${L}: Items shows the key tag with its icon and text`, await page.evaluate(() => Boolean(document.querySelector('.item canvas.icon')) && /Key tag 313/.test(document.getElementById('itemDetail').textContent)));
+  await tapEl('#caseClose');
+  await page.click('#lockedBtn');
+  await until(page, 'ghost');
+  await wait(300);
+  await page.click('#swapBtn');
+  await until(page, 'lit', 20000);
+  await tapEl('#notesBtn');
+  await wait(200);
+  await tapEl('#tabEvidence');
+  await tapEl('input[data-id="lease313"]');
+  await tapEl('input[data-id="carving"]');
+  await tapEl('#compareBtn');
+  await wait(150);
+  check(`${L}: a wrong combination changes nothing`, /do not fit/.test(await page.textContent('.compare-msg')) && (await cx()).insights.length === 1);
+  await tapEl('#tabLease');
+  await wait(150);
+  const hist = await page.textContent('#paneLease');
+  check(`${L}: lease history lists both inks in order`, /LOCKED → UNLOCKED/.test(hist) && /The TENANT may not leave/.test(hist) && /Signatures swapped/.test(hist) && /LANDLORD shall go DOWN/.test(hist) && /may stop any guest/.test(hist));
+  await shot(page, vp, '32-lease-history');
+  await tapEl('#caseClose');
+  if (vp.mobile) {
+    // touch Inspect button appears when something is in reach
+    await page.evaluate(() => { const w = window.__mc.world; w.clickAt(5.5, 5.2); });
+    await wait(2500);
+    const act = await page.evaluate(() => { const b = document.getElementById('actBtn'); return !b.hidden && b.textContent; });
+    check(`${L}: touch Inspect button for the thing in reach`, Boolean(act) && await usable(page, ['actBtn']), String(act));
+    if (act) { await page.tap('#actBtn'); await wait(300); check(`${L}: touch Inspect button opens the card`, Boolean(await card())); await closeCard(); }
+  }
+  await page.click('#lightsBtn');
+  await until(page, 'dark');
+  await page.click('#sneakBtn');
+  await until(page, 'desk', 20000);
+  if (!vp.mobile) {
+    // lobby: candy -> the cat -> the loose tile -> the diary -> code from the carving
+    await press(1.75, -7.2 + 1.15, 5.25);
+    await wait(3000);
+    check(`${L}: candy basket gives the 313 candy`, /Candy marked 313/.test((await card())?.found ?? ''));
+    await closeCard();
+    const [lx, lz] = await cat();
+    await press(lx, -7.2 + 0.25, lz);
+    await wait(3000);
+    check(`${L}: the lobby cat offers an action for the candy`, await usable(page, ['inspectActions']) && /Offer the candy/.test(await page.textContent('#inspectActions')));
+    await page.click('#inspectActions button');
+    await wait(200);
+    check(`${L}: the cat takes the candy`, /takes the candy/.test(await page.textContent('#inspectFound')) && !(await cx()).items.includes('candy'));
+    await closeCard();
+    await wait(4000);
+    await press(2.1, -7.2 + 0.02, 0.88);
+    await wait(3000);
+    check(`${L}: the loose tile hides the staff diary`, /Staff diary/.test((await card())?.found ?? ''));
+    await closeCard();
+    await page.keyboard.press('KeyI');
+    await wait(200);
+    await page.click('.item:has-text("Staff diary")');
+    await page.fill('#codeInput', '0000');
+    await page.click('.code-form button');
+    await wait(100);
+    check(`${L}: wrong code: the dial will not turn`, /will not turn/.test(await page.textContent('#itemDetail')));
+    await page.fill('#codeInput', '1031');
+    const p0 = await page.evaluate(() => { const p = window.__mc.world.bodies.player; return [p.x, p.z]; });
+    await page.click('.code-form button');
+    await wait(150);
+    check(`${L}: typing the code does not move the character, 1031 opens the diary`, (await cx()).evidence.includes('staffDiary')
+      && p0.join() === (await page.evaluate(() => { const p = window.__mc.world.bodies.player; return [p.x, p.z]; })).join());
+    await shot(page, vp, '33-diary');
+    await page.keyboard.press('Escape');
+  }
+  await page.click('#signBtn');
+  await until(page, 'done', 20000);
+  await tapEl('#notesBtn');
+  await wait(200);
+  check(`${L}: Notebook still opens at the end, with the ledger records`, await page.evaluate(() => /Guest Ledger: the red line/.test(document.getElementById('paneEvidence').textContent)));
+  await tapEl('#caseClose');
+  await page.click('#replayBtn');
+  await wait(400);
+  const r = await page.evaluate(() => ({ c: window.__mc.ctx, items: document.getElementById('itemsCount').textContent, notes: document.getElementById('notesCount').textContent, k: window.__mc.world.bodies.cat }));
+  check(`${L}: Replay clears evidence, items, insights, history and puts the cat back`, r.c.evidence.length === 0 && r.c.items.length === 0 && r.c.insights.length === 0 && r.c.history.length === 0
+    && r.items === '0' && r.notes === '0' && r.k.floor === 3 && Math.hypot(r.k.x - 3.95, r.k.z - 5.75) < 0.01);
+  await ctx.close();
+}
+
+// ONLY=intro|detective|play|explore|replay|fullscreen|keyboard|reduced runs one group
+const only = process.env.ONLY;
+const run = (name) => !only || only === name;
+if (run('intro')) await intro();
+if (run('detective')) { await detective(VIEWPORTS[0]); await detective(VIEWPORTS[1]); }
+if (run('play')) for (const vp of VIEWPORTS) await fullRun(vp);
+if (run('explore')) { await explore(VIEWPORTS[0]); await explore(VIEWPORTS[1]); }
+if (run('replay')) await replayMid();
+if (run('fullscreen')) await fullscreen();
+if (run('keyboard')) await keyboard();
+if (run('reduced')) await reduced();
 console.log(errors.length ? 'CONSOLE ISSUES:\n' + errors.join('\n') : 'No console errors or warnings');
 await browser.close();
 const failed = results.filter((r) => !r.ok).length;

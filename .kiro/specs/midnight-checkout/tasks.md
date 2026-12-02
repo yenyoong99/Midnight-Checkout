@@ -33,14 +33,16 @@
 - [x] Intro sounds: wind, owl, bats, drone, car, footsteps, doors, bell, pen, knock, clock chime, all cut on Skip (R29.2 partly)
 - [x] Title screen: MIDNIGHT CHECKOUT / THE HOTEL REMEMBERS; New Game, Settings (sound, reduced motion, pixel size), Credits
 
-## V4 Phase 2: Lease & Detective Systems
-- [ ] R27.2/27.3/30.1: pumpkin clues and candy-basket items as real evidence and inventory items
-- [ ] R27.4/27.5: Black Cat NPC to inspect; it leads you to hidden evidence (linked to state, optional, resets)
-- [ ] R30.2/30.4: Halloween photographs with hidden guests; portraits that react to movement
-- [ ] Lease history and counter-edit log; animated page changes
-- [ ] Inventory (items, acquisition, use) and Notebook (evidence, dates, identities, sightings, questions) with keyboard, mouse and touch
-- [ ] Evidence collection from objects, clue relationships and combination; more R11 objects (mirror, footprints, light switch, notice board, photographs)
-- [ ] Mobile: interaction button and panel access
+## V4 Phase 2: Lease & Detective Systems (done)
+- [x] Investigation state in the machine: evidence, items, insights, opened items, cat guides, lease history, sightings, observations; silent INSPECT / COMBINE / USE / CODE with validation; ctx listeners (R12, R21)
+- [x] `clues.js`: 12 pieces of evidence, 4 items with pixel icons, 6 insights (incl. a contradiction and a password clue), 3 questions, notebook pages (R12.2–12.4)
+- [x] Clues found by looking twice (pumpkin carving, key tag, maintenance tag, missing-guest report), by the candy basket, the notice board, and by following the cat (R11.6, R27.2, R27.3)
+- [x] Black cat on every floor; inspect it (or, in the lobby, offer the candy) and it leads you to a hidden clue that is not discoverable before (R27.4, R27.5, R10.6)
+- [x] Halloween photograph with a hidden guest (R30.2); the manager's portrait follows you with its eyes and smiles after checkout (R30.3, R30.4); 213 wall vent, notice board, loose tile
+- [x] Inspection card: what was added to the case file, and actions (Offer the candy) (R11.5)
+- [x] Case file panel: Items (with a 4-digit dial code), Evidence (tick and Compare), Notes (questions, dates, people, sightings, observations), Lease history in guest and ghost ink (R12.1, R12.2, R14.3)
+- [x] Items / Notebook buttons with counts and a "new" mark; I and J keys; touch Inspect button above the drawer (R10.4 partly, R20.2)
+- [x] Animated lease page change (R14.1); everything resets on Replay; nothing optional blocks the story (R12.5, R27.7, R27.8)
 
 ## V4 Phase 3: Ghost AI & Survival
 - [ ] Ghost entity model and per-ghost AI state machine with transition tables; Rulekeeper on top of the story beats

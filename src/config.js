@@ -4,6 +4,7 @@ export const CONFIG = {
   nav: { cell: 0.25 },
   player: { radius: 0.28, walk: 2.6, sneak: 1.2, accel: 16, decel: 22, scripted: 2.4 },
   ghost: { radius: 0.42, glide: 2.2, drift: 1.5 },
+  cat: { radius: 0.18, trot: 1.6 },
   interact: { range: 0.8 },
   camera: {
     zoom: 1.22, // follow zoom during play (1 = whole room); reduced motion always uses 1

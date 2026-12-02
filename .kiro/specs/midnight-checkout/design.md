@@ -76,6 +76,16 @@ stoppedActor(ctx)   = ghostSees(ctx) ? 'player' : null
 - `ui/screens.js` shows the warning, captions, the title card and the menu; it focuses ENTER HOTEL, Skip and New Game in turn.
 - Audio: ENTER HOTEL calls `unlockAudio()` inside the gesture. Intro cues are scheduled on a bus that `cutCues()` silences when a shot is skipped; a wind loop runs from the intro through the title. Mute stops both.
 
+## Investigation (Phase 2: R11, R12, R14.3, R27, R30)
+- Machine ctx: `evidence`, `items`, `insights`, `opened`, `cat {3,2,1}`, `history`, `sightings`, `observations`. Story transitions append lease history (guest or ghost ink), sightings and observations, and add the lease / ledger evidence. Silent events, validated and listened to through `machine.onCtx`:
+  - `INSPECT {id}`: object must be on the floor, not hidden, in a free state; `finds()` may add evidence, items or a cat guide.
+  - `COMBINE {ids}`: all held, exact match in `INSIGHTS`, not known yet.
+  - `USE {item: 'candy', on: 'cat1'}`: lobby, candy held, cat not yet guided.
+  - `CODE {item, code}`: item held and locked; the right code adds the diary's evidence.
+- `clues.js` holds the data and `notebook(ctx)`, which derives the Notes pages. The case file UI only renders and sends events.
+- Black cat: a third world body (radius 0.18, never collides). It sits at `SPOTS.catSit[floor]` when you arrive; when `ctx.cat[floor]` turns true it walks its own path to `SPOTS.catSpot[floor]`. Objects with `follows: 'cat'` take their footprint from the cat; hidden clue objects (`hidden(ctx)`) are skipped by focus, picking and the machine until the cat has led you there.
+- Picking: the nearest box hit along the ray, unless a higher-priority object is within 0.6 units behind it (a pumpkin on a table, a clue under the cat).
+
 ## Halloween Night (R26–R30)
 - `scene-halloween.js` builds the decorations in code: jack-o'-lanterns (body, ribs, stem, glowing pixel face), paper-bat garland, black candles, cobweb, pennants, candy basket, moon and a bat per window. Palette constants in `HALLOWEEN`.
 - Only the two lobby jack-o'-lanterns are solid; they are listed in `FURNITURE[1]` in wall corners beside the front door, so collision and paths stay correct. Everything else sits on furniture or walls. `DECOR` in `world/layout.js` holds positions.

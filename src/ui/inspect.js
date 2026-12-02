@@ -1,7 +1,18 @@
 // Inspection card and the "E · Object" prompt. UI only: the machine records the inspection, the world decides what is in reach.
-import { OBJECT_BY_ID, describe } from '../world/objects.js';
+import { OBJECT_BY_ID, describe, actionsFor } from '../world/objects.js';
+import { EVIDENCE, ITEMS } from '../clues.js';
 
-export function createInspect({ root, title, text, closeBtn, onOpenChange = () => {} }) {
+// what an inspection added, as one readable line (R12.2: new evidence is added automatically)
+export function foundLine(before, after) {
+  const ev = after.evidence.filter((e) => !before.evidence.includes(e)).map((e) => EVIDENCE[e].title);
+  const it = after.items.filter((i) => !before.items.includes(i)).map((i) => ITEMS[i].name);
+  const parts = [];
+  if (ev.length) parts.push(`Notebook: ${ev.join(', ')}`);
+  if (it.length) parts.push(`Items: ${it.join(', ')}`);
+  return parts.length ? `Added to your case file. ${parts.join('. ')}.` : '';
+}
+
+export function createInspect({ root, title, text, closeBtn, found, actions, onAction = () => false, onOpenChange = () => {} }) {
   let openId = null;
   let returnFocus = null;
 
@@ -13,15 +24,33 @@ export function createInspect({ root, title, text, closeBtn, onOpenChange = () =
     if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
     returnFocus = null;
   }
-  function open(id, state, ctx) {
+  function fill(id, state, ctx, line) {
+    title.textContent = OBJECT_BY_ID[id].name;
+    text.textContent = describe(id, state, ctx);
+    found.textContent = line || '';
+    found.hidden = !line;
+    actions.replaceChildren(...actionsFor(id, state, ctx).map((a) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'hot';
+      b.textContent = a.label;
+      b.addEventListener('click', () => {
+        const res = onAction(a);
+        if (!res) return;
+        fill(id, res.state, res.ctx, a.done);
+        closeBtn.focus({ preventScroll: true });
+      });
+      return b;
+    }));
+  }
+  function open(id, state, ctx, line = '') {
     const o = OBJECT_BY_ID[id];
     if (!o) return;
     openId = id;
-    title.textContent = o.name;
-    text.textContent = describe(id, state, ctx);
+    fill(id, state, ctx, line);
     root.hidden = false;
     returnFocus = document.activeElement !== document.body ? document.activeElement : null;
-    closeBtn.focus({ preventScroll: true });
+    (actions.querySelector('button') || closeBtn).focus({ preventScroll: true });
     onOpenChange(true);
   }
   closeBtn.addEventListener('click', close);

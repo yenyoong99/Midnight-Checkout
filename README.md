@@ -20,6 +20,8 @@ node scripts/shots.mjs   # browser check against the preview server (needs Chrom
 
 **Moving and looking.** WASD or the arrow keys walk (up on the keyboard is up on screen), Shift sneaks, click or tap the floor to walk there. When something is in reach it gets a dashed outline and a prompt: press **E** (or Space, or click/tap it) to inspect. Esc closes the card. M mutes. During scripted moments you cannot move.
 
+**Investigating.** Some things show more the second time you look. A black cat waits on every floor: look at it (in the lobby, offer it the candy) and it leads you to something hidden. Everything you find goes into the case file: **Items** (I) and **Notebook** (J). In the notebook, tick two or three pieces of evidence and press **Compare**; the right ones give an insight and answer the open questions. The diary needs a four-digit code, and the evidence tells you which. None of this is needed to finish.
+
 You can play the whole story from the lease alone, or by walking: walking into the open door while you hold TENANT is the same as **Try the door**, walking up to the ghost in Room 213 is the same as **Walk to the door**, and in the dark you can walk out yourself.
 
 
@@ -66,6 +68,8 @@ src/scene-build.js  floors, props, pixel textures, actors
 src/scene-intro.js  Halloween intro: exterior, front desk, 313 corridor
 src/scene-halloween.js  decorations for the three floors
 src/ui/screens.js   warning, intro captions, title menu
+src/ui/casefile.js  Items, Evidence (compare), Notes, Lease history
+src/clues.js        evidence, items, insights, notebook pages
 src/scare.js        full-screen pixel ghost face
 src/audio.js        WebAudio effects and heartbeat
 src/ui.js           drawer and fullscreen plumbing

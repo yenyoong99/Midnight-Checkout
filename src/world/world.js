@@ -7,7 +7,7 @@ import { PLAYER, GHOST, other, blocksActor, ghostSees } from '../rules.js';
 import { FREE } from '../machine.js';
 import { D2, D3, DOORS, SPOTS, ZONES, GUARD_RADIUS, inRect } from './layout.js';
 import { solidsFor, createGrid, resolve, lineOfSight, rectDist } from './nav.js';
-import { objectsOn, OBJECT_BY_ID } from './objects.js';
+import { objectsOn, OBJECT_BY_ID, isHidden } from './objects.js';
 
 const YAW_DOOR = Math.PI; // facing the back wall (-z)
 const YAW_CAMERA = Math.PI / 4;
@@ -23,8 +23,11 @@ function makeBody(kind, cfg) {
 
 export function createWorld({ machine, config = CONFIG, getScale = () => 1, input = null }) {
   const C = config;
-  const bodies = { [PLAYER]: makeBody(PLAYER, C.player), [GHOST]: makeBody(GHOST, C.ghost) };
-  const jobs = { [PLAYER]: [], [GHOST]: [] };
+  const CAT = 'cat';
+  const bodies = { [PLAYER]: makeBody(PLAYER, C.player), [GHOST]: makeBody(GHOST, C.ghost), [CAT]: makeBody(CAT, C.cat) };
+  const jobs = { [PLAYER]: [], [GHOST]: [], [CAT]: [] };
+  const ACTORS = [PLAYER, GHOST, CAT];
+  let catLed = { 3: false, 2: false, 1: false }; // last cat guide state the world acted on
   let state = machine.state;
   let ctx = machine.ctx;
   let path = null; // free-control click path: { pts, i, interact, still }
@@ -57,6 +60,7 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
   }
   const sameFloor = () => bodies[GHOST].present && bodies[PLAYER].present && bodies[GHOST].floor === bodies[PLAYER].floor;
   const avoidOther = (kind) => {
+    if (kind === CAT) return [];
     const o = bodies[other(kind)];
     return o.present && o.floor === bodies[kind].floor ? [{ x: o.x, z: o.z, r: o.radius + 0.05 }] : [];
   };
@@ -67,7 +71,7 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
     const g = grid(kind, b.floor);
     return g.path([b.x, b.z], to, { avoid }) || g.path([b.x, b.z], to) || [to];
   }
-  const walk = (kind, pts, opts = {}) => jobs[kind].push({ type: 'walk', pts, i: 0, speed: opts.speed ?? (kind === PLAYER ? C.player.scripted : C.ghost.glide), face: opts.face ?? true, delay: opts.delay ?? 0 });
+  const walk = (kind, pts, opts = {}) => jobs[kind].push({ type: 'walk', pts, i: 0, speed: opts.speed ?? (kind === PLAYER ? C.player.scripted : kind === CAT ? C.cat.trot : C.ghost.glide), face: opts.face ?? true, delay: opts.delay ?? 0 });
   const walkTo = (kind, to, opts = {}) => walk(kind, plan(kind, to, opts), opts);
   const push = (kind, to, ms, delay = 0) => jobs[kind].push({ type: 'push', to, dur: ms / 1000, t: 0, from: null, delay });
   const call = (kind, fn) => jobs[kind].push({ type: 'call', fn });
@@ -110,7 +114,7 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
     return 0;
   }
   function runJobs(dt) {
-    for (const kind of [PLAYER, GHOST]) {
+    for (const kind of ACTORS) {
       const q = jobs[kind];
       const b = bodies[kind];
       if (!q.length) continue;
@@ -124,12 +128,20 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
   }
 
   // ---- story choreography: where actors go in each beat
+  // the black cat is already sitting on each floor when you arrive; it never blocks anyone
+  function placeCat(floor) {
+    jobs[CAT] = [];
+    const [x, z] = ctx.cat?.[floor] ? SPOTS.catSpot[floor] : SPOTS.catSit[floor];
+    Object.assign(bodies[CAT], { floor, x, z, yaw: YAW_CAMERA, present: true, speed: 0 });
+    catLed = { ...ctx.cat };
+  }
   function resetAll() {
-    for (const k of [PLAYER, GHOST]) { jobs[k] = []; Object.assign(bodies[k], { vx: 0, vz: 0, speed: 0 }); }
+    for (const k of ACTORS) { jobs[k] = []; Object.assign(bodies[k], { vx: 0, vz: 0, speed: 0 }); }
     Object.assign(bodies[PLAYER], { floor: 3, x: SPOTS.start3[0], z: SPOTS.start3[1], yaw: YAW_DOOR, present: true });
     Object.assign(bodies[GHOST], { floor: 3, x: SPOTS.ghostOutside3[0], z: SPOTS.ghostOutside3[1], yaw: YAW_CAMERA, present: false });
     path = null; pending = null; outbox = []; focus = null; lastView = null; intercepted = false;
     grids.clear();
+    placeCat(3);
   }
   // R2.4: one tile behind the player, or the nearest free spot around that if furniture is in the way.
   function behindSpot() {
@@ -191,6 +203,7 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
       Object.assign(bodies[PLAYER], { floor: 2, x: SPOTS.land2[0], z: SPOTS.land2[1], yaw: YAW_CAMERA, present: true });
       Object.assign(bodies[GHOST], { floor: 2, x: SPOTS.guard2[0], z: SPOTS.guard2[1], yaw: YAW_CAMERA, present: true });
       lastView = null;
+      placeCat(2);
     },
     walking() {
       intercepted = false;
@@ -252,6 +265,7 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
     Object.assign(p, { floor: 1, x: SPOTS.stair1[0], z: SPOTS.stair1[1], yaw: 0, present: true });
     Object.assign(bodies[GHOST], { present: false });
     jobs[GHOST] = [];
+    placeCat(1);
     walk(PLAYER, [SPOTS.stairIn1]);
     call(PLAYER, nestedCall(PLAYER, () => walk(PLAYER, plan(PLAYER, SPOTS.deskFront1))));
     call(PLAYER, () => { p.yaw = YAW_DESK; });
@@ -317,21 +331,29 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
   }
 
   // ---- interaction
-  const inRange = (o, p = bodies[PLAYER]) => rectDist(o.rect, p.x, p.z) <= o.range;
+  const rectOf = (o) => {
+    if (o.follows !== 'cat') return o.rect;
+    const k = bodies[CAT];
+    return [k.x - 0.28, k.z - 0.28, k.x + 0.28, k.z + 0.28];
+  };
+  const available = (o) => !isHidden(o, ctx) && (o.follows !== 'cat' || (bodies[CAT].present && bodies[CAT].floor === o.floor));
+  const visibleObjects = (floor) => objectsOn(floor).filter(available);
+  const inRange = (o, p = bodies[PLAYER]) => rectDist(rectOf(o), p.x, p.z) <= o.range;
   function updateFocus() {
     if (!canControl()) { focus = null; return; }
     const p = bodies[PLAYER];
     let best = null;
-    for (const o of objectsOn(p.floor)) {
+    for (const o of visibleObjects(p.floor)) {
       if (!inRange(o)) continue;
-      const d = rectDist(o.rect, p.x, p.z);
+      const d = rectDist(rectOf(o), p.x, p.z);
       if (!best || (o.priority ?? 1) > (best.o.priority ?? 1) || ((o.priority ?? 1) === (best.o.priority ?? 1) && d < best.d)) best = { o, d };
     }
     focus = best?.o ?? null;
   }
   function tryInteract(id) {
+    ctx = machine.ctx;
     const o = OBJECT_BY_ID[id];
-    if (!o || !FREE.has(state) || hold || o.floor !== bodies[PLAYER].floor || !inRange(o)) return false;
+    if (!o || !FREE.has(state) || hold || o.floor !== bodies[PLAYER].floor || !available(o) || !inRange(o)) return false;
     onInteract(id);
     return true;
   }
@@ -370,6 +392,18 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
       awaitJobs('WALK_STOP', [PLAYER]);
     }
   }
+  // when the machine records that the cat should lead you, it trots to its spot and waits there
+  function catBeat() {
+    const k = bodies[CAT], p = bodies[PLAYER];
+    if (!k.present) return;
+    const f = k.floor;
+    if (ctx.cat[f] && !catLed[f]) {
+      catLed = { ...ctx.cat };
+      walk(CAT, plan(CAT, SPOTS.catSpot[f]));
+      call(CAT, () => { k.yaw = faceYaw(k, p); });
+    }
+    if (idle(CAT) && p.floor === f && dist(k, p) < 2.5 && state !== 'dark') k.yaw = faceYaw(k, p);
+  }
   function ghostAttention() {
     const p = bodies[PLAYER], g = bodies[GHOST];
     if (!sameFloor() || !idle(GHOST) || state === 'dark' || state === 'sneaking') return;
@@ -378,10 +412,12 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
 
   function step(dtMs) {
     if (paused) return;
+    ctx = machine.ctx; // silent events (inspections, clues) change ctx without a state change
     const dt = Math.min(50, Math.max(0, dtMs)) / 1000;
     if (canControl()) control(dt); else if (idle(PLAYER)) bodies[PLAYER].speed = 0;
     runJobs(dt);
     walkingBeat();
+    catBeat();
     ghostAttention();
     updateFocus();
     updateView();
@@ -407,12 +443,13 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
     resume() { paused = false; },
     // Click or tap: walk to a point, or to an object and inspect it on arrival.
     clickAt(x, z, id = null) {
+      ctx = machine.ctx;
       if (!canControl()) return false;
       const p = bodies[PLAYER];
       const o = id ? OBJECT_BY_ID[id] : null;
-      if (o && o.floor === p.floor) {
+      if (o && o.floor === p.floor && available(o)) {
         if (inRange(o)) return tryInteract(o.id);
-        const [x0, z0, x1, z1] = o.rect;
+        const [x0, z0, x1, z1] = rectOf(o);
         const cx = clamp(p.x, x0, x1), cz = clamp(p.z, z0, z1);
         const pts = grid(PLAYER, p.floor).path([p.x, p.z], [cx, cz], { avoid: avoidOther(PLAYER) });
         if (!pts) return false;
@@ -425,6 +462,6 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
       return true;
     },
     interact() { return focus ? tryInteract(focus.id) : false; },
-    solids,
+    solids, rectOf, visibleObjects,
   };
 }

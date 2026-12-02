@@ -1,0 +1,146 @@
+// Phase 2 investigation data (R12, R27, R30): evidence, inventory items, clue combinations and notebook pages.
+// Pure data and functions; the machine stores what was found, the UI reads it.
+
+export const EVIDENCE = {
+  lease313: {
+    title: 'Room 313 lease', kind: 'document', date: 'Oct 31, 1987',
+    text: 'Clause 1: after midnight, the door must remain LOCKED. Clause 2, in red: the TENANT may not leave. Signed by a Guest and a Ghost.',
+  },
+  carving: {
+    title: 'Carved jack-o\'-lantern', kind: 'clue', date: 'Oct 31, 1987',
+    text: "Carved into the back of the Room 313 pumpkin, small and careful: 'Rm 313 · 10/31/87'.",
+  },
+  registration: {
+    title: 'Guest registration form', kind: 'document', date: 'Oct 31, 1987',
+    text: 'Room 313. Arrived Oct 31, 1987, 11:40 PM, "for the Halloween ball". Name left blank. The signature is a smudge of blue ink.',
+  },
+  lease213: {
+    title: 'Room 213 lease', kind: 'document', date: 'Oct 31, 1987',
+    text: 'After midnight, the lights must stay ON. In red: the ghost may stop any guest it can see.',
+  },
+  maintenance213: {
+    title: 'Maintenance tag, lamp 213', kind: 'document', date: 'Oct 31, 1987',
+    text: 'Wall switch removed by order of the manager. "The lights answer to the lease." Signed, night porter.',
+  },
+  ghostPhoto: {
+    title: 'Halloween ball photograph', kind: 'photo', date: 'Oct 31, 1987',
+    text: 'Guests in costume under the lobby chandelier, Oct 31, 1987. At the back, one guest in plain clothes holds a key tag: 313. The face is yours.',
+  },
+  newspaper: {
+    title: 'Newspaper notice', kind: 'document', date: 'Oct 31, 1987',
+    text: '"Hotel Midnight Halloween Ball, tonight, Oct 31. Every guest welcome. Nobody leaves before midnight," says the manager.',
+  },
+  missingReport: {
+    title: 'Missing guest report', kind: 'document', date: 'Nov 1, 1987',
+    text: 'Guest of Room 313 not seen since the Halloween ball. Room locked from the inside. Ledger: checked in Oct 31, 1987, never checked out.',
+  },
+  diaryLocked: {
+    title: 'Locked staff diary', kind: 'clue', date: '',
+    text: "A night porter's diary with a four-digit dial lock. Someone scratched a pumpkin next to the dial.",
+  },
+  staffDiary: {
+    title: "Night porter's diary", kind: 'document', date: 'Oct 31, 1987',
+    text: '"11:59. The guest in 313 wants to check out. The manager says the lease forbids it. 12:00. The hall light went out. 12:02. Room 313 is quiet. The ledger has a new name in red."',
+  },
+  ledgerRecord: {
+    title: 'Guest Ledger: your line', kind: 'record', date: 'tonight',
+    text: '313 · Guest · in Oct 31, 1987 · out: signed tonight, in your hand.',
+  },
+  ghostEntry: {
+    title: 'Guest Ledger: the red line', kind: 'record', date: 'tonight',
+    text: '313 · Ghost · in tonight · out never. In red ink, below your signature.',
+  },
+};
+
+// Pixel icons are 8x8 strings; '.' is empty, other letters index PAL.
+const PAL = { k: '#28201e', g: '#d3ab4e', o: '#e0782e', p: '#6a4c8c', w: '#e8d6b2', b: '#1f3d52', r: '#a8443c', s: '#7d7b90' };
+export const ITEMS = {
+  keytag: {
+    name: 'Key tag 313', text: 'A brass key tag from under the pillow in Room 313. The key itself is missing, like the one on the lobby rack.',
+    icon: ['...gg...', '..g..g..', '...gg...', '...gg...', '..gggg..', '..gkkg..', '..gggg..', '...gg...'],
+  },
+  candy: {
+    name: 'Candy marked 313', text: 'A wrapped candy from the lobby basket, "313" pencilled on the wrapper. The black cat keeps looking at it.',
+    icon: ['........', 'o......o', 'oo.pp.oo', '.opppo..', '.oppppo.', 'oo.pp.oo', 'o......o', '........'],
+  },
+  photo: {
+    name: 'Old photograph', text: 'The Halloween ball, Oct 31, 1987. At the back, a guest with your face holds a 313 key tag.',
+    icon: ['wwwwwwww', 'wsssssw.', 'wskssks.', 'wssssss.', 'wsksskw.', 'wssssss.', 'wwwwwwww', '........'],
+  },
+  diary: {
+    name: 'Staff diary', text: "A night porter's diary. A four-digit dial lock holds it shut.", code: '1031',
+    textOpen: 'Open at Oct 31, 1987. The last entries are in your notebook.',
+    icon: ['.rrrrrr.', '.rwwwwr.', '.rwkkwr.', '.rwwwwr.', '.rwkkwr.', '.rrggrr.', '.rrggrr.', '.rrrrrr.'],
+  },
+};
+export const iconPalette = PAL;
+
+// Comparing exactly these pieces of evidence in the notebook reveals an insight (R12.4).
+export const INSIGHTS = [
+  {
+    id: 'ballGuest', needs: ['carving', 'registration'], answers: 'who',
+    title: 'The guest of 1987',
+    text: 'The pumpkin and the form agree: someone came to Room 313 for the Halloween ball on Oct 31, 1987, and never wrote down a name.',
+  },
+  {
+    id: 'diaryCode', needs: ['diaryLocked', 'carving'],
+    title: 'The dial code',
+    text: 'The diary has a pumpkin scratched by its lock, and the pumpkin has a date carved in it: 10/31. Try 1031.',
+  },
+  {
+    id: 'lightsLease', needs: ['lease213', 'maintenance213'],
+    title: 'Only the lease controls the light',
+    text: 'The switch was removed so that the lamp follows the lease. Change the word, and the room changes.',
+  },
+  {
+    id: 'faceInPhoto', needs: ['ghostPhoto', 'missingReport'], answers: 'missing',
+    title: 'The missing guest has your face',
+    text: 'The guest who vanished from 313 in 1987 is in the photograph, with your face and your key tag.',
+  },
+  {
+    id: 'noCheckout', needs: ['newspaper', 'registration'], kind: 'contradiction',
+    title: 'Contradiction: nobody leaves before midnight',
+    text: 'The form says you arrived at 11:40 PM. The manager promised nobody leaves before midnight. Every clock in the hotel stopped at 12:02.',
+  },
+  {
+    id: 'neverLeft', needs: ['missingReport', 'ledgerRecord', 'ghostEntry'], answers: 'stays',
+    title: 'Someone always stays in 313',
+    text: 'In 1987 the guest of 313 never checked out. Tonight you did, and the ghost signed in. The room is never empty.',
+  },
+];
+
+export const QUESTIONS = [
+  { id: 'who', text: 'Who stayed in Room 313 on Oct 31, 1987?' },
+  { id: 'missing', text: 'What happened to the guest who went missing?' },
+  { id: 'stays', text: 'Why does nobody ever check out of Room 313?' },
+];
+
+const key = (ids) => [...new Set(ids)].sort().join('|');
+const BY_SET = new Map(INSIGHTS.map((i) => [key(i.needs), i]));
+// The insight these evidence ids make together, or null. Only an exact match counts.
+export const combine = (ids) => BY_SET.get(key(ids)) ?? null;
+
+// Notebook pages derived from what the machine recorded (R12.2).
+export function notebook(ctx) {
+  const ev = ctx.evidence.map((id) => ({ id, ...EVIDENCE[id] }));
+  const insights = ctx.insights.map((id) => INSIGHTS.find((i) => i.id === id));
+  const dates = [...new Set(ev.map((e) => e.date).filter(Boolean))];
+  const answered = new Set(insights.map((i) => i.answers).filter(Boolean));
+  const identities = [
+    `Guest: you. You hold ${ctx.tenant === 'player' ? 'TENANT' : 'LANDLORD'} on the Room 313 lease.`,
+    `Ghost: holds ${ctx.tenant === 'player' ? 'LANDLORD' : 'TENANT'}. It edits the lease in red ink.`,
+  ];
+  if (ctx.evidence.includes('registration')) identities.push('The 1987 guest of Room 313: name left blank on the form.');
+  if (ctx.insights.includes('faceInPhoto')) identities.push('The 1987 guest of Room 313 has your face.');
+  return {
+    evidence: ev,
+    documents: ev.filter((e) => e.kind === 'document'),
+    insights,
+    dates,
+    identities,
+    sightings: ctx.sightings,
+    observations: ctx.observations,
+    questions: QUESTIONS.map((q) => ({ ...q, answered: answered.has(q.id) })),
+    history: ctx.history,
+  };
+}
