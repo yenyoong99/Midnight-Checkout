@@ -31,6 +31,10 @@ export function moodFor(state) {
   if (SHOTS.includes(state)) return { music: null, ambient: state === 'introMoon' || state === 'introHotel' ? 'wind' : 'rain' };
   if (state === 'title') return { music: 'theme', ambient: 'wind' };
   if (state === 'ball' || state === 'ballExit') return { music: 'ballroom', ambient: 'hall' };
+  // V5.4b B1: the boiler's roar under a slow arpeggio; the fire takes the music; a gentler ending after
+  if (state === 'toArchive' || state === 'archive' || state === 'toBoiler') return { music: 'dark', ambient: 'boiler' };
+  if (state === 'burning') return { music: 'silence', ambient: 'boiler' };
+  if (state === 'trueOutro' || state === 'trueDone') return { music: 'ending', ambient: 'wind' };
   if (state === 'scare') return { music: null, ambient: 'corridor' }; // the knock and the sting own this moment
   if (FLOOR3.has(state)) return { music: 'room', ambient: 'corridor' };
   if (LIT.has(state)) return { music: 'hum', ambient: 'buzz' };

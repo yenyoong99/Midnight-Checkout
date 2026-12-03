@@ -1066,7 +1066,54 @@ async function ballroom(vp) {
   await ctx.close();
 }
 
-// ONLY=intro|detective|haunt|play|explore|replay|fullscreen|keyboard|reduced|audio|cinematic|hunt|atmo|puzzles|ballroom runs one group
+// V5.4b (R35.4, R36): the B1 key in the diary, the hatch, the archive, the 1987 lease in the boiler, the true ending
+async function archive(vp) {
+  const { ctx, page } = await open(vp);
+  const L = `${vp.name} archive`;
+  const W = (fn, arg) => page.evaluate(fn, arg);
+  const tapEl = (sel) => (vp.mobile ? page.tap(sel) : page.click(sel));
+  await W(() => { window.__mc.world.calm = true; });
+  await page.click('#lockedBtn'); await until(page, 'ghost', 20000);
+  await page.click('#swapBtn'); await until(page, 'lit', 25000);
+  await page.click('#lightsBtn'); await until(page, 'dark', 20000);
+  await page.click('#sneakBtn'); await until(page, 'desk', 25000);
+  // the diary (its real UI is checked in the detective group)
+  await W(() => { const s = window.__mc.send; s('INSPECT', { id: 'candy' }); s('USE', { item: 'candy', on: 'cat1' }); s('INSPECT', { id: 'tile1' }); s('CODE', { item: 'diary', code: '1031' }); });
+  check(`${L}: the open diary gives the B1 key`, await W(() => window.__mc.ctx.items.includes('b1key')));
+  await W(() => window.__mc.world.clickAt(0.75, 1.7, 'hatch1'));
+  await page.waitForSelector('#inspect:not([hidden])', { timeout: 9000 });
+  check(`${L}: the hatch offers to open with the key`, /Unlock the hatch/.test(await page.textContent('#inspectActions')));
+  await shot(page, vp, '95-hatch');
+  await page.click('#inspectActions button');
+  await until(page, 'archive', 12000);
+  await wait(1200);
+  const r = await W(() => ({ f: window.__mc.ctx.floor, shown: window.__mc.scene.debug.shownFloor, title: document.getElementById('leaseTitle').textContent, ghost: window.__mc.world.bodies.ghost.floor }));
+  check(`${L}: down in the B1 Archive, the ghost waiting there, its lease page shown`, r.f === 0 && r.shown === 0 && r.ghost === 0 && /B1 Archive/.test(r.title), JSON.stringify(r));
+  await clear(page, `${L} B1`, ['door', 'player', 'ghost']);
+  await shot(page, vp, '96-archive');
+  check(`${L}: nothing to burn yet`, await W(() => document.getElementById('burnBtn').disabled));
+  await W(() => window.__mc.world.clickAt(0.5, 4.5, 'cabinet0'));
+  await page.waitForSelector('#inspect:not([hidden])', { timeout: 9000 });
+  check(`${L}: the 1987 drawer holds the original lease`, /original lease of Room 313/.test(await page.textContent('#inspectText')) && await W(() => window.__mc.ctx.items.includes('lease1987')));
+  await tapEl('#inspectClose');
+  await wait(200);
+  check(`${L}: Burn is now possible`, await usable(page, ['burnBtn']));
+  await page.click('#burnBtn');
+  await until(page, 'burning', 15000);
+  await wait(1800);
+  await shot(page, vp, '97-burning');
+  await until(page, 'trueDone', 20000);
+  await wait(3000);
+  const e = await W(() => ({ card: document.getElementById('outroCard').textContent, on: document.getElementById('outroCard').classList.contains('on'), floors: [4, 3, 2, 1, 0].map((f) => window.__mc.scene.debug.floors[f].group.visible), burned: window.__mc.ctx.burned }));
+  check(`${L}: the true ending: the whole hotel, five floors, checked out at last`, e.on && /CHECKED OUT/.test(e.card) && e.floors.every(Boolean) && e.burned, JSON.stringify(e));
+  await shot(page, vp, '98-true-ending');
+  await page.click('#replayBtn');
+  await wait(500);
+  check(`${L}: Replay starts over, the lease unburned`, (await W(() => window.__mc.ctx.burned)) === false && (await state(page)) === 'locked');
+  await ctx.close();
+}
+
+// ONLY=intro|detective|haunt|play|explore|replay|fullscreen|keyboard|reduced|audio|cinematic|hunt|atmo|puzzles|ballroom|archive runs one group
 const only = process.env.ONLY;
 const run = (name) => !only || only === name;
 if (run('intro')) await intro();
@@ -1084,6 +1131,7 @@ if (run('hunt')) for (const vp of VIEWPORTS) await hunt(vp);
 if (run('atmo')) for (const vp of VIEWPORTS) await atmo(vp);
 if (run('puzzles')) for (const vp of VIEWPORTS) await puzzles(vp);
 if (run('ballroom')) for (const vp of VIEWPORTS) await ballroom(vp);
+if (run('archive')) for (const vp of VIEWPORTS) await archive(vp);
 console.log(errors.length ? 'CONSOLE ISSUES:\n' + errors.join('\n') : 'No console errors or warnings');
 await browser.close();
 const failed = results.filter((r) => !r.ok).length;

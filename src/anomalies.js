@@ -6,7 +6,7 @@
 const AFTER_SCARE = new Set(['ghost', 'trying', 'tryBumped', 'swapping', 'escaping', 'bumped', 'revenge']);
 const ROOM213 = new Set(['falling', 'landing', 'writing2', 'lit', 'walking', 'stopped', 'sneaking', 'dark', 'creeping', 'relit']);
 const DARK213 = new Set(['sneaking', 'dark', 'creeping']);
-const LOBBY = new Set(['descending', 'lobby', 'desk', 'toDesk', 'signing', 'leaving', 'outro', 'done']);
+const LOBBY = new Set(['descending', 'lobby', 'desk', 'toDesk', 'signing', 'leaving', 'outro', 'done', 'toArchive', 'archive', 'toBoiler', 'burning']);
 
 // R30.5: the hotel grows stranger as you go. 0 the quiet room, 1 after the face, 2 the room below, 3 the lobby.
 export function strangeness(state) {
@@ -63,6 +63,8 @@ export function shadowAt(floor, t) {
 
 // R30.6: the last card over the whole tower. The last line depends on what you found.
 export function outroLines(ctx) {
+  // R36 the true ending: the lease of 1987 burned in B1
+  if (ctx.burned) return ['HOTEL MIDNIGHT', 'OCTOBER 31, 1987 · CHECKED OUT', 'The lease of 1987 is ash. The guest of 313 has gone home at last, and so can you.'];
   const ev = new Set(ctx.evidence ?? []);
   const saw = (ctx.insights ?? []).includes('faceInPhoto') || (ev.has('ghostPhoto') && ev.has('missingReport'));
   return [

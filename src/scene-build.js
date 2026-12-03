@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { PLAYER } from './rules.js';
 
-import { WALL_H, floorY, D3, D3_CX, HOLE, D2, DS, DF, DB4, DANCE, tileName } from './world/layout.js';
+import { WALL_H, floorY, D3, D3_CX, HOLE, D2, DS, DF, DB4, DANCE, tileName, LADDER0, HATCH1 } from './world/layout.js';
 
-export { WALL_H, FH, floorY, D3, D3_CX, HOLE, D2, DS, DF, DB4 } from './world/layout.js';
+export { WALL_H, FH, floorY, D3, D3_CX, HOLE, D2, DS, DF, DB4, LADDER0 } from './world/layout.js';
 export const RAIL = 0.9;
 
 const COLD = 0xa8dbe8;
@@ -478,6 +478,11 @@ function buildF1(g) {
   g.add(box(0.6, 0.08, 0.6, 0, { x: 3.6, y: 2.5, z: 3.6, mat: brass }));
   const flame = new THREE.MeshBasicMaterial({ color: 0xffd59a });
   for (const [dx, dz] of [[-0.26, -0.26], [0.26, -0.26], [-0.26, 0.26], [0.26, 0.26]]) g.add(box(0.08, 0.14, 0.08, 0, { x: 3.6 + dx, y: 2.58, z: 3.6 + dz, mat: flame }));
+  // V5.4b: the hatch in the floor, half under the rug, with an iron padlock
+  const [hx0, hz0, hx1, hz1] = HATCH1;
+  g.add(box(hx1 - hx0, 0.02, hz1 - hz0, 0, { x: (hx0 + hx1) / 2, z: (hz0 + hz1) / 2, mat: L(0x3a2a20) }));
+  for (const dz of [0.2, 0.45]) g.add(box(hx1 - hx0 - 0.06, 0.025, 0.03, 0, { x: (hx0 + hx1) / 2, z: hz0 + dz, mat: L(0x24170f) }));
+  g.add(box(0.1, 0.06, 0.08, 0, { x: (hx0 + hx1) / 2, y: 0.02, z: hz1 - 0.12, mat: L(0x4a4a50) }));
   return { ...shell, hinge, stairHinge, ...light, bell };
 }
 
@@ -556,9 +561,54 @@ function buildF4(g) {
   return { ...shell, hinge, ...light, tileMats };
 }
 
+// ---- V5.4b B1 Archive: boiler room and records
+function drawConcrete(g) {
+  px(g, '#3a3634', 0, 0, 16, 16);
+  for (const [x, y] of [[2, 3], [9, 1], [13, 7], [5, 11], [11, 13], [1, 14]]) px(g, '#45403d', x, y, 2, 1);
+  for (const [x, y] of [[7, 6], [3, 8], [14, 2]]) px(g, '#2e2a29', x, y, 1, 1);
+  px(g, '#302c2a', 0, 15, 16, 1); px(g, '#302c2a', 15, 0, 1, 16);
+}
+const bricks = (g) => {
+  px(g, '#4a2a24', 0, 0, 16, 16);
+  for (let y = 0; y < 16; y += 4) { px(g, '#2e1a16', 0, y, 16, 1); for (let x = (y / 4) % 2 ? 4 : 0; x < 16; x += 8) px(g, '#2e1a16', x, y, 1, 4); }
+};
+function buildF0(g) {
+  const shell = buildShell(g, {
+    wall: 0x2e2320, cap: 0x3a2c28, rail: 0x4a4440, slab: 0x252221, floor: drawConcrete, floorTile: 1.6,
+    paper: bricks, wains: bricks, doors: [], baseD: 11.2, baseZ: 2.5,
+  });
+  const iron = L(0x2a2a2e), rust = L(0x5a3a2a), brass = new THREE.MeshLambertMaterial({ color: 0xd2a64a, emissive: 0x3a2a08 });
+  // the ladder up to the lobby hatch
+  for (const x of [LADDER0.x0 + 0.1, LADDER0.x1 - 0.1]) g.add(box(0.07, LADDER0.h + 0.4, 0.07, 0, { x, z: 0.12, mat: rust }));
+  for (let y = 0.3; y < LADDER0.h; y += 0.35) g.add(box(LADDER0.x1 - LADDER0.x0 - 0.1, 0.05, 0.05, 0, { x: (LADDER0.x0 + LADDER0.x1) / 2, y, z: 0.12, mat: rust }));
+  // the boiler: an iron drum on a brick plinth, a fire door that glows, pipes up the walls
+  g.add(box(1.9, 0.3, 1.55, 0, { x: 5.75, z: 0.92, mat: L(0x4a2a24) }));
+  g.add(box(1.6, 1.7, 1.3, 0, { x: 5.75, y: 0.3, z: 0.9, mat: iron }));
+  g.add(box(1.7, 0.1, 1.4, 0, { x: 5.75, y: 2.0, z: 0.9, mat: L(0x1c1c20) }));
+  const fireMat = new THREE.MeshBasicMaterial({ color: 0xff7a2a });
+  g.add(box(0.6, 0.45, 0.04, 0, { x: 5.75, y: 0.6, z: 1.56, mat: fireMat }));
+  for (let i = 0; i < 4; i++) g.add(box(0.5, 0.03, 0.05, 0, { x: 5.75, y: 0.66 + i * 0.1, z: 1.58, mat: iron }));
+  g.add(box(0.14, 1.2, 0.14, 0, { x: 5.2, y: 2.05, z: 0.6, mat: rust }), box(0.14, 1.2, 0.14, 0, { x: 6.3, y: 2.05, z: 0.6, mat: rust }));
+  g.add(box(4.2, 0.12, 0.12, 0, { x: 3.0, y: 2.7, z: 0.15, mat: rust }), box(0.12, 0.12, 6.2, 0, { x: 0.15, y: 2.55, z: 3.4, mat: rust }));
+  g.add(box(0.14, 0.14, 0.14, 0, { x: 4.6, y: 1.5, z: 0.15, mat: brass })); // a pressure gauge
+  // filing cabinets along the side wall; the 1987 drawer is the clean one
+  const steel = L(0x4a5a52), clean = L(0x7a8a82);
+  for (let i = 0; i < 6; i++) {
+    const z = 2.95 + i * 0.6;
+    g.add(box(0.6, 1.5, 0.55, 0, { x: 0.42, z, mat: steel }));
+    for (let d = 0; d < 4; d++) g.add(box(0.03, 0.3, 0.42, 0, { x: 0.73, y: 0.12 + d * 0.35, z, mat: i === 3 && d === 2 ? clean : L(0x3a4842) }));
+  }
+  // records desk with a lamp and a stack of leases, crates
+  g.add(box(1.7, 0.75, 0.7, 0, { x: 3.8, z: 6.1, mat: L(0x3a2a22) }));
+  g.add(box(0.5, 0.06, 0.4, 0, { x: 3.4, y: 0.75, z: 6.1, mat: L(0xe8d6b2) }), box(0.48, 0.05, 0.38, 0, { x: 3.42, y: 0.81, z: 6.08, mat: L(0xd8c6a2) }));
+  g.add(box(0.06, 0.45, 0.06, 0, { x: 4.3, y: 0.75, z: 6.2, mat: brass }), box(0.3, 0.18, 0.3, 0, { x: 4.3, y: 1.15, z: 6.2, mat: new THREE.MeshBasicMaterial({ color: 0xffcf86 }) }));
+  for (const [x, z, h] of [[6.2, 5.8, 0.7], [6.2, 6.4, 0.55], [5.95, 6.15, 0.5]]) g.add(box(0.55, h, 0.55, 0, { x, y: x === 5.95 ? 0.7 : 0, z, mat: L(0x5a4430) }));
+  return { ...shell, fireMat };
+}
+
 export function buildHotel(scene) {
   const floors = {};
-  for (const [f, build] of [[4, buildF4], [3, buildF3], [2, buildF2], [1, buildF1]]) {
+  for (const [f, build] of [[4, buildF4], [3, buildF3], [2, buildF2], [1, buildF1], [0, buildF0]]) {
     const group = new THREE.Group();
     group.position.y = floorY(f);
     const parts = build(group);

@@ -17,10 +17,10 @@ test('R17.2/R29: every story state has its music and ambience', () => {
 });
 
 test('every state the machine can reach maps to a known mood', () => {
-  const all = ['ball', 'ballExit', 'locked', 'unlocking', 'writing', 'scare', 'ghost', 'trying', 'tryBumped', 'swapping', 'escaping', 'bumped', 'revenge',
+  const all = ['toArchive', 'archive', 'toBoiler', 'burning', 'trueOutro', 'trueDone', 'ball', 'ballExit', 'locked', 'unlocking', 'writing', 'scare', 'ghost', 'trying', 'tryBumped', 'swapping', 'escaping', 'bumped', 'revenge',
     'falling', 'landing', 'writing2', 'lit', 'walking', 'stopped', 'sneaking', 'dark', 'creeping', 'relit', 'descending', 'lobby', 'desk', 'toDesk', 'signing', 'leaving', 'outro', 'done', 'caught', 'expired'];
   const MUSIC = new Set([null, 'ballroom', 'theme', 'room', 'hum', 'dark', 'lobby', 'silence', 'ending']);
-  const AMB = new Set([null, 'hall', 'wind', 'rain', 'corridor', 'buzz', 'moon', 'clock']);
+  const AMB = new Set([null, 'boiler', 'hall', 'wind', 'rain', 'corridor', 'buzz', 'moon', 'clock']);
   for (const s of all) {
     const md = moodFor(s);
     assert.ok(MUSIC.has(md.music) && AMB.has(md.ambient), s);

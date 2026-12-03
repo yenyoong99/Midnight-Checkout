@@ -50,6 +50,8 @@ You can play the whole story from the lease alone, or by walking: walking into t
 
 **Settings** on the title screen has a volume slider for each sound channel (master, music, ambience, effects, ghosts, heartbeat), reduced motion and pixel size.
 
+**The true ending.** Signing out is one ending: you leave, and the ghost keeps Room 313. There is another. The night porter's diary in the lobby (find it with the cat, open it with the code the clues give you) holds a key to a hatch in the lobby floor. Below is the B1 Archive, the boiler room, and in a filing cabinet the original 1987 lease of Room 313. Burn it.
+
 **Replay** resets everything at any time. Keyboard: Tab and Enter or Space; focus moves to the next action by itself. **Sound** mutes. **Motion** turns reduced motion on or off (the scare becomes a still face, floor changes skip the black fade). **Fullscreen** keeps your progress. On phones the lease is a bottom drawer.
 
 ## Halloween Night

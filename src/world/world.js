@@ -293,6 +293,31 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
     walk(PLAYER, [SPOTS.out4]);
     awaitJobs('BALL_DONE', [PLAYER]);
   };
+  // V5.4b: down through the lobby hatch into the B1 Archive; the true ending at the boiler
+  enter.toArchive = () => {
+    walkTo(PLAYER, SPOTS.hatch1);
+    call(PLAYER, () => { bodies[PLAYER].yaw = YAW_DOOR; });
+  };
+  enter.archive = () => {
+    for (const k of ACTORS) jobs[k] = [];
+    path = null; hidden = null;
+    Object.assign(bodies[PLAYER], { floor: 0, x: SPOTS.start0[0], z: SPOTS.start0[1], yaw: 0, present: true });
+    // the ghost is already down here, waiting by the fire
+    Object.assign(bodies[GHOST], { floor: 0, x: SPOTS.ghost0[0], z: SPOTS.ghost0[1], present: true });
+    bodies[GHOST].yaw = faceYaw(bodies[GHOST], bodies[PLAYER]);
+    placeCat(0);
+  };
+  enter.toBoiler = () => {
+    walkTo(PLAYER, SPOTS.boiler0);
+    call(PLAYER, () => { bodies[PLAYER].yaw = YAW_DOOR; });
+    awaitJobs('AT_BOILER', [PLAYER]);
+  };
+  enter.burning = () => { bodies[GHOST].yaw = faceYaw(bodies[GHOST], bodies[PLAYER]); };
+  enter.trueOutro = () => {
+    for (const k of ACTORS) jobs[k] = [];
+    bodies[PLAYER].present = false;
+    bodies[GHOST].present = false;
+  };
   // the dance floor: report a tile once you have settled on it (passing over a corner does not count)
   let dance = { tile: -1, t: 0, sent: false };
   function danceFloor(dt) {

@@ -2219,4 +2219,4 @@ The owner approved V5 on 2026-12-03 after play feedback: the game was too easy, 
 5. Each new floor SHALL follow the same rules: a checkpoint, a lease page or ledger, decorations, a black cat, at least one Ghost, Replay safety.
 
 ## R36 — Endings (V5.4)
-1. Endings: checked out (the original), closing time (R31.6), and the true ending in B1 when the case is solved.
+1. Endings: checked out (the original), closing time (R31.6), and the true ending in B1 when the case is solved. Built: the key is in the night porter's diary (the case's password clue); burning the 1987 lease in the boiler frees the ghost.

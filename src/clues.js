@@ -44,7 +44,15 @@ export const EVIDENCE = {
   },
   staffDiary: {
     title: "Night porter's diary", kind: 'document', date: 'Oct 31, 1987',
-    text: '"11:59. The guest in 313 wants to check out. The manager says the lease forbids it. 12:00. The hall light went out. 12:02. Room 313 is quiet. The ledger has a new name in red."',
+    text: '"11:59. The guest in 313 wants to check out. The manager says the lease forbids it. 12:00. The hall light went out. 12:02. Room 313 is quiet. The ledger has a new name in red. 12:10. I took the original lease down to the archive, B1, and locked the hatch in the floor by the stair door. The key is taped inside this cover. Whoever reads this: burn it."',
+  },
+  burned: {
+    title: 'Ashes', kind: 'clue', date: 'tonight',
+    text: 'The 1987 lease burned in the archive boiler. The red ink went last.',
+  },
+  lease1987: {
+    title: 'The 1987 lease of Room 313', kind: 'document', date: 'Oct 31, 1987',
+    text: 'The original lease. TENANT: Guest. LANDLORD: Hotel Midnight. Clause 1: "The TENANT may not leave." No end date. In the margin, in the ghost\'s red ink: "Find another guest. Then you may go." The ghost was the guest of 1987.',
   },
   mimic: {
     title: 'Your double', kind: 'clue', date: 'tonight',
@@ -87,13 +95,21 @@ export const ITEMS = {
     name: 'Spare battery', text: 'A fresh battery from under the chair in Room 213.', use: 'Put it in the flashlight',
     icon: ['...kk...', '..rrrr..', '..rwwr..', '..rrrr..', '..rrrr..', '..rrrr..', '..rrrr..', '........'],
   },
+  b1key: {
+    name: 'Iron key, B1', text: 'From inside the night porter\'s diary. It fits the padlock on the hatch in the lobby floor.',
+    icon: ['..kkk...', '.k...k..', '.k...k..', '..kkk...', '...k....', '...kk...', '...k....', '...kk...'],
+  },
+  lease1987: {
+    name: 'The 1987 lease', text: 'The original lease of Room 313, from the archive. It has no end date. The boiler is hot enough.',
+    icon: ['.wwwwww.', '.wkkkkw.', '.wwwwww.', '.wkkkww.', '.wwwwww.', '.wkkkkw.', '.wwwrrw.', '.wwwwww.'],
+  },
   pen: {
     name: 'Fountain pen', text: 'From the locked nightstand drawer in 313. The ink is still wet, and the same dark red as the ghost\'s clauses.',
     icon: ['......k.', '.....kg.', '....kg..', '...kg...', '..kg....', '.kr.....', 'kr......', 'r.......'],
   },
   diary: {
     name: 'Staff diary', text: "A night porter's diary. A four-digit dial lock holds it shut.", code: '1031',
-    textOpen: 'Open at Oct 31, 1987. The last entries are in your notebook.',
+    textOpen: 'Open at Oct 31, 1987. The last entries are in your notebook. Taped inside the back cover was an iron key marked B1. It is in your items.',
     icon: ['.rrrrrr.', '.rwwwwr.', '.rwkkwr.', '.rwwwwr.', '.rwkkwr.', '.rrggrr.', '.rrggrr.', '.rrrrrr.'],
   },
 };

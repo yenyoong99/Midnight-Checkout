@@ -181,6 +181,11 @@ export const ghostSfx = {
 };
 
 // ---- V5 4F Ballroom
+export const archiveSfx = {
+  hatch: () => { tone({ f: 180, f2: 90, dur: 0.3, type: 'square', gain: 0.03 }); sfx.creak(); },
+  roar: () => { noise({ dur: 2.4, gain: 0.12, type: 'lowpass', f: 300, f2: 1200 }); noise({ dur: 1.6, gain: 0.05, at: 0.6, type: 'bandpass', f: 2200, f2: 900, q: 0.8 }); },
+  release: (at = 1.6) => { for (const [f, d] of [[392, 0], [494, 0.25], [587, 0.5], [784, 0.8]]) tone({ f, dur: 2.2, gain: 0.04, at: at + d, attack: 0.3 }); },
+};
 export const ballSfx = {
   record: () => { for (let t = 0; t < 1.4; t += 0.13) noise({ dur: 0.04, gain: 0.03, at: t + (t * 7) % 0.05, type: 'highpass', f: 3500 }); },
   step: (n) => tone({ f: hz(64 + [0, 3, 7, 10, 12][Math.min(4, n - 1)]), dur: 0.5, gain: 0.06, attack: 0.02 }),
@@ -259,6 +264,7 @@ const PIECES = {
 // ---- R29.2 ambience loops: built from a few nodes, with small scheduled events on top
 const AMBIENT = {
   // the ballroom: a murmur of a crowd that is not there, and a glass now and then
+  boiler: { level: 0.05, f: 120, sweep: 40, type: 'lowpass', events: [{ every: 6, fn: (t) => tone({ f: 70, f2: 55, dur: 1.2, type: 'sawtooth', gain: 0.015, abs: t, channel: 'loop' }) }] },
   hall: { level: 0.03, f: 520, sweep: 180, events: [{ every: 9, fn: (t) => tone({ f: 2637, dur: 0.6, gain: 0.012, abs: t, channel: 'loop' }) }] },
   wind: { level: 0.06, f: 420, sweep: 220, events: [{ every: 13, fn: (t) => { tone({ f: 392, f2: 360, dur: 0.32, gain: 0.04, abs: t, channel: 'loop' }); tone({ f: 370, f2: 330, dur: 0.6, gain: 0.035, abs: t + 0.45, channel: 'loop' }); } }] },
   rain: { level: 0.05, f: 3200, sweep: 400, type: 'highpass', events: [] },

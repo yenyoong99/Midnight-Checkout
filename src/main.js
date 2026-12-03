@@ -11,7 +11,7 @@ import { createInspect, createPrompt, foundLine } from './ui/inspect.js';
 import { createCaseFile } from './ui/casefile.js';
 import { createScreens } from './ui/screens.js';
 import { createPuzzle } from './ui/puzzle.js';
-import { sfx, cues, ghostSfx, halloweenSfx, offscreenSfx, ballSfx, setHeart, setMood, setTension, cutCues, unlockAudio, isMuted, setMuted, getVolumes, setVolume, pauseAudio, audioDebug } from './audio.js';
+import { sfx, cues, ghostSfx, halloweenSfx, offscreenSfx, ballSfx, archiveSfx, setHeart, setMood, setTension, cutCues, unlockAudio, isMuted, setMuted, getVolumes, setVolume, pauseAudio, audioDebug } from './audio.js';
 import { moodFor, placeSound } from './audio-mood.js';
 import { strangeness, mirrorFrame, clockMode, outroLines, blackoutStarts, blackout, offscreenSound } from './anomalies.js';
 import { floorY } from './scene-build.js';
@@ -71,7 +71,7 @@ function getOverlays() {
   return [{ left: r.left - root.left, right: r.right - root.left, top: stable.top, bottom: r.bottom - root.top }];
 }
 
-const lease = createLease({ send, getScale, onWrite: () => sfx.write(), getCtx: () => machine.ctx, puzzlesOn });
+const lease = createLease({ send, getScale, onWrite: () => sfx.write(), getCtx: () => machine.ctx, getState: () => machine.state, puzzlesOn });
 // the top rows (HUD, and on phones the case-file row under it) are kept free of the room
 const getTop = () => {
   const root = game.getBoundingClientRect();
@@ -140,7 +140,7 @@ world.onInteract = (id) => {
 // R29.4: Halloween things answer with their own sounds; paper rustles for notes and records
 const INSPECT_SOUND = {
   cat1: () => halloweenSfx.meow(), cat2: () => halloweenSfx.meow(), cat3: () => halloweenSfx.purr(),
-  candy: () => halloweenSfx.candy(), gramophone: () => ballSfx.record(), punch4: () => halloweenSfx.pumpkin(), cat4: () => halloweenSfx.meow(), pumpkin313: () => halloweenSfx.pumpkin(), pumpkin213: () => halloweenSfx.pumpkin(), pumpkins1: () => halloweenSfx.pumpkin(),
+  candy: () => halloweenSfx.candy(), cabinet0: () => sfx.paper(), cat0: () => halloweenSfx.purr(), gramophone: () => ballSfx.record(), punch4: () => halloweenSfx.pumpkin(), cat4: () => halloweenSfx.meow(), pumpkin313: () => halloweenSfx.pumpkin(), pumpkin213: () => halloweenSfx.pumpkin(), pumpkins1: () => halloweenSfx.pumpkin(),
   clock313: () => { if (clockMode(machine.state) === 'backwards') halloweenSfx.clockBack(); },
   scrawl213: () => halloweenSfx.scrawl(), mirror213: () => halloweenSfx.mirror(),
   portrait: () => halloweenSfx.portrait(), garland313: () => halloweenSfx.batFlap(), board: () => halloweenSfx.photo(),
@@ -278,6 +278,9 @@ const SOUND = {
   signing: () => { sfx.bell(); sfx.stamp(0.35); },
   leaving: () => sfx.creak(),
   ballExit: () => { sfx.creak(); sfx.steps(); },
+  toArchive: () => { archiveSfx.hatch(); sfx.steps(); },
+  burning: () => { archiveSfx.roar(); archiveSfx.release(); },
+  trueOutro: () => cues.chime(0.4),
 };
 
 machine.subscribe((info) => {
@@ -290,14 +293,14 @@ machine.subscribe((info) => {
   if (state !== atmo.state) { atmo.state = state; atmo.at = performance.now(); atmo.last = 0; }
   game.dataset.strange = String(strangeness(state)); // R30.5: the edges of the screen darken as the night goes on
   // R30.6: the last card over the whole tower
-  if (state === 'done') {
+  if (state === 'done' || state === 'trueDone') {
     const [a, b, c] = outroLines(ctx);
     outroCard.querySelector('.oc-title').textContent = a;
     outroCard.querySelector('.oc-date').textContent = b;
     outroCard.querySelector('.oc-line').textContent = c;
     say(`${a}. ${b}. ${c}`);
   }
-  outroCard.classList.toggle('on', state === 'done');
+  outroCard.classList.toggle('on', state === 'done' || state === 'trueDone');
   paintStatus(ctx);
   const fate = FATE[state];
   if (fate) { $('fateTitle').textContent = fate[0]; $('fateLine').textContent = fate[1]; say(`${fate[0]}. ${fate[1]}`); }

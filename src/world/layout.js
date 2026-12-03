@@ -12,10 +12,19 @@ export const D2 = { x0: 1.0, x1: 2.6, h: 2.2 }; // Room 213
 export const DS = { x0: 0.5, x1: 1.7, h: 2.2 }; // Lobby stair door
 export const DB4 = { x0: 3.0, x1: 4.6, h: 2.4 }; // V5 4F Ballroom: double door to the stairs
 export const DF = { x0: 4.3, x1: 6.1, h: 2.4 }; // Lobby front door
-export const DOORS = { 4: [DB4], 3: [D3], 2: [D2], 1: [DS, DF] };
+export const LADDER0 = { x0: 0.6, x1: 1.4, h: 2.6 }; // V5.4b B1 Archive: the ladder up to the lobby hatch (no doorway)
+export const HATCH1 = [0.35, 1.3, 1.15, 2.05]; // the hatch in the lobby floor, beside the stair door
+export const DOORS = { 4: [DB4], 3: [D3], 2: [D2], 1: [DS, DF], 0: [] };
 
 // Solid furniture footprints [x0, z0, x1, z1]. `tall` blocks the ghost's line of sight.
 export const FURNITURE = {
+  // V5.4b B1 Archive: the boiler, filing cabinets along the side wall, the records desk, crates; the ladder is on the back wall
+  0: [
+    { id: 'boiler', r: [4.8, 0.15, 6.7, 1.7], tall: true },
+    { id: 'cabinets', r: [0.1, 2.6, 0.75, 6.5], tall: true },
+    { id: 'records', r: [2.9, 5.7, 4.7, 6.5] },
+    { id: 'crates', r: [5.7, 5.3, 6.7, 6.7], tall: true },
+  ],
   // V5 4F Ballroom: bandstand in the far corner, gramophone table, punch table, a frozen couple; the dance floor stays clear
   4: [
     { id: 'bandstand', r: [0.1, 5.0, 1.7, 6.9], tall: true },
@@ -73,6 +82,10 @@ export const tileCentre = (i) => [DANCE.x0 + ((i % DANCE.n) + 0.5) * DANCE.size,
 // Named points
 export const SPOTS = {
   start4: [3.8, 1.2],
+  start0: [1.0, 0.8],
+  boiler0: [5.75, 2.25],
+  ghost0: [3.6, 2.6],
+  hatch1: [0.75, 2.3],
   out4: [3.8, -1.6],
   start3: [D3_CX, 3.4],
   ghostOutside3: [D3_CX, -1.4],
@@ -94,8 +107,8 @@ export const SPOTS = {
   out1: [5.2, -1.7],
   outroGhost3: [4.6, 2.8],
   // R27.4/27.5: the black cat sits here on each floor, and leads you to its spot
-  catSit: { 4: [6.3, 3.2], 3: [3.95, 5.75], 2: [3.4, 4.7], 1: [3.1, 5.9] },
-  catSpot: { 4: [2.1, 6.35], 3: [2.08, 1.95], 2: [4.68, 0.42], 1: [2.1, 0.88] }, // lobby: under the portrait, clear of the chandelier
+  catSit: { 0: [5.0, 2.6], 4: [6.3, 3.2], 3: [3.95, 5.75], 2: [3.4, 4.7], 1: [3.1, 5.9] },
+  catSpot: { 0: [5.0, 2.6], 4: [2.1, 6.35], 3: [2.08, 1.95], 2: [4.68, 0.42], 1: [2.1, 0.88] }, // lobby: under the portrait, clear of the chandelier
 };
 
 // Trigger zones [x0, z0, x1, z1]

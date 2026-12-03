@@ -104,8 +104,13 @@
 - [x] The ballroom's own waltz and a murmuring hall; step chimes rising, applause at the end; the tower outro now has four floors
 - [x] Tests: `ballroom.test.js` (walking the dance, wrong tile, checkpoints, Story mode, Replay); browser group `ballroom`
 
-## V5.4b B1 Archive and the true ending
-- [ ] R35.4/R36: B1 boiler room and records, reached with the key evidence; the true ending
+## V5.4b B1 Archive and the true ending (done)
+- [x] The key evidence: opening the night porter's diary (code 1031) gives the iron B1 key; the diary says where the hatch is
+- [x] Lobby hatch (by the stair door) → `toArchive` → `archive` (free, floor 0, checkpoint): boiler with a glowing fire door, pipes, filing cabinets, records desk, crates, the ladder; the ghost waits by the fire; the black cat warms itself
+- [x] The 1987 drawer holds the original lease (`lease1987`: the ghost was the 1987 guest); B1 lease page with Burn
+- [x] R36 true ending: `toBoiler` → `burning` (the fire flares in a ramp, the ghost lets go) → `trueOutro` (all five floors lit, no ghost) → `trueDone` with its own card; two endings now: checked out (the ghost keeps 313) or the true checkout
+- [x] Boiler roar ambience, release chord; strangeness drops to 0 after the fire
+- [x] Tests: `archive.test.js`; browser group `archive` (three sizes)
 
 ## V4 Phase 5 (moved after V5): polish and release
 - [ ] Virtual joystick, pause menu, loading screen, performance (bundle split), compatibility, Replay stress

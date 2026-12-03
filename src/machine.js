@@ -43,6 +43,7 @@ export const initialContext = (run = 1, mode = 'hunt') => ({
   insights: [], // combination results
   opened: {}, // items unlocked with a code
   batteries: 0, // spare batteries put into the flashlight
+  burned: false, // V5.4b: the 1987 lease went into the boiler (the true ending)
   cat: { 4: false, 3: false, 2: false, 1: false }, // the black cat has led you to its spot on this floor
   history: [], // lease edits: { who: 'guest' | 'ghost', floor, text }
   sightings: [],
@@ -59,10 +60,10 @@ const pipe = (c, ...fns) => fns.reduce((x, f) => f(x), c);
 const pick = (c, keys) => Object.fromEntries(keys.map((k) => [k, c[k]]));
 
 // States where the player has movement control. Everything else is a scripted beat.
-export const FREE = new Set(['ball', 'locked', 'unlocking', 'writing', 'ghost', 'lit', 'dark', 'desk']);
+export const FREE = new Set(['ball', 'locked', 'unlocking', 'writing', 'ghost', 'lit', 'dark', 'desk', 'archive']);
 // The checkout clock runs in these states (not before play, not once you have signed, not while caught).
 const CLOCKED = new Set(['ball', 'ballExit', 'locked', 'unlocking', 'writing', 'scare', 'ghost', 'trying', 'tryBumped', 'swapping', 'escaping', 'bumped', 'revenge', 'falling',
-  'landing', 'writing2', 'lit', 'walking', 'stopped', 'sneaking', 'dark', 'creeping', 'relit', 'descending', 'lobby', 'desk', 'toDesk']);
+  'landing', 'writing2', 'lit', 'walking', 'stopped', 'sneaking', 'dark', 'creeping', 'relit', 'descending', 'lobby', 'desk', 'toDesk', 'toArchive', 'archive', 'toBoiler']);
 // what survives being sent back to a checkpoint: everything you found, and the clock
 const KEEP = ['evidence', 'items', 'insights', 'opened', 'batteries', 'inspected', 'cat', 'history', 'sightings', 'observations', 'elapsed', 'mode', 'run', 'solved', 'fails', 'dance'];
 export const hotelTime = (elapsed, deadline = CONFIG.hunt.deadline) => {
@@ -131,7 +132,20 @@ const table = {
   descending: { DESC_DONE: { to: 'lobby', apply: (c) => ({ ...c, floor: 1 }), after: [FB, 'ARRIVE_DONE'], checkpoint: true } },
 
   lobby: { ARRIVE_DONE: { to: 'desk', apply: same } },
-  desk: { SIGN: { to: 'toDesk', apply: same, after: [FB, 'AT_DESK'] } },
+  desk: {
+    SIGN: { to: 'toDesk', apply: same, after: [FB, 'AT_DESK'] },
+    // V5.4b: the iron key from the diary opens the hatch in the lobby floor
+    DESCEND_B1: { to: 'toArchive', guard: (c) => c.items.includes('b1key'), apply: (c) => sight(c, 'Lobby: a hatch under the rug, and a ladder into the dark.'), after: [T.descend + 600, 'ARCHIVE_DONE'] },
+  },
+  toArchive: { ARCHIVE_DONE: { to: 'archive', apply: (c) => ({ ...c, floor: 0 }), checkpoint: true } },
+  archive: {
+    // R36 the true ending: the original lease goes into the boiler
+    BURN: { to: 'toBoiler', guard: (c) => c.items.includes('lease1987'), apply: same, after: [FB, 'AT_BOILER'] },
+  },
+  toBoiler: { AT_BOILER: { to: 'burning', apply: (c) => evid(edit({ ...c, items: c.items.filter((i) => i !== 'lease1987'), burned: true }, 'guest', 'The 1987 lease of Room 313: burned.'), 'burned'), after: [T.burn, 'BURN_DONE'] } },
+  burning: { BURN_DONE: { to: 'trueOutro', apply: (c) => sight(c, 'Room 313, from the street: an empty window, the light off. Nobody is waiting there.'), after: [T.outro + 1200, 'OUTRO_DONE'] } },
+  trueOutro: { OUTRO_DONE: { to: 'trueDone', apply: same } },
+  trueDone: {},
   toDesk: { AT_DESK: { to: 'signing', apply: (c) => evid(edit({ ...c, signed: true }, 'guest', 'Guest Ledger: signed out of Room 313.'), 'ledgerRecord'), after: [T.sign, 'SIGN_DONE'] } },
   signing: { SIGN_DONE: { to: 'leaving', apply: (c) => evid(edit(c, 'ghost', 'Guest Ledger: 313 · Ghost · tonight · never.'), 'ghostEntry'), after: [FB, 'LEAVE_DONE'] } },
   leaving: { LEAVE_DONE: { to: 'outro', apply: (c) => sight(c, 'Room 313, from the street: in the window where you used to stand.'), after: [T.outro, 'OUTRO_DONE'] } },
@@ -153,7 +167,7 @@ SHOTS.forEach((shot, i) => {
 table.walking.WALK_STOP.afterIn = 'stopped';
 
 // The notebook and inventory stay usable while you can move, and at the end.
-export const CASE_OK = new Set([...FREE, 'done']);
+export const CASE_OK = new Set([...FREE, 'done', 'trueDone']);
 
 // Context-only events: they change ctx but not the state. State listeners are not called; ctx listeners are.
 const silent = {
@@ -210,7 +224,8 @@ const silent = {
   CODE: (state, c, p) => {
     const it = ITEMS[p?.item];
     if (!CASE_OK.has(state) || !it?.code || !c.items.includes(p.item) || c.opened[p.item] || String(p.code) !== it.code) return null;
-    return evid({ ...c, opened: { ...c.opened, [p.item]: true } }, 'staffDiary');
+    // V5.4b: the diary holds the key to the archive hatch
+    return evid({ ...c, opened: { ...c.opened, [p.item]: true }, items: uniq(c.items, 'b1key') }, 'staffDiary');
   },
 };
 // the run starts on floor 4; being caught there brings you back to the ballroom doors
@@ -292,6 +307,7 @@ export function createMachine({ scheduler = globalThis, getScale = () => 1, star
     const tr = table[state]?.[event];
     if (!tr) return false;
     if (!gateOpen(ctx, event, puzzles)) return false; // R34: a Hunt-mode puzzle still closes this
+    if (tr.guard && !tr.guard(ctx)) return false; // needs something you have to find first
     let next = tr.apply(ctx, payload);
     const to = typeof tr.to === 'function' ? tr.to(next) : tr.to;
     const after = tr.after && (!tr.afterIn || tr.afterIn === to) ? tr.after : null;

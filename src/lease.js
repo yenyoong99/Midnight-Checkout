@@ -3,18 +3,18 @@ import { PLAYER, landlordOf } from './rules.js';
 import { PREGAME } from './machine.js';
 
 const NAMES = { [PLAYER]: 'Guest', ghost: 'Ghost' };
-const TITLES = { 4: '4F Ballroom · Dance card', 3: 'Room 313 · Lease', 2: 'Room 213 · Lease', 1: 'Guest Ledger' };
+const TITLES = { 0: 'B1 Archive · The 1987 lease', 4: '4F Ballroom · Dance card', 3: 'Room 313 · Lease', 2: 'Room 213 · Lease', 1: 'Guest Ledger' };
 const $ = (id) => document.getElementById(id);
 const bold = (word) => (s) => s.replace(word, `<strong>${word}</strong>`);
 
 import { PUZZLES, PUZZLE_FOR_GATE, gateOpen } from './puzzles.js';
 import { DANCE, tileName } from './world/layout.js';
 
-export function createLease({ send, getScale, onWrite, getCtx = () => null, puzzlesOn = true }) {
+export function createLease({ send, getScale, onWrite, getCtx = () => null, getState = null, puzzlesOn = true }) {
   const el = {
     lease: $('lease'), title: $('leaseTitle'), replay: $('replayBtn'), live: $('live'),
-    pages: { 4: $('page4'), 3: $('page3'), 2: $('page2'), 1: $('page1') },
-    leaveBall: $('leaveBallBtn'), danceSteps: $('danceSteps'), danceMap: $('danceMap'), danceMapWrap: $('danceMapWrap'),
+    pages: { 0: $('page0'), 4: $('page4'), 3: $('page3'), 2: $('page2'), 1: $('page1') },
+    burn: $('burnBtn'), ruling0: $('ruling0'), leaveBall: $('leaveBallBtn'), danceSteps: $('danceSteps'), danceMap: $('danceMap'), danceMapWrap: $('danceMapWrap'),
     // 313
     c1word: $('c1word'), clause1: $('clause1'), clause2: $('clause2'), c2text: $('c2text'), clause3: $('clause3'), c3text: $('c3text'),
     ruling: $('ruling'), tryBtn: $('tryBtn'), swapBtn: $('swapBtn'), sigTenant: $('sigTenant'), sigLandlord: $('sigLandlord'),
@@ -132,6 +132,7 @@ export function createLease({ send, getScale, onWrite, getCtx = () => null, puzz
   const GATE_BTN = { LEAVE_BALL: () => el.leaveBall, SWAP: () => el.swapBtn, LIGHTS_OFF: () => $('lightsBtn'), SIGN: () => el.signBtn };
   const NOTE = { LEAVE_BALL: 'gate4', SWAP: 'gate3', LIGHTS_OFF: 'gate2', SIGN: 'gate1' };
   el.leaveBall.addEventListener('click', () => gated('LEAVE_BALL'));
+  el.burn.addEventListener('click', () => send('BURN'));
   function gated(event) {
     const ctx = getCtx();
     if (ctx && !gateOpen(ctx, event, puzzlesOn)) {
@@ -145,6 +146,12 @@ export function createLease({ send, getScale, onWrite, getCtx = () => null, puzz
   function paintGates() {
     const ctx = getCtx();
     if (!ctx) return;
+    // B1: the burn button needs the lease from the cabinet
+    if (ctx.floor === 0) {
+      const has = ctx.items.includes('lease1987');
+      el.burn.disabled = !has || !['archive'].includes(getState?.() ?? 'archive');
+      el.ruling0.textContent = ctx.burned ? 'Burned. The lease is ash.' : has ? 'You hold the original. The boiler is behind you.' : 'The original is somewhere in this archive.';
+    }
     // the dance card: once the gramophone has played, the steps are written on it, ticked as you dance them
     if (ctx.dance) {
       el.danceSteps.hidden = !ctx.dance.played;
@@ -188,6 +195,16 @@ export function createLease({ send, getScale, onWrite, getCtx = () => null, puzz
         say('The 4F Ballroom. The Halloween ball of 1987 is still going on. No guest leaves before the last dance.');
         paintGates();
         if (prev === 'title') focusIf(el.leaveBall);
+        return;
+      }
+      if (['toArchive', 'archive', 'toBoiler', 'burning', 'trueOutro', 'trueDone'].includes(state)) {
+        if (state === 'toArchive') { say('You unlock the hatch and climb down the ladder.'); return; }
+        showPage(0);
+        if (state === 'archive') { say('B1 Archive. The boiler roars. The ghost is here, by the fire, and does not move.'); if (prev === 'toArchive') focusIf(el.burn.disabled ? null : el.burn); }
+        if (state === 'burning') { el.pages[0].classList.add('burnt'); say('The 1987 lease goes into the fire. The ghost watches it burn, and lets go.'); }
+        if (state === 'trueDone') focusIf(el.replay);
+        if (state === 'archive' || state === 'toArchive') el.pages[0].classList.remove('burnt');
+        paintGates();
         return;
       }
       if (state === 'ballExit') { el.leaveBall.disabled = true; say('You slip out through the double doors and down the stairs.'); return; }

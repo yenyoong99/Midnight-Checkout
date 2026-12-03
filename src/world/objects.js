@@ -3,7 +3,7 @@
 // Descriptions depend on story state and on how often the object was inspected (n = ctx.inspected[id]).
 // Optional: `finds` (clue reference: evidence, items, cat guide), `hidden(ctx)` (not discoverable yet),
 // `actions(ctx)` (buttons on the inspection card), `follows: 'cat'` (the footprint moves with the cat).
-import { D3, D2, DS, DF, DB4, HIDES, FALSE_NOTE, DANCE, tileName } from './layout.js';
+import { D3, D2, DS, DF, DB4, HIDES, FALSE_NOTE, DANCE, tileName, HATCH1 } from './layout.js';
 
 const hideAction = (spot) => [{ label: HIDES[spot].label, world: 'hide', spot }];
 import { PLAYER } from '../rules.js';
@@ -17,6 +17,43 @@ const doorRect = (d) => [d.x0, -0.12, d.x1, 0.1];
 const after313 = (s) => !['locked', 'unlocking', 'writing'].includes(s);
 
 export const OBJECTS = [
+  // ---- V5.4b B1 Archive and the lobby hatch
+  {
+    id: 'hatch1', floor: 1, name: 'Hatch', rect: HATCH1, y: [0, 0.1], range: 0.8, priority: 2,
+    text: ({ ctx }) => (ctx.items.includes('b1key')
+      ? 'A hatch in the floor with an iron padlock stamped B1. The key from the diary fits.'
+      : 'A hatch in the floor, half under the rug, with an iron padlock stamped B1. STAFF ONLY.'),
+    actions: ({ ctx }) => (ctx.items.includes('b1key') ? [{ label: 'Unlock the hatch and climb down', event: 'DESCEND_B1', done: 'The padlock opens. A ladder goes down into the warm dark.' }] : []),
+  },
+  {
+    id: 'cabinet0', floor: 0, name: 'Filing cabinets', rect: [0.1, 2.6, 0.75, 6.5], y: [0, 1.6], range: 0.8, priority: 2,
+    // the card is written after the inspection, so the first look is the one that finds it
+    text: ({ n }) => (n <= 1
+      ? 'Guest files, one drawer per year since the hotel opened. The drawer marked 1987 is the only one without dust. Inside: the original lease of Room 313. You take it.'
+      : 'Guest files, one drawer per year. The drawer for 1987 is empty now.'),
+    finds: () => ({ evidence: 'lease1987', items: 'lease1987' }),
+  },
+  {
+    id: 'boiler0', floor: 0, name: 'Boiler', rect: [4.8, 0.15, 6.7, 1.7], y: [0, 2.2], range: 0.9, priority: 2,
+    text: ({ ctx }) => (ctx.burned
+      ? 'The fire has gone quiet. The pipes tick as they cool.'
+      : 'The hotel boiler, roaring. The fire door glows red. Everything that goes in here is gone for good.'),
+    actions: ({ ctx }) => (ctx.items.includes('lease1987') ? [{ label: 'Burn the 1987 lease', event: 'BURN' }] : []),
+  },
+  {
+    id: 'records0', floor: 0, name: 'Records desk', rect: [2.9, 5.7, 4.7, 6.5], y: [0, 1.0], range: 0.8,
+    text: ({ n }) => (n > 1
+      ? 'A list of guests of Room 313, one per year since 1987. Every name is yours.'
+      : 'The night porter\'s desk. A cold cup of coffee, a calendar stopped at October 1987, a stack of identical leases waiting to be signed.'),
+  },
+  {
+    id: 'ladder0', floor: 0, name: 'Ladder', rect: [0.6, -0.05, 1.4, 0.15], y: [0, 2.6], range: 0.9,
+    text: () => 'The ladder up to the lobby. The hatch above is open.',
+  },
+  {
+    id: 'cat0', floor: 0, name: 'Black cat', follows: 'cat', rect: [0, 0, 0, 0], y: [0, 0.5], range: 0.8, priority: 3, npc: true,
+    text: () => 'The black cat sits by the boiler, warming itself, and watches the fire door. It has been waiting for this.',
+  },
   // ---- V5 R35 4F Ballroom: the 1987 Halloween ball, frozen
   {
     id: 'gramophone', floor: 4, name: 'Gramophone', rect: [0.25, 0.3, 0.95, 0.95], y: [0, 1.4], range: 0.8, priority: 2,
