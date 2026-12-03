@@ -11,6 +11,7 @@
   <div class="game" id="game" data-state="warning" data-floor="3" data-pregame="1">
     <div class="room" id="room"></div>
     <div class="vignette" aria-hidden="true"></div>
+    <div class="grain" id="grain" aria-hidden="true"></div>
     <div class="outro-card" id="outroCard" aria-hidden="true"><p class="oc-title"></p><p class="oc-date"></p><p class="oc-line"></p></div>
     <!-- V5 Hunt mode: candles (lives) and the hotel clock; the card shown when the hotel takes you back or closes -->
     <div class="status" id="status" aria-label="Candles and checkout clock" hidden>
@@ -54,6 +55,7 @@
           <p class="setting-note" id="modeNote"></p>
           <div class="setting"><span>Sound</span><button class="menu-btn" id="setSound" type="button" aria-pressed="false">On</button></div>
           <div class="setting"><span>Reduced motion</span><button class="menu-btn" id="setMotion" type="button" aria-pressed="false">Off</button></div>
+          <div class="setting"><span>Film grain</span><button class="menu-btn" id="setGrain" type="button" aria-pressed="true">On</button></div>
           <div class="setting"><span>Pixel size</span><button class="menu-btn" id="setPixel" type="button">Auto</button></div>
           <div class="volumes" id="setVolumes" role="group" aria-label="Volume"></div>
         </div>
@@ -151,6 +153,8 @@
     <p class="hint" id="hint"><span class="hint-keys">WASD or click to move · E inspect · Shift sneak · F light · I items · J notebook</span><span class="hint-touch">Tap the floor to walk. Tap things to look.</span></p>
 
     <div class="hud" id="hud">
+      <button type="button" class="turn-btn" id="turnL" aria-label="Turn the view left (Q)" title="Turn left (Q)">&#x21BA;</button>
+      <button type="button" class="turn-btn" id="turnR" aria-label="Turn the view right (R)" title="Turn right (R)">&#x21BB;</button>
       <button type="button" id="soundBtn" aria-pressed="false">Sound on</button>
       <button type="button" id="motionBtn" aria-pressed="false">Motion on</button>
       <button type="button" id="fsBtn" aria-pressed="false" hidden>Fullscreen</button>

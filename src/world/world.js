@@ -13,7 +13,6 @@ import { objectsOn, OBJECT_BY_ID, isHidden } from './objects.js';
 const YAW_DOOR = Math.PI; // facing the back wall (-z)
 const YAW_CAMERA = Math.PI / 4;
 const YAW_DESK = -Math.PI / 2;
-const S = Math.SQRT1_2;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const faceYaw = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -22,7 +21,8 @@ function makeBody(kind, cfg) {
   return { kind, x: 0, z: 0, yaw: 0, floor: 3, present: false, speed: 0, vx: 0, vz: 0, radius: cfg.radius };
 }
 
-export function createWorld({ machine, config = CONFIG, getScale = () => 1, input = null }) {
+// getViewYaw: the camera's angle around the room (radians; 45° is the classic view), so keys stay screen-relative
+export function createWorld({ machine, config = CONFIG, getScale = () => 1, input = null, getViewYaw = () => Math.PI / 4 }) {
   const C = config;
   const CAT = 'cat';
   const bodies = { [PLAYER]: makeBody(PLAYER, C.player), [GHOST]: makeBody(GHOST, C.ghost), [CAT]: makeBody(CAT, C.cat) };
@@ -388,7 +388,9 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
     if (d.x || d.y) {
       path = null;
       const l = Math.hypot(d.x, d.y), sx = d.x / l, sy = d.y / l;
-      wish = [S * (sx - sy), -S * (sx + sy)]; // screen up/right to the room's diagonal
+      // screen right is (sin a, -cos a) and screen up is -(cos a, sin a) for a camera at angle a around the room
+      const a = getViewYaw(), sa = Math.sin(a), ca = Math.cos(a);
+      wish = [sx * sa - sy * ca, -sx * ca - sy * sa];
     } else if (path) {
       const [tx, tz] = path.pts[path.i];
       const dx = tx - p.x, dz = tz - p.z, dd = Math.hypot(dx, dz);

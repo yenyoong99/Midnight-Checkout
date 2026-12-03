@@ -180,6 +180,15 @@ export const ghostSfx = {
   click: () => tone({ f: 1800, f2: 1200, dur: 0.03, type: 'square', gain: 0.04 }),
 };
 
+// ---- V5 R33: sounds from outside the view, placed like ghost sounds; the lights failing
+export const offscreenSfx = {
+  knock: (w) => { for (const d of [0, 0.26, 0.52]) tone(g(w, { f: 160, f2: 75, dur: 0.11, type: 'triangle', gain: 0.22, at: d })); },
+  steps: (w) => { for (let i = 0; i < 6; i++) tone(g(w, { f: 170, f2: 100, dur: 0.07, type: 'triangle', gain: 0.05 * (1 - i * 0.12), at: i * 0.38 })); },
+  whisper: (w) => { noise(g(w, { dur: 1.4, gain: 0.05, type: 'bandpass', f: 2200, f2: 3200, q: 5 })); noise(g(w, { dur: 1.0, gain: 0.03, at: 0.5, type: 'bandpass', f: 3000, f2: 1600, q: 5 })); },
+  powerDown: () => { tone({ f: 120, f2: 38, dur: 0.6, type: 'sawtooth', gain: 0.05 }); noise({ dur: 0.12, gain: 0.06, type: 'highpass', f: 2500 }); },
+  powerUp: () => tone({ f: 60, f2: 120, dur: 0.5, type: 'sawtooth', gain: 0.03 }),
+};
+
 // ---- R28/R29 intro cues (all on the cuttable bus)
 const B = { onBus: true };
 export const cues = {

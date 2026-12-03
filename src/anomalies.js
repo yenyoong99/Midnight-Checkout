@@ -73,3 +73,46 @@ export function outroLines(ctx) {
       : 'One guest never checked out in 1987. Somewhere in the hotel there is a photograph of them.',
   ];
 }
+
+// ---- V5 R33 atmosphere. Timings are measured from when the current state began, so nothing happens the moment
+// you arrive, and Replay (a new state) restarts them.
+// Light failure: the room lights sag to a fifth for a few seconds now and then (ramped, never a flash).
+export const BLACKOUT = { states: new Set(['ghost', 'lit', 'desk']), first: 21000, every: 47000, down: 450, hold: 2600, up: 700, floor: 0.18 };
+export function blackout(state, t) {
+  const b = BLACKOUT;
+  if (!b.states.has(state) || t < b.first) return 1;
+  const c = (t - b.first) % b.every;
+  const dip = 1 - b.floor;
+  if (c < b.down) return 1 - dip * (c / b.down);
+  if (c < b.down + b.hold) return b.floor;
+  if (c < b.down + b.hold + b.up) return b.floor + dip * ((c - b.down - b.hold) / b.up);
+  return 1;
+}
+export const blackoutStarts = (state, t0, t1) => {
+  const b = BLACKOUT;
+  if (!b.states.has(state) || t1 < b.first) return false;
+  const k = (t) => Math.floor((t - b.first) / b.every);
+  return t0 < b.first ? t1 >= b.first : k(t1) > k(t0);
+};
+
+// A figure at the edge of the room that is gone when you look at it (313 after the face, the lobby).
+export const FIGURE = { states: new Set(['ghost', 'desk']), first: 9000, every: 23000, show: 5200 };
+export const FIGURE_SPOTS = { 3: [[6.55, 6.55], [0.45, 6.5], [6.6, 3.6]], 1: [[6.6, 6.6], [0.45, 6.6], [6.65, 2.6]] };
+// which appearance this is (0, 1, ...) and how far into it, or null between appearances
+export function figureWindow(state, t) {
+  const f = FIGURE;
+  if (!f.states.has(state) || t < f.first) return null;
+  const c = (t - f.first) % f.every;
+  return c < f.show ? { n: Math.floor((t - f.first) / f.every), k: c / f.show } : null;
+}
+
+// Sounds from outside the view: a knock at the door, steps in the corridor, a whisper in the next room.
+export const OFFSCREEN = { states: new Set(['ghost', 'lit', 'dark', 'desk']), first: 14000, every: 31000, kinds: ['knock', 'steps', 'whisper'] };
+export function offscreenSound(state, t0, t1) {
+  const o = OFFSCREEN;
+  if (!o.states.has(state) || t1 < o.first) return null;
+  const k = (t) => Math.floor((t - o.first) / o.every);
+  const n = k(t1);
+  if (t0 >= o.first && n === k(t0)) return null;
+  return o.kinds[n % o.kinds.length];
+}

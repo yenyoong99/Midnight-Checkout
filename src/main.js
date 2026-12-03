@@ -10,9 +10,9 @@ import { createInput } from './core/input.js';
 import { createInspect, createPrompt, foundLine } from './ui/inspect.js';
 import { createCaseFile } from './ui/casefile.js';
 import { createScreens } from './ui/screens.js';
-import { sfx, cues, ghostSfx, halloweenSfx, setHeart, setMood, setTension, cutCues, unlockAudio, isMuted, setMuted, getVolumes, setVolume, pauseAudio, audioDebug } from './audio.js';
+import { sfx, cues, ghostSfx, halloweenSfx, offscreenSfx, setHeart, setMood, setTension, cutCues, unlockAudio, isMuted, setMuted, getVolumes, setVolume, pauseAudio, audioDebug } from './audio.js';
 import { moodFor, placeSound } from './audio-mood.js';
-import { strangeness, mirrorFrame, clockMode, outroLines } from './anomalies.js';
+import { strangeness, mirrorFrame, clockMode, outroLines, blackoutStarts, blackout, offscreenSound } from './anomalies.js';
 import { floorY } from './scene-build.js';
 import { initDrawer, initFullscreen } from './ui.js';
 
@@ -41,6 +41,7 @@ const input = createInput({
   onItems: () => { inspect.close(); casefile.toggle('Items'); },
   onNotes: () => { inspect.close(); casefile.toggle('Evidence'); },
   onFlash: () => world.toggleFlash(),
+  onTurn: (d) => turnView(d),
   onMute: () => soundBtn.click(),
   onPoint: (x, y) => {
     if (inspect.isOpen || casefile.isOpen) { inspect.close(); casefile.close(); return; }
@@ -50,7 +51,7 @@ const input = createInput({
   },
   onMove: () => game.classList.add('moved'),
 });
-const world = createWorld({ machine, input, getScale });
+const world = createWorld({ machine, input, getScale, getViewYaw: () => scene.viewYaw });
 
 // Camera fit uses the highest panel top seen per (drawer mode, viewport, floor),
 // so text appearing on a page never re-zooms the room.
@@ -186,6 +187,39 @@ function watchMirror() {
   mirrorWas = f;
 }
 const outroCard = $('outroCard');
+// ---- V5 R33: the lights failing and sounds from outside the view, on the same clock as the scene
+const atmo = { state: null, at: 0, last: 0, side: 1 };
+function atmosphereSounds(now) {
+  const t = now - atmo.at, t0 = atmo.last || t;
+  atmo.last = t;
+  if (blackoutStarts(atmo.state, t0, t)) { offscreenSfx.powerDown(); alert('The lights are failing.'); }
+  const wasDim = blackout(atmo.state, t0) < 1, isDim = blackout(atmo.state, t) < 1;
+  if (wasDim && !isDim) offscreenSfx.powerUp();
+  const kind = offscreenSound(atmo.state, t0, t);
+  if (!kind) return;
+  const p = world.bodies.player;
+  const room = $('room').clientWidth / 2;
+  if (kind === 'knock') {
+    // from the door of this floor, wherever it is on screen
+    const y = floorY(p.floor) + 1, a = scene.project(p.x, y, p.z), d = scene.project(p.floor === 1 ? 5.2 : p.floor === 2 ? 1.8 : 5.1, y, 0);
+    offscreenSfx.knock(a && d ? placeSound(d.x - a.x, room, Math.hypot(p.z, 1)) : null);
+    alert('Someone knocks at the door.');
+  } else {
+    atmo.side = -atmo.side; // left, then right
+    offscreenSfx[kind]({ pan: 0.8 * atmo.side, gain: 0.8 });
+  }
+}
+// V5 R32: turn the view between three angles
+const turnL = $('turnL'), turnR = $('turnR');
+function paintTurn() { turnL.disabled = scene.viewIndex <= 0; turnR.disabled = scene.viewIndex >= 2; }
+function turnView(d) {
+  if (PREGAME.has(machine.state) || !scene.turn(d)) return;
+  paintTurn();
+  say(['View from the left.', 'Classic view.', 'View from the right.'][scene.viewIndex]);
+}
+turnL.addEventListener('click', () => turnView(-1));
+turnR.addEventListener('click', () => turnView(1));
+paintTurn();
 const actBtn = $('actBtn');
 actBtn.addEventListener('click', () => world.interact());
 const coarse = matchMedia('(pointer: coarse)');
@@ -236,6 +270,7 @@ machine.subscribe((info) => {
   game.dataset.floor = String(ctx.floor);
   game.dataset.control = machine.control;
   game.dataset.tension = TENSE.has(state) ? '1' : '0';
+  if (state !== atmo.state) { atmo.state = state; atmo.at = performance.now(); atmo.last = 0; }
   game.dataset.strange = String(strangeness(state)); // R30.5: the edges of the screen darken as the night goes on
   // R30.6: the last card over the whole tower
   if (state === 'done') {
@@ -278,6 +313,7 @@ function loop(now) {
   machine.tick(dt);
   for (const e of world.takeEvents()) onAiEvent(e);
   watchMirror();
+  atmosphereSounds(now);
   // heartbeat follows the story or the ghosts, whichever is more tense; the tension music follows the ghosts (R17.2, R17.3)
   setHeart(isMuted() || machine.state === 'done' ? 0 : Math.max(HEART[machine.state] ?? 0, world.tension));
   setTension(world.tension);
@@ -335,6 +371,19 @@ reduceMq.addEventListener('change', (e) => { reduced = e.matches; paintToggles()
 
 // Settings on the title screen (R8.5 pixel size is kept between visits; V5 difficulty too)
 let mode = 'hunt';
+// R18.5 / R33: film grain, generated once (fixed noise, animated by CSS), can be turned off
+let grain = true;
+try { grain = localStorage.getItem('mc-grain') !== '0'; } catch { /* storage blocked */ }
+{
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d'), img = g.createImageData(128, 128);
+  let s = 7;
+  for (let i = 0; i < img.data.length; i += 4) { s = (s * 16807) % 2147483647; const v = s % 256; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+  g.putImageData(img, 0, 0);
+  $('grain').style.backgroundImage = `url(${c.toDataURL()})`;
+}
+game.dataset.grain = grain ? '1' : '0';
 try { if (localStorage.getItem('mc-mode') === 'story') mode = 'story'; } catch { /* storage blocked */ }
 const PIXELS = [['auto', 'Auto'], [2, 'Fine'], [4, 'Chunky']];
 let pixelIdx = 0;
@@ -345,6 +394,10 @@ const screens = createScreens({
   onEnter: unlockAudio,
   settings: {
     sound: { get: () => !isMuted(), toggle: toggleSound },
+    grain: {
+      get: () => grain,
+      toggle: () => { grain = !grain; game.dataset.grain = grain ? '1' : '0'; try { localStorage.setItem('mc-grain', grain ? '1' : '0'); } catch { /* storage blocked */ } },
+    },
     mode: {
       get: () => mode,
       toggle: () => { mode = mode === 'hunt' ? 'story' : 'hunt'; try { localStorage.setItem('mc-mode', mode); } catch { /* storage blocked */ } },

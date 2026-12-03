@@ -81,9 +81,13 @@
 - [x] Scene: fade on caught, room 213 restored on respawn; audio: snuffed candle, closing chime
 - [x] Tests: `hunt.test.js`; browser group `hunt` on three sizes
 
-## V5.2 Turning the room and atmosphere
-- [ ] R32: Q/E 90° room rotation, fading near walls, screen-relative controls per angle, touch buttons, beat orbits, reduced motion cuts
-- [ ] R33: light failures, dust and fog, film grain, edge-of-screen figures, off-screen sounds
+## V5.2 Turning the view and atmosphere (done)
+- [x] R32 revised: three fixed angles (20°, 45°, 70°) instead of 90° turns (the rooms are two-wall dioramas); Q / R and two HUD buttons; 0.6 s ease, a cut with reduced motion; door and actors stay in view at every angle (browser-checked)
+- [x] World movement is screen-relative to the current angle (`getViewYaw`); unit-tested at all three angles
+- [x] The outro sways slowly over the tower
+- [x] R33 (`anomalies.js`, pure and tested): the room lights sag to a fifth for about 3 s every 47 s in 313, 213 lit and the lobby (ramped; applied only while drawing); a figure at the far edge of 313 and the lobby that is gone when you face it; a knock at the door, steps and whispers from off screen, placed left/right
+- [x] Depth haze (fog), drifting dust, film grain (Settings toggle, still with reduced motion); alerts for the sounds (R20.2)
+- [x] Browser group `atmo` on three sizes
 
 ## V5.3 A puzzle on every floor
 - [ ] R34: 313 combination lock, 213 fuse box, lobby signature; hints; Story mode keeps the lease-only path

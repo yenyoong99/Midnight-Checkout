@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { T } from './timing.js';
 import { CONFIG } from './config.js';
 import { PLAYER, GHOST } from './rules.js';
-import { buildHotel, makeActor, makeBlobTexture, makeFocusTexture, box, L, floorY, D3, D3_CX, D2, DF, HOLE } from './scene-build.js';
+import { buildHotel, makeActor, makeBlobTexture, makeFocusTexture, box, L, floorY, D3, D3_CX, D2, DF, HOLE, canvasTexture, nearest } from './scene-build.js';
+const canvasTex = (w, h, draw) => nearest(canvasTexture(w, h, draw));
 import { DECOR } from './world/layout.js';
 import { addHalloween, addAnomalies, makeCat } from './scene-halloween.js';
-import { clockMode, mirrorFrame, scrawlShown, shadowFloor, shadowAt, SHADOW_PATHS } from './anomalies.js';
+import { clockMode, mirrorFrame, scrawlShown, shadowFloor, shadowAt, SHADOW_PATHS, blackout, figureWindow, FIGURE_SPOTS } from './anomalies.js';
 import { createIntro } from './scene-intro.js';
 import { makeFloater, makeWatcher, makeMimic, makeBeam, makeNote } from './scene-ghosts.js';
 import { FALSE_NOTE } from './world/layout.js';
@@ -39,7 +40,7 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
   try {
     renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'low-power' });
   } catch {
-    return { ok: false, update() {}, resize() {}, frame() {}, pick: () => null, project: () => null, keyRects: () => ({}) };
+    return { ok: false, update() {}, resize() {}, frame() {}, pick: () => null, project: () => null, keyRects: () => ({}), turn: () => false, viewIndex: 1, viewYaw: Math.PI / 4 };
   }
   renderer.setClearColor(0x151319);
   renderer.domElement.setAttribute('role', 'img');
@@ -52,10 +53,16 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.1, 120);
   const target = new THREE.Vector3(3.5, 0.8, 3.0);
-  camera.position.copy(target).add(new THREE.Vector3(1, 0.95, 1).normalize().multiplyScalar(40));
-  camera.lookAt(target);
-  camera.updateMatrixWorld();
-  camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+  // V5 R32: the camera sits at one of three angles around the room (20°, 45°, 70°); 45° is the classic view
+  const ANGLES = [20, 45, 70].map((d) => (d * Math.PI) / 180);
+  const orbit = { idx: 1, az: ANGLES[1], target: ANGLES[1] };
+  function placeCamera(az) {
+    camera.position.copy(target).add(new THREE.Vector3(Math.SQRT2 * Math.cos(az), 0.95, Math.SQRT2 * Math.sin(az)).normalize().multiplyScalar(40));
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+    camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+  }
+  placeCamera(orbit.az);
 
   const floors = buildHotel(scene);
   const hw = addHalloween(floors);
@@ -98,6 +105,36 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
   const spooks = { mimic: makeMimic(), floater: makeFloater(), watcher: makeWatcher() };
   for (const m of Object.values(spooks)) { m.group.visible = false; scene.add(m.group); }
   const beam = makeBeam(scene);
+  // ---- V5 R33 atmosphere: haze with depth, dust in the air, a figure at the edge of the room
+  scene.fog = new THREE.Fog(0x1c2340, 37, 60);
+  const dust = (() => {
+    const N = 80, pos = new Float32Array(N * 3), seed = [];
+    for (let i = 0; i < N; i++) {
+      const r = (k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }; // fixed, not random
+      seed.push([0.3 + r(1) * 6.4, 0.2 + r(2) * 2.5, 0.3 + r(3) * 6.4, r(4) * Math.PI * 2]);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffd9a0, size: 1, sizeAttenuation: false, transparent: true, opacity: 0.45, depthWrite: false }));
+    pts.frustumCulled = false;
+    return { pts, seed, pos, geo };
+  })();
+  const figure = (() => {
+    const map = canvasTex(16, 32, (g) => {
+      const c = 'rgba(6,4,10,0.96)';
+      g.fillStyle = c;
+      g.beginPath(); g.ellipse(8, 6, 3.2, 4, 0, 0, Math.PI * 2); g.fill(); // head
+      g.fillRect(4, 10, 8, 18); g.fillRect(3, 12, 10, 12); // body, shoulders
+      g.fillRect(4, 28, 3, 4); g.fillRect(9, 28, 3, 4); // legs
+      g.fillStyle = 'rgba(220,230,255,0.9)'; g.fillRect(6, 5, 1, 1); g.fillRect(9, 5, 1, 1); // two pale points
+    });
+    const mat = new THREE.SpriteMaterial({ map, transparent: true, opacity: 0, depthWrite: false });
+    const s = new THREE.Sprite(mat);
+    s.center.set(0.5, 0);
+    s.scale.set(0.8, 1.9, 1);
+    s.visible = false;
+    return { s, mat, n: -1, gone: false, spot: null, floor: null };
+  })();
   const note = makeNote();
   note.position.set(FALSE_NOTE[0], 0.012, FALSE_NOTE[1]);
   floors[3].group.add(note);
@@ -400,8 +437,10 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
     computeBase();
   }
 
+  let stateAt = 0; // when the current state began (atmosphere timings count from here)
   function update({ state, ctx, prev }) {
     intro.setState(state);
+    if (state !== lastState || prev === state) stateAt = performance.now();
     lastCtx = ctx;
     lastState = state;
     badgesOn = ['writing', 'ghost', 'trying', 'tryBumped', 'swapping', 'escaping', 'bumped'].includes(state);
@@ -644,6 +683,54 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
     if (at) { an.shadow.position.set(at.x, 0.03, at.z); an.shadowMat.opacity = at.opacity; }
   }
 
+  // ---- V5 R33: dust drifting in the air, a figure at the edge of the room that is gone when you look at it
+  function atmosphere(dt, now, still) {
+    const f = shownFloor;
+    if (dust.pts.parent !== floors[f].group) { dust.pts.removeFromParent(); floors[f].group.add(dust.pts); }
+    const t = now / 1000;
+    dust.seed.forEach(([x, y, z, ph], i) => {
+      const k = still ? t : 0;
+      dust.pos[i * 3] = x + Math.sin(k * 0.13 + ph) * 0.35;
+      dust.pos[i * 3 + 1] = y + Math.sin(k * 0.21 + ph * 2) * 0.25;
+      dust.pos[i * 3 + 2] = z + Math.cos(k * 0.11 + ph) * 0.35;
+    });
+    dust.geo.attributes.position.needsUpdate = true;
+    dust.pts.material.opacity = (lastCtx?.lights === 'OFF' && f === 2 ? 0.2 : 0.45) * (cam.floor === 'tower' ? 0 : 1);
+
+    const win = figureWindow(lastState, now - stateAt);
+    const fg = figure, pb = world.bodies[PLAYER];
+    if (win && win.n !== fg.n) {
+      // a new appearance: the spot farthest from you, on this floor
+      fg.n = win.n; fg.gone = false;
+      const spots = FIGURE_SPOTS[f] ?? [];
+      fg.spot = spots.slice().sort((a, b) => Math.hypot(b[0] - pb.x, b[1] - pb.z) - Math.hypot(a[0] - pb.x, a[1] - pb.z))[0] ?? null;
+      fg.floor = f;
+      fg.s.removeFromParent();
+      if (fg.spot) { floors[f].group.add(fg.s); fg.s.position.set(fg.spot[0], 0, fg.spot[1]); }
+    }
+    let target = 0;
+    if (win && fg.spot && fg.floor === f && !fg.gone) {
+      // looking at it (facing within ~35°) or lighting it makes it go
+      const dx = fg.spot[0] - pb.x, dz = fg.spot[1] - pb.z;
+      const ang = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - pb.yaw), Math.cos(Math.atan2(dx, dz) - pb.yaw)));
+      if (ang < 0.6 && fg.mat.opacity > 0.3) fg.gone = true;
+      else target = win.k < 0.85 ? 0.9 : 0;
+    }
+    const tau = fg.gone ? 90 : 500;
+    fg.mat.opacity += (target - fg.mat.opacity) * (1 - Math.exp(-dt / tau));
+    fg.s.visible = fg.mat.opacity > 0.01;
+  }
+  // R33 light failure: the room lights sag for a few seconds (applied only while drawing, so tweens are untouched)
+  const ROOM_LIGHTS = () => [ambient, key, ...Object.values(lights)];
+  function drawWithBlackout(now) {
+    const dim = cam.floor === 'tower' ? 1 : blackout(lastState, now - stateAt);
+    if (dim >= 1) { renderer.render(scene, camera); return; }
+    const ls = ROOM_LIGHTS(), saved = ls.map((l) => l.intensity);
+    ls.forEach((l) => { l.intensity *= dim; });
+    renderer.render(scene, camera);
+    ls.forEach((l, i) => { l.intensity = saved[i]; });
+  }
+
   // ---- per-frame (driven by main's loop after world.step)
   function frame(dtMs, now) {
     const dt = Math.min(50, dtMs);
@@ -713,6 +800,7 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
     cat.eyeMat.emissiveIntensity = darkRoom ? 1.8 : 0.6;
     cat.last = { x: kb.x, z: kb.z, floor: kb.floor };
     anomalies(dt, now, still);
+    atmosphere(dt, now, still);
     // the manager's portrait watches you (R30.4)
     if (shownFloor === 1) {
       const pb = world.bodies[PLAYER];
@@ -783,6 +871,16 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
 
     fadeEl.style.opacity = fade.v.toFixed(3);
 
+    // camera angle (R32): ease to the chosen angle; the outro sways slowly over the whole tower
+    const sway = still && (lastState === 'outro' || lastState === 'done');
+    const want = sway ? ANGLES[1] + Math.sin(now / 6000) * 0.3 : orbit.target;
+    if (Math.abs(want - orbit.az) > 1e-4) {
+      orbit.az = !still ? want : orbit.az + (want - orbit.az) * (sway ? 1 : 1 - Math.exp(-dt / 150));
+      if (Math.abs(want - orbit.az) < 0.002) orbit.az = want;
+      placeCamera(orbit.az);
+      computeBase();
+      cam.snap = true;
+    }
     // camera
     const goal = goalView();
     if (goal) {
@@ -809,15 +907,25 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
         b.style.opacity = '0';
       }
     }
-    renderer.render(scene, camera);
+    drawWithBlackout(now);
   }
 
   return {
     ok: true, update, resize, frame, pick, project, keyRects, focusAnchor,
+    // R32: turn the view one step left (-1) or right (+1); returns false at the end of the range
+    turn(dir) {
+      const i = Math.max(0, Math.min(ANGLES.length - 1, orbit.idx + dir));
+      if (i === orbit.idx) return false;
+      orbit.idx = i;
+      orbit.target = ANGLES[i];
+      return true;
+    },
+    get viewIndex() { return orbit.idx; },
+    get viewYaw() { return orbit.az; },
     // silent case-file changes (an inspection) reach the anomalies without a state change
     setCtx(ctx) { lastCtx = ctx; },
     // R8.5: CSS px per render pixel ('auto' or a number); takes effect at once
     setPixel(v) { config.render.pixel = v; size = { w: 0, h: 0, rw: 1, rh: 1 }; resize(); },
-    debug: { camera, actors, floors, lights, view, cam, intro, spooks, beam, anomalies: an, get odd() { return odd; }, get shownFloor() { return shownFloor; } },
+    debug: { camera, actors, floors, lights, view, cam, intro, spooks, beam, anomalies: an, figure, dust, get stateAt() { return stateAt; }, get dim() { return blackout(lastState, performance.now() - stateAt); }, get odd() { return odd; }, get shownFloor() { return shownFloor; } },
   };
 }

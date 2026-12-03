@@ -911,7 +911,57 @@ async function hunt(vp) {
   await o.ctx.close();
 }
 
-// ONLY=intro|detective|haunt|play|explore|replay|fullscreen|keyboard|reduced|audio|cinematic|hunt runs one group
+// V5.2 (R32, R33): three view angles with everything in view, the figure at the edge, the lights failing, film grain
+async function atmo(vp) {
+  const { ctx, page } = await open(vp);
+  const L = `${vp.name} atmo`;
+  const W = (fn, arg) => page.evaluate(fn, arg);
+  await W(() => { window.__mc.world.calm = true; });
+  check(`${L}: turn buttons usable, right one free, left one free`, await usable(page, ['turnL', 'turnR']));
+  for (const [btn, idx, name] of [['#turnL', 0, 'left'], ['#turnR', 1, 'centre'], ['#turnR', 2, 'right']]) {
+    await page.click(btn);
+    await wait(1100);
+    check(`${L}: view ${name}`, (await W(() => window.__mc.scene.viewIndex)) === idx);
+    await clear(page, `${L} 313 ${name}`, ['door', 'player']);
+    if (idx !== 1) await shot(page, vp, `70-view-${name}`);
+  }
+  check(`${L}: at the end of the range the button is disabled`, await W(() => document.getElementById('turnR').disabled));
+  if (!vp.mobile) {
+    await page.keyboard.press('KeyQ');
+    await wait(1100);
+    check(`${L}: Q turns left`, (await W(() => window.__mc.scene.viewIndex)) === 1);
+    // walking up from the right-hand view goes away from the camera
+    await page.keyboard.press('KeyR');
+    await wait(1100);
+    const p0 = await W(() => { const p = window.__mc.world.bodies.player; return [p.x, p.z]; });
+    await page.keyboard.down('KeyW'); await wait(400); await page.keyboard.up('KeyW');
+    const p1 = await W(() => { const p = window.__mc.world.bodies.player; return [p.x, p.z]; });
+    const a = 70 * Math.PI / 180, dx = p1[0] - p0[0], dz = p1[1] - p0[1], l = Math.hypot(dx, dz);
+    check(`${L}: W walks up the screen at the turned angle`, l > 0.3 && Math.abs(dx / l + Math.cos(a)) < 0.15 && Math.abs(dz / l + Math.sin(a)) < 0.15, JSON.stringify([dx, dz]));
+  }
+  await page.click('#lockedBtn');
+  await until(page, 'ghost', 20000);
+  await W(() => { const p = window.__mc.world.bodies.player; p.yaw = Math.PI; }); // looking at the back wall, away from the far corners
+  let seen = false;
+  for (let i = 0; i < 70 && !seen; i++) { await wait(200); seen = await W(() => window.__mc.scene.debug.figure.mat.opacity > 0.6); }
+  check(`${L}: a figure stands at the edge of the room`, seen);
+  if (seen) await shot(page, vp, '71-figure');
+  await W(() => { const p = window.__mc.world.bodies.player, f = window.__mc.scene.debug.figure; p.yaw = Math.atan2(f.spot[0] - p.x, f.spot[1] - p.z); });
+  await wait(700);
+  check(`${L}: look at it and it is gone`, await W(() => window.__mc.scene.debug.figure.mat.opacity < 0.1 && window.__mc.scene.debug.figure.gone));
+  await page.click('#swapBtn');
+  await until(page, 'lit', 25000);
+  let dark = false;
+  for (let i = 0; i < 130 && !dark; i++) { await wait(200); dark = await W(() => window.__mc.scene.debug.dim < 0.3); }
+  check(`${L}: the lights fail for a moment`, dark);
+  if (dark) await shot(page, vp, '72-blackout');
+  await wait(4000);
+  check(`${L}: and come back`, await W(() => window.__mc.scene.debug.dim === 1));
+  check(`${L}: film grain is on`, await W(() => getComputedStyle(document.getElementById('grain')).display !== 'none'));
+  await ctx.close();
+}
+
+// ONLY=intro|detective|haunt|play|explore|replay|fullscreen|keyboard|reduced|audio|cinematic|hunt|atmo runs one group
 const only = process.env.ONLY;
 const run = (name) => !only || only === name;
 if (run('intro')) await intro();
@@ -926,6 +976,7 @@ if (run('reduced')) await reduced();
 if (run('audio')) await audio();
 if (run('cinematic')) for (const vp of VIEWPORTS) await cinematic(vp);
 if (run('hunt')) for (const vp of VIEWPORTS) await hunt(vp);
+if (run('atmo')) for (const vp of VIEWPORTS) await atmo(vp);
 console.log(errors.length ? 'CONSOLE ISSUES:\n' + errors.join('\n') : 'No console errors or warnings');
 await browser.close();
 const failed = results.filter((r) => !r.ok).length;

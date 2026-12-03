@@ -2194,9 +2194,9 @@ The owner approved V5 on 2026-12-03 after play feedback: the game was too easy, 
 8. All of this SHALL reset on Replay and be covered by tests.
 
 ## R32 — Turning the room (V5.2)
-1. The Player MAY turn the room in 90° steps (Q / E, two-finger twist or on-screen buttons on touch). This is not a free camera: the view stays one of four fixed angles.
-2. Walls between the camera and the room SHALL fade so the room stays readable from every angle. Movement keys stay screen-relative.
-3. Some clues MAY only be visible from one angle. No mandatory interaction SHALL depend on the angle.
+1. The Player MAY turn the view between three fixed angles around the room (left 20°, centre 45°, right 70°) with Q / R (E is already Inspect) or two on-screen buttons. This is not a free camera. (Full 90° turns were considered and rejected for now: each room is a diorama with two walls, and the open sides would show through; it would need every wall-mounted prop rebuilt.)
+2. The turn SHALL ease over about 0.6 s (a cut with reduced motion). The door, the Player and any Ghost stay in view from every angle. Movement keys stay screen-relative to the current angle.
+3. No mandatory interaction SHALL depend on the angle.
 4. Story beats MAY move the camera on their own (a slow orbit at the fall and at checkout). Reduced motion SHALL use cuts instead.
 
 ## R33 — Atmosphere (V5.2)

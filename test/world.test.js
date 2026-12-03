@@ -267,3 +267,21 @@ test('clicking any object walks you into its reach and inspects it, even behind 
     }
   }
 });
+
+test('V5 R32: movement keys stay screen-relative at every view angle', async () => {
+  const { createMachine } = await import('../src/machine.js');
+  const { createWorld } = await import('../src/world/world.js');
+  const { fakeScheduler } = await import('./helpers.js');
+  for (const deg of [20, 45, 70]) {
+    const a = (deg * Math.PI) / 180;
+    const m = createMachine({ scheduler: fakeScheduler() });
+    const keys = { x: 0, y: 1 };
+    const w = createWorld({ machine: m, input: { dir: () => keys, sneak: () => false }, getViewYaw: () => a });
+    const p = w.bodies.player;
+    Object.assign(p, { x: 5.0, z: 3.2 });
+    for (let i = 0; i < 20; i++) w.step(16);
+    const dx = p.x - 5.0, dz = p.z - 3.2, l = Math.hypot(dx, dz);
+    // up on screen is away from the camera: -(cos a, sin a)
+    assert.ok(l > 0.2 && Math.abs(dx / l + Math.cos(a)) < 0.05 && Math.abs(dz / l + Math.sin(a)) < 0.05, `${deg}°: moved ${dx.toFixed(2)}, ${dz.toFixed(2)}`);
+  }
+});

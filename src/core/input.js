@@ -6,7 +6,7 @@ const DIRS = {
 const typing = (el) => el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 const onControl = (el) => el && ['BUTTON', 'A', 'SUMMARY'].includes(el.tagName);
 
-export function createInput({ surface, onInteract = () => {}, onEscape = () => {}, onMute = () => {}, onPoint = () => {}, onMove = () => {}, onItems = () => {}, onNotes = () => {}, onFlash = () => {} }) {
+export function createInput({ surface, onInteract = () => {}, onEscape = () => {}, onMute = () => {}, onPoint = () => {}, onMove = () => {}, onItems = () => {}, onNotes = () => {}, onFlash = () => {}, onTurn = () => {} }) {
   const held = new Set();
   let sneak = false;
 
@@ -28,6 +28,8 @@ export function createInput({ surface, onInteract = () => {}, onEscape = () => {
     if (e.code === 'KeyI') onItems();
     if (e.code === 'KeyJ') onNotes();
     if (e.code === 'KeyF') onFlash();
+    if (e.code === 'KeyQ') onTurn(-1); // V5 R32: turn the view
+    if (e.code === 'KeyR') onTurn(1);
   });
   addEventListener('keyup', (e) => {
     held.delete(e.code);

@@ -18,7 +18,7 @@ node scripts/shots.mjs   # browser check against the preview server (needs Chrom
 ## How to play
 **Start.** The game opens with a content warning. **ENTER HOTEL** turns sound on (you can mute it with Sound at any time) and plays a 26-second Halloween intro: the moon, the hotel in fog, your arrival, the bell that rings by itself, the ledger writing Room 313. **Skip intro** or Esc jumps to the title screen; **New Game** starts in Room 313.
 
-**Moving and looking.** WASD or the arrow keys walk (up on the keyboard is up on screen), Shift sneaks, click or tap the floor to walk there. When something is in reach it gets a dashed outline and a prompt: press **E** (or Space, or click/tap it) to inspect. Esc closes the card. M mutes. During scripted moments you cannot move.
+**Moving and looking.** **Q** / **R** (or the ↺ ↻ buttons) turn the view between three angles. WASD or the arrow keys walk (up on the keyboard is up on screen, at any angle), Shift sneaks, click or tap the floor to walk there. When something is in reach it gets a dashed outline and a prompt: press **E** (or Space, or click/tap it) to inspect. Esc closes the card. M mutes. During scripted moments you cannot move.
 
 **Investigating.** Some things show more the second time you look. A black cat waits on every floor: look at it (in the lobby, offer it the candy) and it leads you to something hidden. Everything you find goes into the case file: **Items** (I) and **Notebook** (J). In the notebook, tick two or three pieces of evidence and press **Compare**; the right ones give an insight and answer the open questions. The diary needs a four-digit code, and the evidence tells you which. None of this is needed to finish.
 
@@ -50,7 +50,7 @@ You can play the whole story from the lease alone, or by walking: walking into t
 ## Halloween Night
 It is October 31, 1987. Each floor is dressed for the hotel's Halloween ball: a jack-o'-lantern and paper bats in 313, a jack-o'-lantern on the corner chair, black candles and cobwebs in 213, jack-o'-lanterns at the front door, a candy basket and pennants in the lobby. Bats cross the moonlit windows. Inspect the decorations: they remember 1987, and some of them change after the ghost shows up.
 
-The hotel grows stranger as you go down. After the face, the clock in 313 ticks backwards and a shadow crosses the floor with nobody to cast it. In 213 the mirror stops copying you, and when the lights go out something writes on the wall. Every part of the hotel has its own original music, generated in code: a music-box waltz on the title screen, the lobby's out-of-tune piano, a drone that rises when a ghost gets close.
+The lights fail now and then, someone knocks at a door you are not looking at, and a figure stands at the edge of the room until you turn to face it. The hotel grows stranger as you go down. After the face, the clock in 313 ticks backwards and a shadow crosses the floor with nobody to cast it. In 213 the mirror stops copying you, and when the lights go out something writes on the wall. Every part of the hotel has its own original music, generated in code: a music-box waltz on the title screen, the lobby's out-of-tune piano, a drone that rises when a ghost gets close.
 
 ## Kiro features used
 

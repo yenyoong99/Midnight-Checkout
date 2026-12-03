@@ -65,3 +65,30 @@ test('R30.6: the outro card names the date, and its last line depends on what yo
   assert.match(plain[2], /photograph/);
   assert.match(outroLines({ evidence: ['ghostPhoto', 'missingReport'], insights: [] })[2], /found out who/);
 });
+
+test('V5 R33: light failures sag and recover with ramps, never on arrival, never in the dark room', async () => {
+  const { blackout, blackoutStarts, BLACKOUT: B } = await import('../src/anomalies.js');
+  assert.equal(blackout('lit', 0), 1);
+  assert.equal(blackout('lit', B.first - 1), 1);
+  assert.equal(blackout('dark', B.first + B.down + 10), 1, 'the dark room is already dark');
+  assert.equal(blackout('lit', B.first + B.down + 10), B.floor);
+  // no step bigger than a 16 ms frame's share of a >= 300 ms ramp
+  let prev = 1;
+  for (let t = B.first - 100; t < B.first + B.every; t += 16) { const v = blackout('desk', t); assert.ok(Math.abs(v - prev) <= (1 - B.floor) * 16 / 300 + 1e-9, `jump at ${t}`); prev = v; }
+  assert.ok(blackoutStarts('lit', B.first - 10, B.first + 6));
+  assert.ok(!blackoutStarts('lit', B.first + 10, B.first + 26));
+  assert.ok(blackoutStarts('lit', B.first + B.every - 5, B.first + B.every + 11));
+});
+
+test('V5 R33: edge figures and off-screen sounds come on a fixed rhythm per state', async () => {
+  const { figureWindow, FIGURE: F, offscreenSound, OFFSCREEN: O } = await import('../src/anomalies.js');
+  assert.equal(figureWindow('ghost', F.first - 1), null);
+  assert.deepEqual(figureWindow('ghost', F.first), { n: 0, k: 0 });
+  assert.equal(figureWindow('ghost', F.first + F.show + 1), null);
+  assert.equal(figureWindow('lit', F.first + 10), null, 'not in 213: the Floater is there');
+  assert.equal(offscreenSound('ghost', O.first - 20, O.first - 4), null);
+  assert.equal(offscreenSound('ghost', O.first - 4, O.first + 12), 'knock');
+  assert.equal(offscreenSound('ghost', O.first + 12, O.first + 28), null);
+  assert.equal(offscreenSound('desk', O.first + O.every - 4, O.first + O.every + 12), 'steps');
+  assert.equal(offscreenSound('scare', O.first - 4, O.first + 12), null, 'never during a beat');
+});
