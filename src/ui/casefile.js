@@ -54,6 +54,20 @@ export function createCaseFile({ send, getCtx, canOpen, onOpenChange = () => {},
     const it = ITEMS[itemOpen];
     const opened = c.opened[itemOpen];
     det.innerHTML = `<h3>${esc(it.name)}</h3><p>${esc(opened ? it.textOpen : it.text)}</p>`;
+    if (it.use) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'menu-btn';
+      b.textContent = it.use;
+      b.addEventListener('click', () => {
+        const id = itemOpen;
+        message = send('USE', { item: id }) ? 'Done. The flashlight is full again.' : 'You need the flashlight for that.';
+        if (!getCtx().items.includes(id)) itemOpen = null;
+        render();
+        say(message);
+      });
+      det.append(b);
+    }
     if (it.code && !opened) {
       const form = document.createElement('form');
       form.className = 'code-form';

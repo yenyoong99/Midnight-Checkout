@@ -32,6 +32,19 @@ export function createScreens({ send, onEnter, settings }) {
   panel(el.settingsBtn, el.settings, el.creditsBtn, el.credits);
   panel(el.creditsBtn, el.credits, el.settingsBtn, el.settings);
   el.sound.addEventListener('click', () => { settings.sound.toggle(); repaint(); });
+  // R17.6 volumes: one slider per channel, heard at once
+  const VOL_LABELS = { master: 'Master', music: 'Music', ambient: 'Ambience', sfx: 'Effects', ghost: 'Ghosts', heart: 'Heartbeat' };
+  const sliders = {};
+  const volBox = $('setVolumes');
+  for (const [k, label] of Object.entries(VOL_LABELS)) {
+    const row = document.createElement('label');
+    row.className = 'setting vol';
+    row.innerHTML = `<span>${label}</span><input type="range" min="0" max="100" step="5" id="vol-${k}">`;
+    const input = row.querySelector('input');
+    input.addEventListener('input', () => { settings.volume.set(k, input.value / 100); input.setAttribute('aria-valuetext', `${input.value} percent`); });
+    sliders[k] = input;
+    volBox?.append(row);
+  }
   el.motion.addEventListener('click', () => { settings.motion.toggle(); repaint(); });
   el.pixel.addEventListener('click', () => { settings.pixel.cycle(); repaint(); });
 
@@ -43,6 +56,12 @@ export function createScreens({ send, onEnter, settings }) {
     el.motion.textContent = rm ? 'On' : 'Off';
     el.motion.setAttribute('aria-pressed', String(rm));
     el.pixel.textContent = settings.pixel.label();
+    const v = settings.volume.get();
+    for (const [k, input] of Object.entries(sliders)) {
+      input.value = String(Math.round(v[k] * 100));
+      input.setAttribute('aria-valuetext', `${input.value} percent`);
+      input.disabled = !on;
+    }
   }
 
   function caption(text) {

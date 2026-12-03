@@ -85,4 +85,12 @@ export const ZONES = {
 };
 export const GUARD_RADIUS = 1.7; // 213: walking this close to the guarding ghost counts as walking to the door
 
+// R15.2 hiding places: where you crouch, per floor (you come back out where you went in)
+export const HIDES = {
+  wardrobe: { floor: 3, object: 'wardrobe', at: [3.15, 0.3], label: 'Hide inside' },
+  tub: { floor: 2, object: 'tub', at: [0.8, 5.2], label: 'Hide in the black water' },
+  desk: { floor: 1, object: 'desk', at: [1.75, 4.0], label: 'Hide under the desk' },
+};
+export const FALSE_NOTE = [4.35, 5.85]; // where the Mimic leaves its note
+
 export const inRect = ([x0, z0, x1, z1], x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1;

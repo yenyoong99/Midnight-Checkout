@@ -3,8 +3,11 @@
 // Descriptions depend on story state and on how often the object was inspected (n = ctx.inspected[id]).
 // Optional: `finds` (clue reference: evidence, items, cat guide), `hidden(ctx)` (not discoverable yet),
 // `actions(ctx)` (buttons on the inspection card), `follows: 'cat'` (the footprint moves with the cat).
-import { D3, D2, DS, DF } from './layout.js';
+import { D3, D2, DS, DF, HIDES, FALSE_NOTE } from './layout.js';
+
+const hideAction = (spot) => [{ label: HIDES[spot].label, world: 'hide', spot }];
 import { PLAYER } from '../rules.js';
+import { SCRAWL, scrawlShown, clockMode } from '../anomalies.js';
 
 const doorRect = (d) => [d.x0, -0.12, d.x1, 0.1];
 const after313 = (s) => !['locked', 'unlocking', 'writing'].includes(s);
@@ -56,13 +59,29 @@ export const OBJECTS = [
   },
   {
     id: 'wardrobe', floor: 3, name: 'Wardrobe', rect: [2.6, 0, 3.7, 0.6], y: [0, 2.3], range: 0.7,
-    text: ({ n }) => (n > 1 ? 'Still empty. The hanger has stopped swinging.' : 'Empty hangers. One of them is still swinging.'),
+    text: ({ n }) => (n > 1 ? 'Still empty. The hanger has stopped swinging. There is room to hide in here.' : 'Empty hangers. One of them is still swinging. On the shelf: a heavy flashlight. You take it.'),
+    finds: ({ n }) => (n === 1 ? { items: 'flashlight' } : null),
+    actions: () => hideAction('wardrobe'),
+    noise: 1.5,
+  },
+  {
+    id: 'mimic313', floor: 3, name: 'The other Guest', follows: 'mimic', rect: [0, 0, 0, 0], y: [0, 1.4], range: 1.0, priority: 3, npc: true,
+    text: () => 'It looks exactly like you. It has no shadow, and its name is not on the lease. As you reach for it, it is gone.',
+    finds: () => ({ evidence: 'mimic' }),
+  },
+  {
+    id: 'falseNote', floor: 3, name: 'Note', rect: [FALSE_NOTE[0] - 0.2, FALSE_NOTE[1] - 0.2, FALSE_NOTE[0] + 0.2, FALSE_NOTE[1] + 0.2], y: [0, 0.1], range: 0.7, priority: 3,
+    hidden: (ctx) => !ctx.evidence.includes('mimic'),
+    text: () => 'A folded note where your double stood, in your handwriting: "The key is under the bed."',
+    finds: () => ({ evidence: 'falseNote' }),
   },
   {
     id: 'clock313', floor: 3, name: 'Clock', rect: [0, 3.05, 0.1, 3.55], y: [1.6, 2.3], range: 0.9,
-    text: ({ state }) => (state === 'locked'
-      ? 'Two minutes past midnight. The second hand twitches, but never moves on.'
-      : 'Two minutes past midnight. It has been two minutes past midnight since you arrived.'),
+    text: ({ state }) => {
+      if (state === 'locked') return 'Two minutes past midnight. The second hand twitches, but never moves on.';
+      if (clockMode(state) === 'backwards') return 'The second hand is ticking backwards. Two minutes past midnight, then one, then two again.';
+      return 'Two minutes past midnight. It has been two minutes past midnight since you arrived.';
+    },
   },
   {
     id: 'lamp313', floor: 3, name: 'Lamp', rect: [2.55, 4.0, 3.65, 4.8], y: [0, 1.0], range: 0.7,
@@ -114,17 +133,32 @@ export const OBJECTS = [
   },
   {
     id: 'tub', floor: 2, name: 'Bathtub', rect: [0.15, 4.0, 1.45, 6.4], y: [0, 0.75], range: 0.7,
-    text: ({ n }) => (n > 1 ? 'You do not put your hand in.' : 'Full to the brim with black water. The surface is perfectly still.'),
+    text: ({ n }) => (n > 1 ? 'You could lie down in it. Nothing that floats would feel you there.' : 'Full to the brim with black water. The surface is perfectly still.'),
+    actions: () => hideAction('tub'),
   },
   {
     id: 'mirror213', floor: 2, name: 'Mirror', rect: [0, 4.8, 0.1, 5.6], y: [1.25, 2.25], range: 1.6,
-    text: ({ ctx }) => (ctx.lights === 'ON'
-      ? 'Your reflection, and behind it the ghost by the door. In the mirror it is looking at you.'
-      : 'Two pale points in the dark glass. They are not where the ghost is.'),
+    // R18.3: after the first look, the reflection stops matching you
+    text: ({ ctx, n }) => {
+      if (ctx.lights !== 'ON') return 'Two pale points in the dark glass, right behind your shoulder. They are not where the ghost is.';
+      return n > 1
+        ? 'Your reflection has turned its back to you. When you raise your hand, it does not.'
+        : 'Your reflection, and behind it the ghost by the door. In the mirror it is looking at you.';
+    },
+  },
+  {
+    // R18.4 writing on the wall: it appears when the lights go out (drawn by the scene from anomalies.js)
+    id: 'scrawl213', floor: 2, name: 'Writing on the wall', rect: [SCRAWL.x - SCRAWL.w / 2, 0, SCRAWL.x + SCRAWL.w / 2, 0.1], y: [SCRAWL.y - 0.3, SCRAWL.y + 0.3], range: 1.3, priority: 3,
+    hidden: (ctx, state) => !scrawlShown(state),
+    text: ({ n }) => (n > 1
+      ? 'The letters are still wet. Under STAY, much smaller: 31.10.87.'
+      : 'Dark red letters on the wallpaper, in the same ink as the ghost\'s clauses: STAY.'),
   },
   {
     id: 'chair213', floor: 2, name: 'Chair', rect: [4.66, 5.66, 5.34, 6.36], y: [0, 1.2], range: 0.7,
-    text: () => 'A chair facing the wall, as if someone was sent to sit in the corner.',
+    text: ({ n }) => (n > 1 ? 'Nothing else under the seat.' : 'A chair facing the wall, as if someone was sent to sit in the corner. Taped under the seat: a spare battery.'),
+    finds: ({ n }) => (n === 1 ? { items: 'battery' } : null),
+    noise: 2.0,
   },
   {
     id: 'window213', floor: 2, name: 'Window', rect: [0, 1.85, 0.12, 3.35], y: [1.2, 2.3], range: 0.9,
@@ -150,12 +184,17 @@ export const OBJECTS = [
   },
   {
     id: 'bell', floor: 1, name: 'Service bell', rect: [1.65, 2.95, 1.95, 3.25], y: [1.0, 1.25], range: 1.15, priority: 2,
-    text: ({ ctx }) => (ctx.signed ? 'Still humming.' : 'A brass service bell. You do not ring it. Something might answer.'),
+    text: ({ ctx, n }) => {
+      if (ctx.signed) return 'Still humming.';
+      return n > 1 ? 'You ring it again. Ding. The far end of the lobby goes very quiet.' : 'A brass service bell. You tap it before you can stop yourself. Ding. Something heard that.';
+    },
+    noise: 7,
   },
   {
     id: 'desk', floor: 1, name: 'Front desk', rect: [1.27, 2.3, 2.23, 5.7], y: [0, 1.06], range: 0.7,
-    text: ({ n }) => (n > 1 ? 'Under the ledger: a typed report, dated Nov 1, 1987.' : 'Thick dust everywhere, except on the ledger. Someone has been reading it.'),
+    text: ({ n }) => (n > 1 ? 'Under the ledger: a typed report, dated Nov 1, 1987.' : 'Thick dust everywhere, except on the ledger. Someone has been reading it. There is space to crouch under the desk.'),
     finds: ({ n }) => (n > 1 ? { evidence: 'missingReport' } : null),
+    actions: () => hideAction('desk'),
   },
   {
     id: 'board', floor: 1, name: 'Notice board', rect: [0, 5.9, 0.1, 6.7], y: [1.2, 2.2], range: 0.9,
@@ -218,4 +257,4 @@ export const OBJECT_BY_ID = Object.fromEntries(OBJECTS.map((o) => [o.id, o]));
 export const objectsOn = (floor) => OBJECTS.filter((o) => o.floor === floor);
 export const describe = (id, state, ctx) => OBJECT_BY_ID[id]?.text({ state, ctx, n: ctx.inspected?.[id] ?? 0 }) ?? '';
 export const actionsFor = (id, state, ctx) => OBJECT_BY_ID[id]?.actions?.({ state, ctx }) ?? [];
-export const isHidden = (o, ctx) => Boolean(o.hidden?.(ctx));
+export const isHidden = (o, ctx, state) => Boolean(o.hidden?.(ctx, state));

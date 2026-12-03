@@ -44,17 +44,30 @@
 - [x] Items / Notebook buttons with counts and a "new" mark; I and J keys; touch Inspect button above the drawer (R10.4 partly, R20.2)
 - [x] Animated lease page change (R14.1); everything resets on Replay; nothing optional blocks the story (R12.5, R27.7, R27.8)
 
-## V4 Phase 3: Ghost AI & Survival
-- [ ] Ghost entity model and per-ghost AI state machine with transition tables; Rulekeeper on top of the story beats
-- [ ] Watcher, Floater, Mimic; detection (distance, LOS, light, noise, hiding); patrol, chase, search; fairness rules
-- [ ] Hiding, sneaking noise, noise events, flashlight with battery
+## V4 Phase 3: Ghost AI & Survival (done)
+- [x] `ai/fsm.js`: explicit transition table per ghost, unknown states rejected, pause/resume for story beats (R13.3)
+- [x] `ai/senses.js`: per-ghost sight (range, light, field of view, line of sight), hearing (noise radius × sensitivity), movement sense, hiding; player looking / flashlight beam tests (R13.4)
+- [x] `ai/ghosts.js`: Mimic (313), Floater (213), Watcher (lobby), Rulekeeper; only ghosts on your floor think (R13.1, R13.2, R23.1)
+- [x] Rulekeeper's AI state follows the story; in the dark it searches and follows footsteps but keeps 1.8 from the exit (R13.7)
+- [x] Fairness: extra ghosts never collide, never act during story beats, chases time out, a touch only pushes you a tile; spawns fade in outside your view (R13.5, R13.6)
+- [x] Noise events: footsteps (sneaking is quiet), the bell, the wardrobe, the chair, the flashlight click (R15.3, R15.4)
+- [x] Hiding in the wardrobe, the bath and under the front desk; movement off; sight rule cannot see you; story beats bring you out (R15.2)
+- [x] Flashlight from the wardrobe: F / button, 75 s battery with a meter, spare battery under the 213 chair; it drives the Floater away, sends the Watcher off faster and shows the Mimic's white eyes (R15.1)
+- [x] Notebook lines for each ghost; on-screen alerts for things you would only hear; a chill vignette on a touch; heartbeat follows ghost tension (R12.2, R17.3, R20.2)
+- [x] Mimic evidence and a false note in your handwriting; new contradiction insight and question
 
-## V4 Phase 4: Cinematic Horror
-- [ ] R29: original Halloween soundtrack, wind, bats, owls, clock chimes, lobby music, event sounds; mute and volumes; no autoplay
-- [ ] R26.7 moving shadows; R30.5 the hotel grows stranger as you go; R30.6 outro reinforces 1987
-- [ ] Intro (skippable), title screen, horror warning, ENTER HOTEL audio unlock
-- [ ] Audio channels and music per state, ghost audio, spatial audio, footsteps
-- [ ] Mirror events, environmental anomalies, lighting effects, floor-collapse and checkout cinematics
+## V4 Phase 4: Cinematic Horror (done)
+- [x] Intro (skippable), title screen, horror warning, ENTER HOTEL audio unlock (built ahead, see R28 above)
+- [x] Audio channels (music, ambient, sfx, ghost, heart) with master volume and six sliders in Settings, kept between visits (R17.1, R17.6)
+- [x] `audio-mood.js`: music and ambience per state (R17.2): title theme, 313, 213 lit hum, 213 dark, the lobby's own piano waltz (R29.3), silence at checkout, ending; wind, rain, owls, clock, distant footsteps (R29.1, R29.2); crossfades, no autoplay (R29.6)
+- [x] Tension music from ghost tension: drone when near, rising pulse when detected or chased (R17.2); heartbeat stops at the end (R17.3)
+- [x] Spatial ghost audio: stereo position from the screen, fades with distance (R17.5); ghost glide sound; Halloween event sounds (R29.4); paper, strike-through, chandelier (R17.4)
+- [x] Mute stops every loop and restarts the right one; hidden tab suspends audio; Replay stops old loops (E. Audio tests)
+- [x] `anomalies.js`: the 313 clock ticks backwards after the face and forwards in the outro; STAY written on the 213 wall in the dark (inspectable); the mirror shows you, then your back, then a face behind you (R18.3, R18.4)
+- [x] A shadow crosses 313 and the lobby with no ghost in sight (R26.7, R18.4); the screen edges darken per level as the night goes on (R30.5)
+- [x] Outro card: HOTEL MIDNIGHT, OCTOBER 31, 1987, and a last line that depends on what you found (R30.6)
+- [x] Fixes: the mirror over the tub could not be inspected by clicking; a click path stopped by a corner now inspects if already in reach; extra ghosts can be calmed (`world.calm`, story mode hook) so Phase 2 browser checks are not knocked off course by the Watcher
+- [x] Tests: `audio.test.js`, `anomalies.test.js`, click-to-inspect for every object; browser groups `audio` and `cinematic`
 
 ## V4 Phase 5: Polish & Release
 - [ ] Virtual joystick, touch buttons, compact HUD with floor indicator, pause menu, settings (volumes, pixel density)

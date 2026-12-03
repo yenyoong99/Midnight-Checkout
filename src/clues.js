@@ -42,6 +42,14 @@ export const EVIDENCE = {
     title: "Night porter's diary", kind: 'document', date: 'Oct 31, 1987',
     text: '"11:59. The guest in 313 wants to check out. The manager says the lease forbids it. 12:00. The hall light went out. 12:02. Room 313 is quiet. The ledger has a new name in red."',
   },
+  mimic: {
+    title: 'Your double', kind: 'clue', date: 'tonight',
+    text: 'A second Guest in Room 313 copied every step you took, a beat late and the wrong way round. No shadow, no name on the lease, and white eyes in the flashlight.',
+  },
+  falseNote: {
+    title: 'A note in your handwriting', kind: 'clue', date: 'tonight',
+    text: '"The key is under the bed." It is your handwriting, but you never wrote it, and there was no key under the bed.',
+  },
   ledgerRecord: {
     title: 'Guest Ledger: your line', kind: 'record', date: 'tonight',
     text: '313 · Guest · in Oct 31, 1987 · out: signed tonight, in your hand.',
@@ -66,6 +74,14 @@ export const ITEMS = {
   photo: {
     name: 'Old photograph', text: 'The Halloween ball, Oct 31, 1987. At the back, a guest with your face holds a 313 key tag.',
     icon: ['wwwwwwww', 'wsssssw.', 'wskssks.', 'wssssss.', 'wsksskw.', 'wssssss.', 'wwwwwwww', '........'],
+  },
+  flashlight: {
+    name: 'Flashlight', text: 'A heavy hotel flashlight from the 313 wardrobe. F turns it on. The battery will not last long.',
+    icon: ['........', '.kkk....', 'kwwwk...', 'kwwwkggg', 'kwwwkggg', 'kwwwk...', '.kkk....', '........'],
+  },
+  battery: {
+    name: 'Spare battery', text: 'A fresh battery from under the chair in Room 213.', use: 'Put it in the flashlight',
+    icon: ['...kk...', '..rrrr..', '..rwwr..', '..rrrr..', '..rrrr..', '..rrrr..', '..rrrr..', '........'],
   },
   diary: {
     name: 'Staff diary', text: "A night porter's diary. A four-digit dial lock holds it shut.", code: '1031',
@@ -103,6 +119,11 @@ export const INSIGHTS = [
     text: 'The form says you arrived at 11:40 PM. The manager promised nobody leaves before midnight. Every clock in the hotel stopped at 12:02.',
   },
   {
+    id: 'mimicLies', needs: ['mimic', 'falseNote'], kind: 'contradiction', answers: 'double',
+    title: 'Contradiction: the hotel can copy you',
+    text: 'The note is in your handwriting, and it lies. Whatever copied your steps in 313 can copy your writing too.',
+  },
+  {
     id: 'neverLeft', needs: ['missingReport', 'ledgerRecord', 'ghostEntry'], answers: 'stays',
     title: 'Someone always stays in 313',
     text: 'In 1987 the guest of 313 never checked out. Tonight you did, and the ghost signed in. The room is never empty.',
@@ -113,7 +134,21 @@ export const QUESTIONS = [
   { id: 'who', text: 'Who stayed in Room 313 on Oct 31, 1987?' },
   { id: 'missing', text: 'What happened to the guest who went missing?' },
   { id: 'stays', text: 'Why does nobody ever check out of Room 313?' },
+  { id: 'double', text: 'Who was the other Guest in Room 313?' },
 ];
+
+// Ghost encounters written into the notebook (R12.2.5 sightings, R12.2.6 observations)
+export const NOTES = {
+  mimic: { kind: 'sighting', text: 'Room 313: a second Guest across the room, copying you a beat late.' },
+  mimicFound: { kind: 'sighting', text: 'Room 313: you walked into your double, and it was gone.', evidence: 'mimic' },
+  mimicEyes: { kind: 'observation', text: 'In the flashlight the double\'s eyes are white. Yours are not.' },
+  floater: { kind: 'sighting', text: 'Room 213: a sheet drifting through the wall, above the bath.' },
+  floaterTouch: { kind: 'sighting', text: 'Room 213: the floating sheet went straight through you. Cold.' },
+  floaterLight: { kind: 'observation', text: 'The floating sheet flees from the flashlight. It only notices you when you move fast.' },
+  watcher: { kind: 'sighting', text: 'Lobby: a tall figure at the far end of the room.' },
+  watcherTouch: { kind: 'sighting', text: 'Lobby: the tall figure reached you. A hand on your shoulder, then nothing.' },
+  watcherStare: { kind: 'observation', text: 'The tall figure only moves while you look away. Stare at it and it goes.' },
+};
 
 const key = (ids) => [...new Set(ids)].sort().join('|');
 const BY_SET = new Map(INSIGHTS.map((i) => [key(i.needs), i]));

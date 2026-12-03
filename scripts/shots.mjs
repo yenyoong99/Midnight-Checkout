@@ -482,6 +482,7 @@ async function intro() {
 async function detective(vp) {
   const { ctx, page } = await open(vp);
   const L = `${vp.name} detective`;
+  await page.evaluate(() => { window.__mc.world.calm = true; }); // Phase 2 checks: no extra ghosts in the way
   const at = (x, y, z) => page.evaluate(([x, y, z]) => {
     const s = window.__mc.scene.project(x, y, z), b = document.getElementById('room').getBoundingClientRect();
     return { x: s.x + b.left, y: s.y + b.top };
@@ -626,17 +627,239 @@ async function detective(vp) {
   await ctx.close();
 }
 
-// ONLY=intro|detective|play|explore|replay|fullscreen|keyboard|reduced runs one group
+// Phase 3 (R24.D): flashlight, hiding, the Mimic, the Floater, the Rulekeeper in the dark, the Watcher; the story still ends
+async function haunt(vp) {
+  const { ctx, page } = await open(vp);
+  const L = `${vp.name} ghosts`;
+  const W = (f, a) => page.evaluate(f, a);
+  const tapEl = (sel) => (vp.mobile ? page.tap(sel) : page.click(sel));
+  const g = (type) => W((t) => { const x = window.__mc.world.ghosts.find((q) => q.def.type === t); return { st: x.fsm.state, present: x.body.present, op: x.body.opacity, x: x.body.x, z: x.body.z }; }, type);
+  const seen = (type) => W((t) => window.__mc.scene.debug.spooks[t].group.visible, type);
+  const runFor = async (ms, fn) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await wait(120); } return false; };
+  const caseRow = async () => W(() => {
+    const r = (id) => document.getElementById(id).getBoundingClientRect();
+    const a = r('caseBtns'), h = r('hud');
+    return a.right <= h.left + 1 || a.bottom <= h.top || a.top >= h.bottom;
+  });
+  // flashlight from the wardrobe, and hiding inside it
+  await W(() => window.__mc.world.clickAt(3.15, 1.0, 'wardrobe'));
+  await wait(2600);
+  check(`${L}: the wardrobe gives the flashlight`, /Flashlight/.test(await page.textContent('#inspectFound')));
+  check(`${L}: the wardrobe offers a hiding place`, /Hide inside/.test(await page.textContent('#inspectActions')));
+  await tapEl('#inspectActions button');
+  await wait(600);
+  check(`${L}: hidden in the wardrobe, prompt says how to leave`, (await W(() => window.__mc.world.hidden)) === 'wardrobe'
+    && /Leave hiding/.test(vp.mobile ? await page.textContent('#actBtn') : await page.textContent('#prompt')));
+  if (!vp.mobile) {
+    const a = await W(() => [window.__mc.world.bodies.player.x, window.__mc.world.bodies.player.z]);
+    await page.keyboard.down('KeyS'); await wait(400); await page.keyboard.up('KeyS');
+    check(`${L}: no walking while hidden`, a.join() === (await W(() => [window.__mc.world.bodies.player.x, window.__mc.world.bodies.player.z])).join());
+    await page.keyboard.press('KeyE');
+  } else await page.tap('#actBtn');
+  await wait(300);
+  check(`${L}: out of hiding`, (await W(() => window.__mc.world.hidden)) === null);
+  check(`${L}: flashlight button usable${vp.mobile ? ', top-left buttons clear of the top bar' : ''}`, (await usable(page, ['lightBtn'])) && (await caseRow()));
+  if (vp.mobile) await page.tap('#lightBtn'); else await page.keyboard.press('KeyF');
+  await wait(200);
+  check(`${L}: flashlight on, battery shown`, (await W(() => window.__mc.world.flash.on)) && (await page.getAttribute('#lightBtn', 'aria-pressed')) === 'true');
+  await shot(page, vp, '40-flashlight');
+  // the Mimic
+  await page.click('#lockedBtn');
+  await until(page, 'ghost');
+  check(`${L}: the Mimic appears after the scare`, await runFor(9000, async () => (await g('mimic')).present && (await g('mimic')).op > 0.8 && (await seen('mimic'))));
+  await shot(page, vp, '41-mimic');
+  const m = await g('mimic');
+  await W(([x, z]) => { const p = window.__mc.world.bodies.player; p.x = x + 0.3; p.z = z; }, [m.x, m.z]);
+  check(`${L}: walking into your double: it vanishes and the notebook has it`, await runFor(3000, async () => (await W(() => window.__mc.ctx.evidence.includes('mimic')))));
+  // the Floater
+  await page.click('#swapBtn');
+  await until(page, 'lit', 20000);
+  check(`${L}: the Floater drifts in Room 213`, await runFor(6000, async () => (await seen('floater')) && (await g('floater')).st === 'PATROL'));
+  await shot(page, vp, '42-floater');
+  const fled = await runFor(8000, async () => {
+    await W(() => { const w = window.__mc.world, p = w.bodies.player, f = w.ghosts.find((q) => q.def.type === 'floater').body; p.yaw = Math.atan2(f.x - p.x, f.z - p.z); });
+    return (await g('floater')).st === 'DISAPPEAR';
+  });
+  check(`${L}: the flashlight drives the Floater away`, fled);
+  // the Rulekeeper in the dark follows footsteps but leaves the door free
+  await page.click('#lightsBtn');
+  await until(page, 'dark');
+  await W(() => { const p = window.__mc.world.bodies.player; p.x = 3.9; p.z = 4.0; });
+  let heard = false;
+  if (!vp.mobile) {
+    for (let i = 0; i < 6 && !heard; i++) {
+      await page.keyboard.down(i % 2 ? 'KeyA' : 'KeyD'); await wait(500); await page.keyboard.up(i % 2 ? 'KeyA' : 'KeyD');
+      heard = await W(() => window.__mc.world.rulekeeper.fsm.state === 'INVESTIGATE');
+    }
+    check(`${L}: in the dark it follows your footsteps, and says so on screen`, heard && /footsteps/.test(await page.textContent('#alert')));
+  }
+  await page.click('#sneakBtn');
+  await until(page, 'desk', 20000);
+  // the Watcher
+  await W(() => { window.__mc.world.bodies.player.yaw = Math.PI; });
+  check(`${L}: the Watcher appears in the lobby, fading in`, await runFor(10000, async () => (await g('watcher')).present && (await seen('watcher'))));
+  await wait(800);
+  await shot(page, vp, '43-watcher');
+  const touched = await runFor(14000, async () => {
+    await W(() => { const w = window.__mc.world, p = w.bodies.player, k = w.ghosts.find((q) => q.def.type === 'watcher').body; if (k.present) p.yaw = Math.atan2(p.x - k.x, p.z - k.z); });
+    return W(() => window.__mc.ctx.sightings.some((s) => /reached you/.test(s)));
+  });
+  check(`${L}: looking away lets it reach you: a push, a chill, a notebook line`, touched);
+  check(`${L}: the lobby still checks out`, await usable(page, ['signBtn']));
+  await page.click('#signBtn');
+  await until(page, 'done', 20000);
+  await page.click('#replayBtn');
+  await wait(400);
+  const r = await W(() => ({ g: window.__mc.world.ghosts.map((x) => [x.fsm.state, x.body.present]), f: window.__mc.world.flash.on, h: window.__mc.world.hidden }));
+  check(`${L}: Replay puts every ghost away and turns the flashlight off`, r.g.every(([s, p]) => ['IDLE', 'SCRIPTED_EVENT'].includes(s) && !p) && !r.f && r.h === null, JSON.stringify(r));
+  await ctx.close();
+}
+
+// Phase 4 (R17, R29, E. Audio tests): no autoplay, music per scene, volumes, mute, Replay stops old loops
+async function audio() {
+  const vp = VIEWPORTS[0];
+  const { ctx, page } = await open(vp, { keepIntro: true });
+  const A = () => page.evaluate(() => window.__mc.audio());
+  await wait(600);
+  check('audio: nothing starts before ENTER HOTEL', !(await A()).started);
+  await page.click('#enterBtn');
+  await wait(300);
+  let a = await A();
+  check('audio: ENTER HOTEL starts the audio, intro ambience playing', a.started && a.state === 'running' && ['wind', 'rain'].includes(a.ambient), JSON.stringify(a));
+  await page.click('#skipBtn');
+  await wait(400);
+  a = await A();
+  check('audio: title screen plays the theme over the wind', a.music === 'theme' && a.ambient === 'wind', JSON.stringify(a));
+  await page.click('#settingsBtn');
+  check('audio: six volume sliders in Settings', (await page.locator('#setVolumes input[type=range]').count()) === 6);
+  await page.fill('#vol-music', '30');
+  await page.locator('#vol-music').dispatchEvent('input');
+  a = await A();
+  check('audio: a volume change applies at once and is kept', Math.abs(a.volumes.music - 0.3) < 0.01
+    && (await page.evaluate(() => JSON.parse(localStorage.getItem('mc-volume')).music)) === 0.3);
+  await page.screenshot({ path: `${out}/desktop-50-settings.png` });
+  await page.click('#newGameBtn');
+  await until(page, 'locked');
+  await wait(300);
+  a = await A();
+  check('audio: Room 313 has its own music and corridor ambience', a.music === 'room' && a.ambient === 'corridor', JSON.stringify(a));
+  await page.click('#soundBtn');
+  await wait(200);
+  a = await A();
+  check('audio: Mute silences every loop and the heartbeat', a.muted && !a.music && !a.ambient && !a.scheduler && a.heart === 0, JSON.stringify(a));
+  await page.click('#soundBtn');
+  await wait(300);
+  a = await A();
+  check('audio: Unmute brings back the right music', !a.muted && a.music === 'room' && a.scheduler, JSON.stringify(a));
+  for (const [ev, st, music] of [['UNLOCK', 'ghost', 'room'], ['SWAP', 'lit', 'hum'], ['LIGHTS_OFF', 'dark', 'dark'], ['SNEAK', 'desk', 'lobby']]) {
+    if (ev === 'UNLOCK') await page.click('#lockedBtn');
+    if (ev === 'SWAP') await page.click('#swapBtn');
+    if (ev === 'LIGHTS_OFF') await page.click('#lightsBtn');
+    if (ev === 'SNEAK') await page.click('#sneakBtn');
+    await until(page, st, 25000);
+    await wait(300);
+    a = await A();
+    check(`audio: ${st} plays ${music}`, a.music === music, JSON.stringify(a));
+  }
+  await page.click('#signBtn');
+  await until(page, 'signing', 5000).catch(() => {});
+  a = await A();
+  check('audio: checkout cuts to silence after the bell', ['silence', 'ending'].includes(a.music), JSON.stringify(a));
+  await until(page, 'done', 20000);
+  await wait(300);
+  a = await A();
+  check('audio: the ending piece plays, heartbeat stopped', a.music === 'ending' && a.heart === 0, JSON.stringify(a));
+  await page.click('#replayBtn');
+  await wait(400);
+  a = await A();
+  check('audio: Replay swaps back to the 313 music, no heartbeat, no tension', a.music === 'room' && a.heart === 0 && a.tension === 0, JSON.stringify(a));
+  await ctx.close();
+}
+
+// Phase 4 (R18.3, R18.4, R26.7, R30.5, R30.6): clock, mirror, writing on the wall, a shadow, the outro card, Replay
+async function cinematic(vp) {
+  const { ctx, page } = await open(vp);
+  const L = `${vp.name} cinematic`;
+  const W = (fn, arg) => page.evaluate(fn, arg);
+  await W(() => { window.__mc.world.calm = true; });
+  const strange = () => W(() => document.getElementById('game').dataset.strange);
+  check(`${L}: the quiet room is not strange yet`, (await strange()) === '0');
+  const hand = () => W(() => window.__mc.scene.debug.anomalies.clockHand.rotation.x);
+  await page.click('#lockedBtn');
+  await until(page, 'ghost', 20000);
+  const h0 = await hand();
+  await wait(2300);
+  const h1 = await hand();
+  check(`${L}: after the face the 313 clock ticks backwards`, h1 - h0 > 0.15, `${h0} -> ${h1}`);
+  check(`${L}: strangeness 1 after the face`, (await strange()) === '1');
+  await shot(page, vp, '51-clock');
+  await page.click('#swapBtn');
+  await until(page, 'lit', 25000);
+  check(`${L}: strangeness 2 in 213`, (await strange()) === '2');
+  await W(() => window.__mc.world.clickAt(2.0, 5.0));
+  await wait(2600);
+  const m = () => W(() => ({ f: window.__mc.scene.debug.odd.mirror, o: window.__mc.scene.debug.anomalies.mirrorMat.opacity }));
+  let mr = await m();
+  check(`${L}: in front of the mirror you see yourself`, mr.f === 'you' && mr.o > 0.8, JSON.stringify(mr));
+  await W(() => window.__mc.world.clickAt(0.1, 5.2, 'mirror213'));
+  await page.waitForFunction(() => window.__mc.ctx.inspected.mirror213 >= 1, null, { timeout: 8000 }).catch(() => {});
+  check(`${L}: clicking the mirror over the tub walks you within reach and inspects it`, (await W(() => window.__mc.ctx.inspected.mirror213)) >= 1);
+  const closeBtn = vp.mobile ? (s) => page.tap(s) : (s) => page.click(s);
+  if (await W(() => !document.getElementById('inspect').hidden)) await closeBtn('#inspectClose');
+  await wait(1400);
+  mr = await m();
+  check(`${L}: after one look the reflection has turned its back`, mr.f === 'back' && mr.o > 0.8, JSON.stringify(mr));
+  await shot(page, vp, '52-mirror');
+  await page.click('#lightsBtn');
+  await until(page, 'dark', 20000);
+  await wait(2200);
+  const sc = await W(() => window.__mc.scene.debug.anomalies.scrawlMat.opacity);
+  check(`${L}: in the dark, writing appears on the wall`, sc > 0.8, String(sc));
+  mr = await m();
+  check(`${L}: in the dark glass a face is behind you`, mr.f === 'ghost' || mr.f === 'eyes', JSON.stringify(mr));
+  await W(() => window.__mc.world.clickAt(4.9, 0.1, 'scrawl213'));
+  await wait(3500);
+  check(`${L}: the writing can be read`, /STAY/.test(await page.textContent('#inspectText')));
+  await shot(page, vp, '53-scrawl');
+  if (await W(() => !document.getElementById('inspect').hidden)) await closeBtn('#inspectClose');
+  await page.click('#sneakBtn');
+  await until(page, 'desk', 25000);
+  check(`${L}: strangeness 3 in the lobby`, (await strange()) === '3');
+  let seen = false;
+  for (let i = 0; i < 70 && !seen; i++) { await wait(200); seen = await W(() => { const s = window.__mc.scene.debug.anomalies.shadow; return s.visible && s.material.opacity > 0.3; }); }
+  check(`${L}: a shadow crosses the lobby with no ghost in sight`, seen);
+  if (seen) await shot(page, vp, '54-shadow');
+  await page.click('#signBtn');
+  await until(page, 'done', 25000);
+  await wait(3000);
+  const oc = await W(() => {
+    const el = document.getElementById('outroCard'), r = el.getBoundingClientRect(), p = document.getElementById('panel').getBoundingClientRect(), h = document.getElementById('hud').getBoundingClientRect(), cb = document.getElementById('caseBtns').getBoundingClientRect();
+    const hit = (a, b) => !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+    return { op: Number(getComputedStyle(el).opacity), text: el.textContent, panel: hit(r, p), hud: hit(r, h), btns: hit(r, cb), inside: r.left >= 0 && r.right <= innerWidth };
+  });
+  check(`${L}: the outro card shows October 31, 1987, clear of the ledger and the top bar`, oc.op > 0.95 && /OCTOBER 31, 1987/.test(oc.text) && !oc.panel && !oc.hud && !oc.btns && oc.inside, JSON.stringify(oc));
+  await shot(page, vp, '55-outro');
+  await page.click('#replayBtn');
+  await wait(500);
+  const r2 = await W(() => { const a = window.__mc.scene.debug.anomalies; return { s: document.getElementById('game').dataset.strange, sc: a.scrawlMat.opacity, mi: a.mirrorMat.opacity, oc: document.getElementById('outroCard').classList.contains('on') }; });
+  check(`${L}: Replay wipes the wall, the mirror, the card and the strangeness`, r2.s === '0' && r2.sc < 0.01 && r2.mi < 0.01 && !r2.oc, JSON.stringify(r2));
+  await ctx.close();
+}
+
+// ONLY=intro|detective|haunt|play|explore|replay|fullscreen|keyboard|reduced|audio|cinematic runs one group
 const only = process.env.ONLY;
 const run = (name) => !only || only === name;
 if (run('intro')) await intro();
 if (run('detective')) { await detective(VIEWPORTS[0]); await detective(VIEWPORTS[1]); }
+if (run('haunt')) { await haunt(VIEWPORTS[0]); await haunt(VIEWPORTS[1]); }
 if (run('play')) for (const vp of VIEWPORTS) await fullRun(vp);
 if (run('explore')) { await explore(VIEWPORTS[0]); await explore(VIEWPORTS[1]); }
 if (run('replay')) await replayMid();
 if (run('fullscreen')) await fullscreen();
 if (run('keyboard')) await keyboard();
 if (run('reduced')) await reduced();
+if (run('audio')) await audio();
+if (run('cinematic')) for (const vp of VIEWPORTS) await cinematic(vp);
 console.log(errors.length ? 'CONSOLE ISSUES:\n' + errors.join('\n') : 'No console errors or warnings');
 await browser.close();
 const failed = results.filter((r) => !r.ok).length;

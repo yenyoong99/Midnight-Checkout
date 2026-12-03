@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { box, L, canvasTexture, nearest, px } from './scene-build.js';
 import { DECOR } from './world/layout.js';
+import { SCRAWL, MIRROR } from './anomalies.js';
 
 export const HALLOWEEN = { midnight: 0x1c2340, purple: 0x382e3b, pumpkin: 0xe0782e, blood: 0xa8443c, gold: 0xffb868 };
 
@@ -196,4 +197,84 @@ export function addHalloween(floors) {
   bunting(f1, DECOR.bunting1);
   Object.assign(out, addProps(floors));
   return out;
+}
+
+// ---- Phase 4 anomalies (R18.3, R18.4, R26.7). The scene decides what shows from anomalies.js.
+const GLASS = '#27323a';
+const figure = (g, { eyes = true, back = false, dim = false }) => {
+  const k = (c) => (dim ? c + '99' : c);
+  px(g, k('#d98f2a'), 2, 1, 6, 1); // hat brim
+  px(g, k('#ffd878'), 3, 2, 4, 3); // head
+  if (eyes) { px(g, '#050407', 4, 3); px(g, '#050407', 6, 3); }
+  px(g, k('#ffc84f'), 2, 5, 6, 4); // body
+  if (back) px(g, k('#d98f2a'), 3, 5, 4, 3); // the backpack: you are seeing its back
+  px(g, k('#a06a2a'), 3, 9, 1, 2); px(g, k('#a06a2a'), 6, 9, 1, 2); // legs
+};
+const MIRROR_TEX = {
+  you: tex(10, 12, (g) => { px(g, GLASS, 0, 0, 10, 12); figure(g, {}); }),
+  back: tex(10, 12, (g) => { px(g, GLASS, 0, 0, 10, 12); figure(g, { eyes: false, back: true }); }),
+  eyes: tex(10, 12, (g) => { px(g, '#141b20', 0, 0, 10, 12); px(g, '#dfe8ff', 6, 3); px(g, '#dfe8ff', 8, 3); }),
+  ghost: tex(10, 12, (g) => {
+    px(g, '#141b20', 0, 0, 10, 12);
+    figure(g, { dim: true });
+    px(g, '#e6e6ea', 5, 1, 5, 5); px(g, '#f4f4f6', 6, 0, 3, 1); // a white face over your shoulder
+    px(g, '#050407', 6, 2, 1, 2); px(g, '#050407', 8, 2, 1, 2);
+  }),
+};
+// STAY in the ghost's dark red ink: 5x5 letters, each with a drip running down
+const GLYPHS = {
+  S: ['####', '#...', '####', '...#', '####'],
+  T: ['#####', '..#..', '..#..', '..#..', '..#..'],
+  A: ['.##.', '#..#', '####', '#..#', '#..#'],
+  Y: ['#...#', '.#.#.', '..#..', '..#..', '..#..'],
+};
+const SCRAWL_W = 23, SCRAWL_H = 8;
+const SCRAWL_TEX = tex(SCRAWL_W, SCRAWL_H, (g) => {
+  const c = '#a8443c', d = '#6e2824';
+  let x = 1;
+  for (const ch of SCRAWL.text) {
+    const rows = GLYPHS[ch];
+    rows.forEach((row, y) => [...row].forEach((v, i) => { if (v === '#') px(g, c, x + i, y + 1); }));
+    const drip = x + (ch === 'T' || ch === 'Y' ? 2 : rows[0].length - 1);
+    px(g, d, drip, 6, 1, ch === 'A' ? 2 : 1);
+    x += rows[0].length + 1;
+  }
+});
+// a long figure's shadow: a head and a body, soft at the edges
+const SHADOW_TEX = canvasTexture(32, 64, (g) => {
+  const blob = (x, y, r, a) => {
+    const grad = g.createRadialGradient(x, y, 1, x, y, r);
+    grad.addColorStop(0, `rgba(3,2,6,${a})`); grad.addColorStop(0.6, `rgba(3,2,6,${a * 0.7})`); grad.addColorStop(1, 'rgba(3,2,6,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, 32, 64);
+  };
+  blob(16, 40, 16, 0.95); // body
+  blob(16, 14, 9, 0.95); // head
+});
+
+export function addAnomalies(floors) {
+  const f3 = floors[3].group, f2 = floors[2].group;
+  // 313 clock: the second hand turns about the middle of the face (which faces into the room, +x)
+  const clockHand = new THREE.Group();
+  clockHand.position.set(0.072, 1.95, 3.3);
+  const hand = box(0.006, 0.13, 0.012, 0, { mat: new THREE.MeshBasicMaterial({ color: HALLOWEEN.blood }) });
+  clockHand.add(hand);
+  clockHand.rotation.x = -Math.PI / 2; // starts pointing at 3, like the old painted hand
+  f3.add(clockHand);
+  // 213 mirror: the reflection is a picture on the glass
+  const mirrorMat = new THREE.MeshBasicMaterial({ map: MIRROR_TEX.you, transparent: true, opacity: 0 });
+  const mirror = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.82), mirrorMat);
+  mirror.rotation.y = Math.PI / 2;
+  mirror.position.set(0.085, 1.75, MIRROR.z);
+  f2.add(mirror);
+  // 213 back wall: the writing
+  const scrawlMat = new THREE.MeshBasicMaterial({ map: SCRAWL_TEX, transparent: true, opacity: 0, depthWrite: false });
+  const scrawl = new THREE.Mesh(new THREE.PlaneGeometry(SCRAWL.w, SCRAWL.w * SCRAWL_H / SCRAWL_W), scrawlMat);
+  scrawl.position.set(SCRAWL.x, SCRAWL.y, SCRAWL.z + 0.03);
+  f2.add(scrawl);
+  // the shadow that crosses the floor by itself (one mesh, moved between floors)
+  const shadowMat = new THREE.MeshBasicMaterial({ map: SHADOW_TEX, transparent: true, opacity: 0, depthWrite: false });
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 2.0), shadowMat);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.renderOrder = 2;
+  return { clockHand, mirror, mirrorMat, mirrorTex: MIRROR_TEX, scrawl, scrawlMat, shadow, shadowMat };
 }

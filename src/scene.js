@@ -4,8 +4,11 @@ import { CONFIG } from './config.js';
 import { PLAYER, GHOST } from './rules.js';
 import { buildHotel, makeActor, makeBlobTexture, makeFocusTexture, box, L, floorY, D3, D3_CX, D2, DF, HOLE } from './scene-build.js';
 import { DECOR } from './world/layout.js';
-import { addHalloween, makeCat } from './scene-halloween.js';
+import { addHalloween, addAnomalies, makeCat } from './scene-halloween.js';
+import { clockMode, mirrorFrame, scrawlShown, shadowFloor, shadowAt, SHADOW_PATHS } from './anomalies.js';
 import { createIntro } from './scene-intro.js';
+import { makeFloater, makeWatcher, makeMimic, makeBeam, makeNote } from './scene-ghosts.js';
+import { FALSE_NOTE } from './world/layout.js';
 
 // The scene draws: actor x/z/yaw come from the world; vertical offsets, lights, doors, fades and camera live here.
 const AMB = { 3: 1.3, 2: 0.95, 1: 1.2 };
@@ -31,7 +34,7 @@ function setOpacity(actor, o) {
   actor.blob.material.opacity = o;
 }
 
-export function createScene({ container, getScale, getOverlays = () => [], world, config = CONFIG }) {
+export function createScene({ container, getScale, getOverlays = () => [], getTop = () => 44, world, config = CONFIG }) {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'low-power' });
@@ -56,6 +59,8 @@ export function createScene({ container, getScale, getOverlays = () => [], world
 
   const floors = buildHotel(scene);
   const hw = addHalloween(floors);
+  const an = addAnomalies(floors);
+  const odd = { clock: { mode: null, t0: 0 }, mirror: 'empty', shadow: { floor: null, t0: 0 } };
   const intro = createIntro({ getScale });
 
   // ---- lights live at the root so their count never changes (no shader recompiles)
@@ -89,6 +94,13 @@ export function createScene({ container, getScale, getOverlays = () => [], world
   const blobTex = makeBlobTexture();
   const actors = { [PLAYER]: makeActor(PLAYER, blobTex), [GHOST]: makeActor(GHOST, blobTex) };
   for (const a of Object.values(actors)) { a.dy = 0; a.hopY = 0; a.phase = 0; a.opacity = 1; a.last = null; scene.add(a.group); }
+  // extra ghosts, the flashlight and the Mimic's note (lights at the root: their count never changes)
+  const spooks = { mimic: makeMimic(), floater: makeFloater(), watcher: makeWatcher() };
+  for (const m of Object.values(spooks)) { m.group.visible = false; scene.add(m.group); }
+  const beam = makeBeam(scene);
+  const note = makeNote();
+  note.position.set(FALSE_NOTE[0], 0.012, FALSE_NOTE[1]);
+  floors[3].group.add(note);
   const cat = makeCat();
   cat.last = null;
   cat.phase = 0;
@@ -211,6 +223,13 @@ export function createScene({ container, getScale, getOverlays = () => [], world
     hw.pumpkins[2][0].group.rotation.y = Math.PI;
     hw.pumpkins[1].forEach((p) => { p.group.rotation.y = 0; });
     hw.candy.visible = true;
+    an.scrawlMat.opacity = 0;
+    an.mirrorMat.opacity = 0;
+    an.shadowMat.opacity = 0;
+    an.clockHand.rotation.x = -Math.PI / 2;
+    odd.clock.mode = null;
+    odd.mirror = 'empty';
+    odd.shadow.floor = null;
     for (const a of Object.values(actors)) {
       a.dy = 0; a.hopY = 0; a.last = null;
       a.inner.position.set(0, 0, 0);
@@ -427,7 +446,7 @@ export function createScene({ container, getScale, getOverlays = () => [], world
     const pad = 0.3;
     x0 -= pad; x1 += pad; ya -= pad; yb += pad;
     const bw = x1 - x0, bh = yb - ya;
-    const TOP = 44, GAP = 12, BOT = 8;
+    const TOP = Math.max(44, getTop()), GAP = 12, BOT = 8;
     const cands = [];
     const overlays = getOverlays().filter((o) => o.right > o.left && o.bottom > o.top);
     if (!overlays.length) cands.push({ x: 0, y: TOP, w: W, h: H - TOP - BOT });
@@ -576,6 +595,43 @@ export function createScene({ container, getScale, getOverlays = () => [], world
   let feetStart = performance.now();
   resetAll();
 
+  // ---- Phase 4 anomalies (R18.3, R18.4, R26.7): what shows comes from anomalies.js; here it only fades and moves.
+  const ease = (dt, tau) => 1 - Math.exp(-dt / tau);
+  function anomalies(dt, now, still) {
+    // 313 clock: one tick a second, backwards after the face, forwards in the outro, a twitch while stuck
+    const mode = clockMode(lastState);
+    if (mode !== odd.clock.mode) { odd.clock = { mode, t0: now, from: an.clockHand.rotation.x }; }
+    const ticks = Math.floor((now - odd.clock.t0) / 1000);
+    const STEP = (Math.PI * 2) / 60;
+    if (!still) an.clockHand.rotation.x = odd.clock.from;
+    else if (mode === 'backwards') an.clockHand.rotation.x = odd.clock.from + ticks * STEP;
+    else if (mode === 'forwards') an.clockHand.rotation.x = odd.clock.from - ticks * STEP;
+    else an.clockHand.rotation.x = odd.clock.from - ((now - odd.clock.t0) % 1000 < 140 ? STEP * 0.5 : 0);
+    // 213 mirror: swap the picture while it is faded out, then fade back in (never a pop)
+    const want = mirrorFrame(lastState, lastCtx ?? {}, world.bodies[PLAYER]);
+    const mm = an.mirrorMat;
+    if (want !== odd.mirror && mm.opacity < 0.05) { odd.mirror = want; if (want !== 'empty') { mm.map = an.mirrorTex[want]; mm.needsUpdate = true; } }
+    const mTarget = odd.mirror === want && want !== 'empty' ? 0.95 : 0;
+    mm.opacity += (mTarget - mm.opacity) * ease(dt, 140);
+    // 213 writing on the wall fades in over about a second
+    const sTarget = scrawlShown(lastState) ? 0.92 : 0;
+    an.scrawlMat.opacity += (sTarget - an.scrawlMat.opacity) * ease(dt, 380);
+    // a shadow crosses the floor on its own (hidden with reduced motion)
+    const sf = shadowFloor(lastState);
+    if (sf !== odd.shadow.floor) {
+      odd.shadow = { floor: sf, t0: now - (sf ? SHADOW_PATHS[sf].every * 0.6 : 0) };
+      an.shadow.removeFromParent();
+      if (sf) {
+        floors[sf].group.add(an.shadow);
+        const p = SHADOW_PATHS[sf];
+        an.shadow.rotation.z = Math.atan2(p.to[0] - p.from[0], p.to[1] - p.from[1]);
+      }
+    }
+    const at = sf && still && floors[sf].group.visible ? shadowAt(sf, now - odd.shadow.t0) : null;
+    an.shadow.visible = Boolean(at);
+    if (at) { an.shadow.position.set(at.x, 0.03, at.z); an.shadowMat.opacity = at.opacity; }
+  }
+
   // ---- per-frame (driven by main's loop after world.step)
   function frame(dtMs, now) {
     const dt = Math.min(50, dtMs);
@@ -607,8 +663,11 @@ export function createScene({ container, getScale, getOverlays = () => [], world
       if (k === PLAYER && b.speed > 0.15 && still) { a.phase += b.speed * dt * 0.0026 * Math.PI; bob = Math.abs(Math.sin(a.phase)) * 0.07; }
       if (k === GHOST && still) bob = Math.sin(now / 1000 * 2.2) * 0.05 + 0.05;
       a.inner.position.y = a.hopY + bob;
+      // R15.3 sneaking crouches you; R15.2 hiding takes you out of sight
+      if (k === PLAYER && !anims.length) a.inner.scale.y = b.sneak && b.speed > 0.1 ? 0.86 : 1;
       // walking out through a doorway fades you out
-      setOpacity(a, b.z < -0.1 ? clamp(1 - (-0.1 - b.z) / 1.1, 0, 1) : 1);
+      const hide = k === PLAYER && world.hidden ? 0 : 1;
+      setOpacity(a, Math.min(hide, b.z < -0.1 ? clamp(1 - (-0.1 - b.z) / 1.1, 0, 1) : 1));
       a.last = { x: b.x, z: b.z, floor: b.floor };
     }
     // candles and jack-o'-lanterns: a soft, slow flicker (never a flash); steady with reduced motion
@@ -641,6 +700,7 @@ export function createScene({ container, getScale, getOverlays = () => [], world
     const darkRoom = lastCtx?.lights === 'OFF' && kb.floor === 2;
     cat.eyeMat.emissiveIntensity = darkRoom ? 1.8 : 0.6;
     cat.last = { x: kb.x, z: kb.z, floor: kb.floor };
+    anomalies(dt, now, still);
     // the manager's portrait watches you (R30.4)
     if (shownFloor === 1) {
       const pb = world.bodies[PLAYER];
@@ -648,6 +708,35 @@ export function createScene({ container, getScale, getOverlays = () => [], world
       for (const e of hw.pupils) { e.m.position.x = e.x0 + (still ? lookX : 0); e.m.position.y = 1.9125 + (still ? lookY : 0); }
       hw.mouth.scale.set(lastCtx?.signed ? 1.4 : 1, lastCtx?.signed ? 2 : 1, 1);
     }
+
+    // the extra ghosts, drawn from their AI bodies
+    for (const g of world.ghosts) {
+      const m = spooks[g.def.type], b = g.body;
+      m.group.visible = b.present && b.opacity > 0.01 && floors[g.floor].group.visible;
+      if (!m.group.visible) continue;
+      m.group.position.set(b.x, floorY(g.floor) + (g.def.type === 'floater' ? b.y : 0), b.z);
+      m.group.rotation.y = !still ? b.yaw : angleLerp(m.group.rotation.y, b.yaw, 1 - Math.exp(-dt / 80));
+      m.setOpacity(b.opacity);
+      if (g.def.type === 'floater') {
+        m.inner.rotation.z = b.flip ? Math.PI : 0;
+        m.inner.position.y = still ? Math.sin(now / 1000 * 2.6) * 0.06 : 0;
+        m.inner.scale.y = still ? 1 + Math.sin(now / 1000 * 5) * 0.04 : 1;
+      }
+      if (g.def.type === 'mimic') m.eyeMat.emissiveIntensity = b.eyes ? 1.8 : 0;
+      if (g.def.type === 'watcher') m.inner.position.y = still && b.speed > 0.05 ? Math.abs(Math.sin(now / 1000 * 3)) * 0.03 : 0;
+    }
+    note.visible = shownFloor === 3 && world.visibleObjects(3).some((o) => o.id === 'falseNote');
+    // R15.1 flashlight: a spot light and a soft cone on the floor in front of you
+    const torch = world.flash, pb = world.bodies[PLAYER];
+    const beamOn = torch.on && pb.present && !world.hidden && floors[pb.floor].group.visible;
+    const ty = floorY(pb.floor), tx = Math.sin(pb.yaw), tz = Math.cos(pb.yaw);
+    beam.light.intensity = beamOn ? 14 * Math.min(1, 0.35 + torch.charge) : 0;
+    beam.light.position.set(pb.x, ty + 1.0, pb.z);
+    beam.light.target.position.set(pb.x + tx * 3, ty, pb.z + tz * 3);
+    beam.light.target.updateMatrixWorld();
+    beam.decal.material.opacity = beamOn ? 0.45 * Math.min(1, 0.4 + torch.charge) : 0;
+    beam.decal.position.set(pb.x + tx * 2.55, ty + 0.04, pb.z + tz * 2.55);
+    beam.decal.rotation.z = pb.yaw + Math.PI;
 
     const gb = world.bodies[GHOST];
     ghostGlow.position.set(gb.x + 0.4, floorY(gb.floor) + 1.5, gb.z + 0.8);
@@ -713,8 +802,10 @@ export function createScene({ container, getScale, getOverlays = () => [], world
 
   return {
     ok: true, update, resize, frame, pick, project, keyRects, focusAnchor,
+    // silent case-file changes (an inspection) reach the anomalies without a state change
+    setCtx(ctx) { lastCtx = ctx; },
     // R8.5: CSS px per render pixel ('auto' or a number); takes effect at once
     setPixel(v) { config.render.pixel = v; size = { w: 0, h: 0, rw: 1, rh: 1 }; resize(); },
-    debug: { camera, actors, floors, lights, view, cam, intro, get shownFloor() { return shownFloor; } },
+    debug: { camera, actors, floors, lights, view, cam, intro, spooks, beam, anomalies: an, get odd() { return odd; }, get shownFloor() { return shownFloor; } },
   };
 }

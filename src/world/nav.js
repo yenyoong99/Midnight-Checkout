@@ -83,12 +83,13 @@ export function createGrid(rects, radius, { cell = 0.25, bounds = BOUNDS } = {})
     return avoid.some((c) => Math.hypot(x - c.x, z - c.z) < radius + c.r);
   };
 
-  function nearest(x, z, avoid = []) {
-    if (freeAt(x, z) && !avoid.some((c) => Math.hypot(x - c.x, z - c.z) < radius + c.r)) return [x, z];
+  // Nearest free cell centre to (x, z); `ok(x, z)` can narrow which cells count (e.g. "within reach of an object").
+  function nearest(x, z, avoid = [], ok = null) {
+    if (!ok && freeAt(x, z) && !avoid.some((c) => Math.hypot(x - c.x, z - c.z) < radius + c.r)) return [x, z];
     const blocked = blockedBy(avoid);
     let best = null, bd = Infinity;
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-      if (blocked(i, j)) continue;
+      if (blocked(i, j) || (ok && !ok(cx(i), cz(j)))) continue;
       const d = Math.hypot(cx(i) - x, cz(j) - z);
       if (d < bd) { bd = d; best = [cx(i), cz(j)]; }
     }

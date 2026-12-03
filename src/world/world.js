@@ -4,8 +4,9 @@
 import { CONFIG } from '../config.js';
 import { T } from '../timing.js';
 import { PLAYER, GHOST, other, blocksActor, ghostSees } from '../rules.js';
-import { FREE } from '../machine.js';
-import { D2, D3, DOORS, SPOTS, ZONES, GUARD_RADIUS, inRect } from './layout.js';
+import { FREE, PREGAME } from '../machine.js';
+import { D2, D3, DOORS, SPOTS, ZONES, GUARD_RADIUS, HIDES, inRect } from './layout.js';
+import { createGhosts } from '../ai/ghosts.js';
 import { solidsFor, createGrid, resolve, lineOfSight, rectDist } from './nav.js';
 import { objectsOn, OBJECT_BY_ID, isHidden } from './objects.js';
 
@@ -41,6 +42,14 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
   let intercepted = false;
   let onInteract = () => {};
   const grids = new Map();
+  // Phase 3: hiding, flashlight, noise, ghost cues
+  let hidden = null; // { id, spot, back: [x, z] }
+  const flash = { on: false, charge: 1, range: C.flash.range, half: C.flash.half };
+  let noises = []; // this step's noise events: { x, z, radius, kind }
+  let aiEvents = []; // cues for audio and UI: { kind, type }
+  let stride = 0;
+  let seenBatteries = 0;
+  let seenMimic = 0;
 
   const instant = () => getScale() < 0.1;
   const queue = (event, payload) => outbox.push([event, payload]);
@@ -56,6 +65,11 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
     const open = openDoors(floor);
     const key = `${kind}|${floor}|${open.map((d) => DOORS[floor].indexOf(d)).join(',')}`;
     if (!grids.has(key)) grids.set(key, createGrid(solidsFor(floor, open), bodies[kind].radius, { cell: C.nav.cell }));
+    return grids.get(key);
+  }
+  function gridR(radius, floor) {
+    const key = `r${radius}|${floor}|${openDoors(floor).length}`;
+    if (!grids.has(key)) grids.set(key, createGrid(solidsFor(floor, openDoors(floor)), radius, { cell: C.nav.cell }));
     return grids.get(key);
   }
   const sameFloor = () => bodies[GHOST].present && bodies[PLAYER].present && bodies[GHOST].floor === bodies[PLAYER].floor;
@@ -142,6 +156,10 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
     path = null; pending = null; outbox = []; focus = null; lastView = null; intercepted = false;
     grids.clear();
     placeCat(3);
+    hidden = null;
+    Object.assign(flash, { on: false, charge: 1 });
+    noises = []; aiEvents = []; stride = 0; seenBatteries = 0; seenMimic = 0;
+    ghosts?.reset();
   }
   // R2.4: one tile behind the player, or the nearest free spot around that if furniture is in the way.
   function behindSpot() {
@@ -279,21 +297,83 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
     if (info.event === 'REPLAY' || state === 'locked') { resetAll(); return; }
     if (state === prev) return;
     if (pending && pending.state !== state) pending = null;
-    if (!FREE.has(state)) { path = null; bodies[PLAYER].vx = bodies[PLAYER].vz = 0; }
+    if (!FREE.has(state)) { path = null; bodies[PLAYER].vx = bodies[PLAYER].vz = 0; unhide(); } // story beats bring you out of hiding first
     enter[state]?.(info.prev);
     // zones count only when entered after this point
     const p = bodies[PLAYER];
     zoneWas = { door: inRect(ZONES.door3, p.x, p.z), guard: sameFloor() && dist(p, bodies[GHOST]) < GUARD_RADIUS, exit: inRect(ZONES.exit2, p.x, p.z) };
   }
+  // ---- R15.2 hiding: crouch into furniture; any story beat, E, Esc or the button brings you out where you went in
+  function hide(id) {
+    ctx = machine.ctx;
+    const spot = HIDES[id], o = OBJECT_BY_ID[spot?.object], p = bodies[PLAYER];
+    if (!spot || !canControl() || p.floor !== spot.floor || !inRange(o)) return false;
+    hidden = { id, spot, back: [p.x, p.z] };
+    path = null; p.vx = p.vz = 0;
+    walk(PLAYER, [spot.at], { speed: 3 });
+    noises.push({ x: p.x, z: p.z, radius: o.noise ?? 1, kind: 'hide' });
+    aiEvents.push({ kind: 'hide', type: id });
+    return true;
+  }
+  function unhide() {
+    if (!hidden) return false;
+    const p = bodies[PLAYER];
+    jobs[PLAYER] = [];
+    [p.x, p.z] = hidden.back;
+    hidden = null;
+    aiEvents.push({ kind: 'unhide' });
+    return true;
+  }
+  // ---- R15.1 flashlight
+  function toggleFlash() {
+    ctx = machine.ctx;
+    if (!ctx.items.includes('flashlight') || !FREE.has(state) && state !== 'sneaking') return false;
+    if (!flash.on && flash.charge <= 0) { aiEvents.push({ kind: 'dead' }); return false; }
+    flash.on = !flash.on;
+    const p = bodies[PLAYER];
+    noises.push({ x: p.x, z: p.z, radius: C.noise.click, kind: 'click' });
+    aiEvents.push({ kind: flash.on ? 'flashOn' : 'flashOff' });
+    return true;
+  }
+
+  // ---- ghosts (R13): the world gives them senses and a few actions
+  const lightOf = (floor) => (floor === 2 ? (ctx.lights === 'ON' ? 1 : 0.1) : floor === 3 && state === 'scare' ? 0.1 : 1);
+  const api = {
+    player: bodies[PLAYER], rule: bodies[GHOST], flash,
+    solids, grid: gridR,
+    free: (r, x, z) => resolve(x, z, r, solids(bodies[PLAYER].floor)),
+    hidden: () => Boolean(hidden),
+    hideSpot: () => (hidden ? { exit: hidden.back } : null),
+    ruleIdle: () => idle(GHOST),
+    env: (floor) => ({ light: lightOf(floor), hidden: Boolean(hidden), playerSpeed: bodies[PLAYER].speed, flash, solids: solids(floor), noises }),
+    note: (id) => queue('NOTE', { id }),
+    emit: (kind, g) => aiEvents.push({ kind, type: g.def.type }),
+    // a touch never hurts: you are pushed a tile away, the screen chills, the notebook remembers
+    touch(g) {
+      const p = bodies[PLAYER];
+      if (!FREE.has(state) || hidden) return;
+      const dx = p.x - g.body.x, dz = p.z - g.body.z, d = Math.hypot(dx, dz) || 1;
+      const to = grid(PLAYER, p.floor).nearest(p.x + (dx / d) * C.tile, p.z + (dz / d) * C.tile) || [p.x, p.z];
+      path = null;
+      jobs[PLAYER] = [];
+      push(PLAYER, to, 320);
+      aiEvents.push({ kind: 'touch', type: g.def.type });
+      queue('NOTE', { id: `${g.def.type}Touch` });
+    },
+  };
+  const ghosts = createGhosts(api);
+
   machine.subscribe(onState);
   resetAll();
 
   // ---- free movement
-  const canControl = () => FREE.has(state) && !hold && idle(PLAYER) && bodies[PLAYER].present;
+  const canControl = () => FREE.has(state) && !hold && !hidden && idle(PLAYER) && bodies[PLAYER].present;
   function control(dt) {
     const p = bodies[PLAYER];
     let wish = null;
-    let speed = input?.sneak?.() ? C.player.sneak : C.player.walk;
+    const sneaking = Boolean(input?.sneak?.());
+    p.sneak = sneaking;
+    let speed = sneaking ? C.player.sneak : C.player.walk;
     const d = input?.dir?.() ?? { x: 0, y: 0 };
     if (d.x || d.y) {
       path = null;
@@ -321,27 +401,49 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
     const mx = nx - p.x, mz = nz - p.z, moved = Math.hypot(mx, mz);
     p.x = nx; p.z = nz;
     p.speed = moved / dt;
+    // R15.3/15.4: footsteps carry; sneaking keeps them quiet
+    stride += moved;
+    if (stride >= C.noise.stride) {
+      stride = 0;
+      noises.push({ x: p.x, z: p.z, radius: sneaking ? C.noise.sneakStep : C.noise.step, kind: 'step' });
+      aiEvents.push({ kind: 'step', sneak: sneaking });
+    }
     // keep only the velocity that actually happened (sliding along walls)
     p.vx = mx / dt; p.vz = mz / dt;
     if (moved > 1e-4 && wish) p.yaw = Math.atan2(wish[0], wish[1]);
     if (path) {
       path.still = moved < 0.002 ? path.still + dt : 0;
-      if (path.still > 0.5) path = null; // failed path: stop safely
+      if (path.still > 0.5) {
+        // stuck against a corner: if the thing you clicked is already within reach, look at it anyway
+        const o = path.interact ? OBJECT_BY_ID[path.interact] : null;
+        path = null; // failed path: stop safely
+        if (o && available(o) && inRange(o)) tryInteract(o.id);
+      }
     }
   }
 
   // ---- interaction
+  const followed = (o) => (o.follows === 'cat' ? bodies[CAT] : o.follows === 'mimic' ? ghosts.byType('mimic').body : null);
   const rectOf = (o) => {
-    if (o.follows !== 'cat') return o.rect;
-    const k = bodies[CAT];
+    const k = followed(o);
+    if (!k) return o.rect;
     return [k.x - 0.28, k.z - 0.28, k.x + 0.28, k.z + 0.28];
   };
-  const available = (o) => !isHidden(o, ctx) && (o.follows !== 'cat' || (bodies[CAT].present && bodies[CAT].floor === o.floor));
+  const available = (o) => {
+    if (isHidden(o, ctx, state)) return false;
+    if (o.follows === 'cat') return bodies[CAT].present && bodies[CAT].floor === o.floor;
+    if (o.follows === 'mimic') { const m = ghosts.byType('mimic'); return m.body.present && m.body.opacity > 0.5 && m.floor === bodies[PLAYER].floor; }
+    return true;
+  };
   const visibleObjects = (floor) => objectsOn(floor).filter(available);
   const inRange = (o, p = bodies[PLAYER]) => rectDist(rectOf(o), p.x, p.z) <= o.range;
   function updateFocus() {
-    if (!canControl()) { focus = null; return; }
     const p = bodies[PLAYER];
+    if (hidden && FREE.has(state) && !hold && idle(PLAYER)) {
+      focus = { id: 'leaveHide', name: 'Leave hiding', floor: p.floor, rect: [p.x - 0.2, p.z - 0.2, p.x + 0.2, p.z + 0.2], y: [0, 1.0], leave: true };
+      return;
+    }
+    if (!canControl()) { focus = null; return; }
     let best = null;
     for (const o of visibleObjects(p.floor)) {
       if (!inRange(o)) continue;
@@ -354,6 +456,7 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
     ctx = machine.ctx;
     const o = OBJECT_BY_ID[id];
     if (!o || !FREE.has(state) || hold || o.floor !== bodies[PLAYER].floor || !available(o) || !inRange(o)) return false;
+    if (o.noise) { const [x0, z0, x1, z1] = rectOf(o); noises.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, radius: o.noise, kind: o.id }); }
     onInteract(id);
     return true;
   }
@@ -373,7 +476,8 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
   function updateView() {
     const p = bodies[PLAYER], g = bodies[GHOST];
     if (p.floor !== 2 || !sameFloor()) return;
-    const v = { dist: Math.round(dist(p, g) * 100) / 100, clear: lineOfSight([g.x, g.z], [p.x, p.z], solids(2)) };
+    // hiding counts as a blocked line of sight for the sight rule
+    const v = { dist: Math.round(dist(p, g) * 100) / 100, clear: !hidden && lineOfSight([g.x, g.z], [p.x, p.z], solids(2)) };
     if (!lastView || lastView.clear !== v.clear || Math.abs(lastView.dist - v.dist) >= 0.25) { lastView = v; queue('SEEN', v); }
   }
   function walkingBeat() {
@@ -422,6 +526,15 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
     updateFocus();
     updateView();
     zones();
+    // flashlight battery, spare batteries, the Mimic being inspected
+    if (flash.on) {
+      flash.charge = Math.max(0, flash.charge - dt / C.flash.capacity);
+      if (flash.charge <= 0) { flash.on = false; aiEvents.push({ kind: 'dead' }); }
+    }
+    if (ctx.batteries > seenBatteries) { seenBatteries = ctx.batteries; flash.charge = 1; aiEvents.push({ kind: 'recharged' }); }
+    if ((ctx.inspected.mimic313 ?? 0) > seenMimic) { seenMimic = ctx.inspected.mimic313; ghosts.inspected('mimic'); }
+    if (!PREGAME.has(state)) ghosts.update(dt, state);
+    noises = [];
     if (pending && pending.state === state) {
       pending.t += dt;
       if (pending.actors.every(idle) && (instant() || pending.t >= pending.min)) { queue(pending.event); pending = null; }
@@ -449,9 +562,13 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
       const o = id ? OBJECT_BY_ID[id] : null;
       if (o && o.floor === p.floor && available(o)) {
         if (inRange(o)) return tryInteract(o.id);
-        const [x0, z0, x1, z1] = rectOf(o);
-        const cx = clamp(p.x, x0, x1), cz = clamp(p.z, z0, z1);
-        const pts = grid(PLAYER, p.floor).path([p.x, p.z], [cx, cz], { avoid: avoidOther(PLAYER) });
+        const r = rectOf(o);
+        const g = grid(PLAYER, p.floor), avoid = avoidOther(PLAYER);
+        let goal = g.nearest(clamp(p.x, r[0], r[2]), clamp(p.z, r[1], r[3]), avoid);
+        // behind furniture (the 213 mirror over the tub): walk to the closest spot that is within reach instead
+        if (!goal || rectDist(r, goal[0], goal[1]) > o.range) goal = g.nearest(p.x, p.z, avoid, (x, z) => rectDist(r, x, z) <= o.range - 0.05) ?? goal;
+        if (!goal) return false;
+        const pts = g.path([p.x, p.z], goal, { avoid });
         if (!pts) return false;
         path = { pts, i: 0, interact: o.id, still: 0 };
         return true;
@@ -461,7 +578,19 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
       path = { pts, i: 0, interact: null, still: 0 };
       return true;
     },
-    interact() { return focus ? tryInteract(focus.id) : false; },
+    interact() {
+      if (hidden) return unhide();
+      return focus ? tryInteract(focus.id) : false;
+    },
+    hide, unhide, toggleFlash,
+    get hidden() { return hidden?.id ?? null; },
+    get flash() { return flash; },
+    get ghosts() { return ghosts.list; },
+    get rulekeeper() { return ghosts.rulekeeper; },
+    get tension() { return ghosts.tension(); },
+    get calm() { return ghosts.calm; },
+    set calm(v) { ghosts.calm = v; },
+    takeEvents() { const e = aiEvents; aiEvents = []; return e; },
     solids, rectOf, visibleObjects,
   };
 }

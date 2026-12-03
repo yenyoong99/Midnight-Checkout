@@ -9,7 +9,10 @@ import { createInput } from './core/input.js';
 import { createInspect, createPrompt, foundLine } from './ui/inspect.js';
 import { createCaseFile } from './ui/casefile.js';
 import { createScreens } from './ui/screens.js';
-import { sfx, cues, setHeart, setWind, cutCues, unlockAudio, isMuted, setMuted } from './audio.js';
+import { sfx, cues, ghostSfx, halloweenSfx, setHeart, setMood, setTension, cutCues, unlockAudio, isMuted, setMuted, getVolumes, setVolume, pauseAudio, audioDebug } from './audio.js';
+import { moodFor, placeSound } from './audio-mood.js';
+import { strangeness, mirrorFrame, clockMode, outroLines } from './anomalies.js';
+import { floorY } from './scene-build.js';
 import { initDrawer, initFullscreen } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -29,12 +32,14 @@ const input = createInput({
   surface: $('room'),
   onInteract: () => { if (inspect.isOpen) inspect.close(); else world.interact(); },
   onEscape: () => {
+    if (world.hidden) { world.unhide(); return; }
     if (PREGAME.has(machine.state) && machine.state !== 'warning' && machine.state !== 'title') send('SKIP');
     else if (machine.state === 'title') screens.closePanel();
     else if (!casefile.close()) inspect.close();
   },
   onItems: () => { inspect.close(); casefile.toggle('Items'); },
   onNotes: () => { inspect.close(); casefile.toggle('Evidence'); },
+  onFlash: () => world.toggleFlash(),
   onMute: () => soundBtn.click(),
   onPoint: (x, y) => {
     if (inspect.isOpen || casefile.isOpen) { inspect.close(); casefile.close(); return; }
@@ -59,7 +64,12 @@ function getOverlays() {
 }
 
 const lease = createLease({ send, getScale, onWrite: () => sfx.write() });
-const scene = createScene({ container: $('room'), getScale, getOverlays, world });
+// the top rows (HUD, and on phones the case-file row under it) are kept free of the room
+const getTop = () => {
+  const root = game.getBoundingClientRect();
+  return Math.max(...['hud', 'caseBtns'].map((id) => $(id).getBoundingClientRect().bottom - root.top + 6));
+};
+const scene = createScene({ container: $('room'), getScale, getOverlays, getTop, world });
 const scare = createScare({ root: $('scare'), canvas: $('scareFace'), getScale });
 if (!scene.ok) $('nogl').hidden = false;
 // Movement holds while a card or the case file is open (R11.5.1).
@@ -67,19 +77,89 @@ const syncHold = () => world.setHold(inspect.isOpen || casefile.isOpen);
 const inspect = createInspect({
   root: $('inspect'), title: $('inspectTitle'), text: $('inspectText'), closeBtn: $('inspectClose'),
   found: $('inspectFound'), actions: $('inspectActions'),
-  onAction: (a) => (send(a.event, a.payload) ? { state: machine.state, ctx: machine.ctx } : false),
+  onAction: (a) => {
+    if (a.world === 'hide') { inspect.close(); world.hide(a.spot); return false; }
+    return send(a.event, a.payload) ? { state: machine.state, ctx: machine.ctx } : false;
+  },
   onOpenChange: () => syncHold(),
 });
 const casefile = createCaseFile({ send, getCtx: () => machine.ctx, canOpen: () => CASE_OK.has(machine.state), onOpenChange: () => syncHold(), say });
-machine.onCtx(() => casefile.render());
+machine.onCtx(() => { casefile.render(); scene.setCtx?.(machine.ctx); });
 world.onInteract = (id) => {
   const before = machine.ctx;
   if (!send('INSPECT', { id })) return;
   casefile.close();
   const line = foundLine(before, machine.ctx);
   inspect.open(id, machine.state, machine.ctx, line);
+  INSPECT_SOUND[id]?.(machine.ctx);
   say(`${$('inspectTitle').textContent}. ${$('inspectText').textContent} ${line}`);
 };
+// R29.4: Halloween things answer with their own sounds; paper rustles for notes and records
+const INSPECT_SOUND = {
+  cat1: () => halloweenSfx.meow(), cat2: () => halloweenSfx.meow(), cat3: () => halloweenSfx.purr(),
+  candy: () => halloweenSfx.candy(), pumpkin313: () => halloweenSfx.pumpkin(), pumpkin213: () => halloweenSfx.pumpkin(), pumpkins1: () => halloweenSfx.pumpkin(),
+  clock313: () => { if (clockMode(machine.state) === 'backwards') halloweenSfx.clockBack(); },
+  scrawl213: () => halloweenSfx.scrawl(), mirror213: () => halloweenSfx.mirror(),
+  portrait: () => halloweenSfx.portrait(), garland313: () => halloweenSfx.batFlap(), board: () => halloweenSfx.photo(),
+  falseNote: () => sfx.paper(), ledger: () => sfx.paper(), chandelier: () => sfx.chandelier(), bell: () => sfx.bell(),
+};
+// ---- Phase 3 UI: flashlight button, alerts for things you would otherwise only hear (R20.2), the chill of a touch
+const lightBtn = $('lightBtn'), lightMeter = $('lightMeter'), alertEl = $('alert'), chillEl = $('chill');
+lightBtn.addEventListener('click', () => world.toggleFlash());
+let alertTimer = 0, chillTimer = 0;
+function alert(text) {
+  alertEl.textContent = text;
+  alertEl.classList.add('on');
+  say(text);
+  clearTimeout(alertTimer);
+  alertTimer = setTimeout(() => alertEl.classList.remove('on'), 2600);
+}
+const ALERTS = {
+  investigate: { watcher: 'Something at the far end heard that.', rulekeeper: 'It heard your footsteps. Hold Shift to sneak.' },
+  whisper: { watcher: 'It is coming. Look at it.' },
+  dive: { floater: 'Something drops from above. Stand still or sneak.' },
+  touch: { watcher: 'A cold hand on your shoulder.', floater: 'It went straight through you.' },
+  flee: { floater: 'It fled from the light.' },
+};
+// R17.5: a ghost's sound comes from where it is on screen, and fades with distance
+function placeOf(type) {
+  const g = type === 'rulekeeper' ? world.rulekeeper : world.ghosts.find((q) => q.def.type === type);
+  const p = world.bodies.player, b = g?.body;
+  if (!b || !scene.ok) return null;
+  const y = floorY(p.floor) + 1;
+  const a = scene.project(p.x, y, p.z), c = scene.project(b.x, y, b.z);
+  if (!a || !c) return null;
+  return placeSound(c.x - a.x, $('room').clientWidth / 2, Math.hypot(b.x - p.x, b.z - p.z));
+}
+function onAiEvent(e) {
+  const text = ALERTS[e.kind]?.[e.type];
+  const at = e.type ? placeOf(e.type) : null;
+  if (text) alert(text);
+  if (e.kind === 'step') ghostSfx.step(e.sneak);
+  else if (e.kind === 'whisper' || e.kind === 'investigate') ghostSfx.whisper(at);
+  else if (e.kind === 'dive') ghostSfx.dive(at);
+  else if (e.kind === 'giggle') ghostSfx.giggle(at);
+  else if (e.kind === 'vanish' || e.kind === 'flee') ghostSfx.vanish(at);
+  else if (e.kind === 'appear') { ghostSfx.appear(at); ghostSfx.glide(at); }
+  else if (e.kind === 'flashOn' || e.kind === 'flashOff') ghostSfx.click();
+  else if (e.kind === 'dead') alert('The flashlight battery is dead.');
+  else if (e.kind === 'recharged') alert('Fresh battery in.');
+  else if (e.kind === 'hide') alert('You are hidden. Press E or Esc to come out.');
+  if (e.kind === 'touch') {
+    ghostSfx.chill(at);
+    chillEl.classList.add('on');
+    clearTimeout(chillTimer);
+    chillTimer = setTimeout(() => chillEl.classList.remove('on'), 700);
+  }
+}
+// R18.3: the mirror changing is heard as well as seen
+let mirrorWas = 'empty';
+function watchMirror() {
+  const f = mirrorFrame(machine.state, machine.ctx, world.bodies.player);
+  if (f !== mirrorWas && (f === 'back' || f === 'ghost')) halloweenSfx.mirror();
+  mirrorWas = f;
+}
+const outroCard = $('outroCard');
 const actBtn = $('actBtn');
 actBtn.addEventListener('click', () => world.interact());
 const coarse = matchMedia('(pointer: coarse)');
@@ -103,7 +183,6 @@ const INTRO_SOUND = {
 const SOUND = {
   unlocking: () => sfx.creak(),
   scare: () => { sfx.knock(); sfx.sting(reduced ? 0 : 0.45); },
-  swapping: () => sfx.chime(),
   tryBumped: () => sfx.thud(),
   bumped: () => sfx.thud(),
   revenge: () => sfx.rumble(),
@@ -111,9 +190,13 @@ const SOUND = {
   landing: () => sfx.land(reduced ? 0 : 0.6),
   stopped: () => sfx.thud(),
   sneaking: () => sfx.click(),
-  dark: () => sfx.creak(),
+  dark: () => { sfx.creak(); halloweenSfx.scrawl(); },
   relit: () => { sfx.click(0.35); sfx.slam(0.8); },
   descending: () => sfx.steps(),
+  lobby: () => sfx.chandelier(0.4),
+  writing: () => sfx.paper(),
+  writing2: () => { sfx.paper(); sfx.strike(0.5); },
+  swapping: () => { sfx.chime(); sfx.paper(0.1); },
   signing: () => { sfx.bell(); sfx.stamp(0.35); },
   leaving: () => sfx.creak(),
 };
@@ -125,6 +208,16 @@ machine.subscribe((info) => {
   game.dataset.floor = String(ctx.floor);
   game.dataset.control = machine.control;
   game.dataset.tension = TENSE.has(state) ? '1' : '0';
+  game.dataset.strange = String(strangeness(state)); // R30.5: the edges of the screen darken as the night goes on
+  // R30.6: the last card over the whole tower
+  if (state === 'done') {
+    const [a, b, c] = outroLines(ctx);
+    outroCard.querySelector('.oc-title').textContent = a;
+    outroCard.querySelector('.oc-date').textContent = b;
+    outroCard.querySelector('.oc-line').textContent = c;
+    say(`${a}. ${b}. ${c}`);
+  }
+  outroCard.classList.toggle('on', state === 'done');
   if (machine.control !== 'free' || state === 'locked') inspect.close();
   if (state === 'locked') casefile.reset();
   else if (!CASE_OK.has(state)) casefile.close();
@@ -135,7 +228,7 @@ machine.subscribe((info) => {
   screens.update(info);
   if (!INTRO_SOUND[state]) cutCues();
   INTRO_SOUND[state]?.();
-  setWind(PREGAME.has(state) && state !== 'warning');
+  setMood(moodFor(state));
   SOUND[state]?.();
   setHeart(HEART[state] ?? 0);
 });
@@ -150,6 +243,19 @@ function loop(now) {
   const dt = Math.min(50, now - last);
   last = now;
   world.step(dt);
+  for (const e of world.takeEvents()) onAiEvent(e);
+  watchMirror();
+  // heartbeat follows the story or the ghosts, whichever is more tense; the tension music follows the ghosts (R17.2, R17.3)
+  setHeart(isMuted() || machine.state === 'done' ? 0 : Math.max(HEART[machine.state] ?? 0, world.tension));
+  setTension(world.tension);
+  const fl = world.flash, hasLight = machine.ctx.items.includes('flashlight');
+  if (lightBtn.hidden === hasLight) lightBtn.hidden = !hasLight;
+  if (hasLight) {
+    lightBtn.setAttribute('aria-pressed', String(fl.on));
+    lightBtn.setAttribute('aria-label', `Flashlight ${fl.on ? 'on' : 'off'}, battery ${Math.round(fl.charge * 100)} percent`);
+    lightMeter.style.width = `${Math.round(fl.charge * 100)}%`;
+    lightBtn.classList.toggle('low', fl.charge < 0.25);
+  }
   scene.frame(dt, now);
   const blocked = inspect.isOpen || casefile.isOpen;
   prompt.update(world.focus, scene.focusAnchor?.(), blocked);
@@ -157,7 +263,7 @@ function loop(now) {
   const showAct = coarse.matches && Boolean(world.focus) && !blocked;
   if (actBtn.hidden === showAct) actBtn.hidden = !showAct;
   if (showAct) {
-    actBtn.textContent = `Inspect ${world.focus.name}`;
+    actBtn.textContent = world.focus.leave ? 'Leave hiding' : `Inspect ${world.focus.name}`;
     actBtn.style.bottom = `${Math.max(12, game.clientHeight - panel.getBoundingClientRect().top + game.getBoundingClientRect().top + 10)}px`;
   }
   requestAnimationFrame(loop);
@@ -167,6 +273,7 @@ requestAnimationFrame(loop);
 // A hidden tab pauses story timers and movement, so nothing advances unseen.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { machine.pause(); world.pause(); input.clear(); } else { machine.resume(); world.resume(); last = performance.now(); }
+  pauseAudio(document.hidden);
 });
 
 // UI plumbing
@@ -186,7 +293,6 @@ let paintToggles = () => {
 const toggleSound = () => {
   setMuted(!isMuted());
   setHeart(isMuted() ? 0 : HEART[machine.state] ?? 0);
-  setWind(!isMuted() && PREGAME.has(machine.state) && machine.state !== 'warning');
   paintToggles();
 };
 const toggleMotion = () => { reduced = !reduced; paintToggles(); };
@@ -204,6 +310,7 @@ const screens = createScreens({
   onEnter: unlockAudio,
   settings: {
     sound: { get: () => !isMuted(), toggle: toggleSound },
+    volume: { get: getVolumes, set: setVolume },
     motion: { get: () => reduced, toggle: toggleMotion },
     pixel: {
       label: () => PIXELS[pixelIdx][1],
@@ -221,4 +328,4 @@ paintToggles();
 screens.update({ state: machine.state, ctx: machine.ctx });
 
 // Read-only hook for browser checks.
-window.__mc = { get state() { return machine.state; }, get ctx() { return machine.ctx; }, scene, world };
+window.__mc = { get state() { return machine.state; }, get ctx() { return machine.ctx; }, scene, world, audio: audioDebug };

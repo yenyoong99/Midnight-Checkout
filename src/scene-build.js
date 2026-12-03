@@ -147,7 +147,7 @@ function makeClockTexture() {
     for (const [x, y] of [[5, 1], [10, 5], [5, 10], [1, 5]]) px(g, '#28201e', x, y, 2, 1);
     px(g, '#28201e', 5, 2, 1, 4); // hour hand at 12
     px(g, '#28201e', 6, 2, 1, 4); // minute hand just past 12
-    px(g, '#a8443c', 6, 5, 3, 1);
+    // the red second hand is a separate mesh (scene-halloween.js), so it can tick backwards (R18.4)
   }));
 }
 function makeStripTexture() {

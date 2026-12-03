@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EVIDENCE, ITEMS, INSIGHTS, combine, notebook } from '../src/clues.js';
+import { EVIDENCE, ITEMS, INSIGHTS, QUESTIONS, combine, notebook } from '../src/clues.js';
 import { OBJECTS, objectsOn } from '../src/world/objects.js';
 import { SPOTS } from '../src/world/layout.js';
 import { run, sim } from './helpers.js';
@@ -42,7 +42,7 @@ test('inspecting twice finds evidence and items; the notebook fills in by itself
   const nb = notebook(r.m.ctx);
   assert.equal(nb.evidence[0].title, EVIDENCE.carving.title);
   assert.ok(nb.dates.includes('Oct 31, 1987'));
-  assert.equal(nb.questions.length, 3);
+  assert.equal(nb.questions.length, QUESTIONS.length);
 });
 
 test('hidden clue: under the bed cannot be inspected until the cat leads you there', () => {

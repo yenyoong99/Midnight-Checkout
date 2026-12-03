@@ -3,7 +3,7 @@ import { CONFIG } from './config.js';
 import { PLAYER, other, blockedActor, stoppedActor } from './rules.js';
 import { OBJECT_BY_ID } from './world/objects.js';
 import { createTimers } from './core/timers.js';
-import { EVIDENCE, ITEMS, combine } from './clues.js';
+import { EVIDENCE, ITEMS, NOTES, combine } from './clues.js';
 
 export const initialContext = (run = 1) => ({
   run, // increments on every Replay; timers from older runs never fire
@@ -30,6 +30,7 @@ export const initialContext = (run = 1) => ({
   items: [], // inventory ids
   insights: [], // combination results
   opened: {}, // items unlocked with a code
+  batteries: 0, // spare batteries put into the flashlight
   cat: { 3: false, 2: false, 1: false }, // the black cat has led you to its spot on this floor
   history: [], // lease edits: { who: 'guest' | 'ghost', floor, text }
   sightings: [],
@@ -130,7 +131,7 @@ const silent = {
   SEEN: (state, c, p) => (c.floor === 2 && p && Number.isFinite(p.dist) ? { ...c, view: { dist: p.dist, clear: Boolean(p.clear) } } : null),
   INSPECT: (state, c, p) => {
     const o = OBJECT_BY_ID[p?.id];
-    if (!FREE.has(state) || !o || o.floor !== c.floor || o.hidden?.(c)) return null;
+    if (!FREE.has(state) || !o || o.floor !== c.floor || o.hidden?.(c, state)) return null;
     const n = (c.inspected[o.id] ?? 0) + 1;
     let next = { ...c, inspected: { ...c.inspected, [o.id]: n } };
     const f = o.finds?.({ state, ctx: next, n }) ?? {};
@@ -147,10 +148,22 @@ const silent = {
     if (!hit || c.insights.includes(hit.id)) return null;
     return { ...c, insights: [...c.insights, hit.id] };
   },
-  // R27.3/27.5: offer the lobby candy to the black cat
+  // R27.3/27.5: offer the lobby candy to the black cat; R15.1: a spare battery refills the flashlight
   USE: (state, c, p) => {
+    if (p?.item === 'battery') {
+      if (!CASE_OK.has(state) || !c.items.includes('battery') || !c.items.includes('flashlight')) return null;
+      return { ...c, items: c.items.filter((i) => i !== 'battery'), batteries: c.batteries + 1 };
+    }
     if (!FREE.has(state) || p?.item !== 'candy' || p?.on !== 'cat1' || c.floor !== 1 || !c.items.includes('candy') || c.cat[1]) return null;
     return { ...c, items: c.items.filter((i) => i !== 'candy'), cat: { ...c.cat, 1: true } };
+  },
+  // a ghost encounter for the notebook, sent by the world; may carry evidence
+  NOTE: (state, c, p) => {
+    const n = NOTES[p?.id];
+    if (!n || !FREE.has(state)) return null;
+    let next = n.kind === 'sighting' ? sight(c, n.text) : observe(c, n.text);
+    if (n.evidence) next = evid(next, n.evidence);
+    return next === c ? null : next;
   },
   // a password clue opens a locked item
   CODE: (state, c, p) => {

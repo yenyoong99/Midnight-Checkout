@@ -247,3 +247,23 @@ test('no furniture overlaps a named spot the story relies on', () => {
     assert.ok(!FURNITURE[floor].some((f) => rectDist(f.r, x, z) < R), name);
   }
 });
+
+test('clicking any object walks you into its reach and inspects it, even behind furniture (the 213 mirror over the tub)', () => {
+  const t = sim();
+  t.w.calm = true;
+  t.w.onInteract = (id) => t.m.send('INSPECT', { id }); // as main.js does
+  const stages = { 3: () => {}, 2: () => { t.m.send('UNLOCK'); t.until('ghost'); t.m.send('SWAP'); t.until('lit'); t.m.send('LIGHTS_OFF'); t.until('dark'); }, 1: () => { t.m.send('SNEAK'); t.until('desk'); } };
+  const starts = { 3: [[5.1, 3.4], [1.0, 5.8]], 2: [[4.5, 2.5], [2.2, 6.2]], 1: [[3.2, 2.0], [5.5, 5.5]] };
+  for (const f of [3, 2, 1]) {
+    stages[f]();
+    for (const o of objectsOn(f).filter((x) => !x.follows && !x.npc && !x.hidden?.(t.m.ctx, t.m.state) && !/door/.test(x.id))) {
+      for (const [x, z] of starts[f]) {
+        Object.assign(t.P, { x, z });
+        const before = t.m.ctx.inspected[o.id] ?? 0;
+        assert.ok(t.w.clickAt((o.rect[0] + o.rect[2]) / 2, (o.rect[1] + o.rect[3]) / 2, o.id), `${o.id}: a path from ${x},${z}`);
+        t.ticks(9000);
+        assert.ok((t.m.ctx.inspected[o.id] ?? 0) > before, `${o.id} inspected after walking from ${x},${z} (stopped at ${t.P.x.toFixed(2)},${t.P.z.toFixed(2)})`);
+      }
+    }
+  }
+});

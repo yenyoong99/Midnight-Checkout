@@ -21,6 +21,26 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
   background: radial-gradient(ellipse at 55% 50%, transparent 30%, #0c0a1099 100%);
 }
 .game[data-tension="1"] .vignette::after { opacity: 1; }
+/* R30.5: the hotel grows stranger; the edges close in a little per level (slow fade, never a flash) */
+.vignette::before {
+  content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 2.4s ease;
+  background: radial-gradient(ellipse at 55% 48%, transparent 42%, #1c234066 75%, #382e3bcc 100%);
+}
+.game[data-strange="1"] .vignette::before { opacity: 0.35; }
+.game[data-strange="2"] .vignette::before { opacity: 0.65; }
+.game[data-strange="3"] .vignette::before { opacity: 0.9; }
+.game[data-pregame="1"] .vignette::before { opacity: 0; }
+/* R30.6: the outro card over the whole tower */
+.outro-card { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 2; width: min(30rem, calc(100% - 32px));
+  text-align: center; pointer-events: none; opacity: 0; transition: opacity 1.6s ease 0.8s; text-shadow: 0 2px 0 #000, 0 0 12px #000; }
+.outro-card.on { opacity: 1; }
+.outro-card p { margin: 0; }
+.oc-title { font-family: "Press Start 2P", monospace; font-size: 16px; color: #ffb868; letter-spacing: 1px; }
+.oc-date { font-family: "Press Start 2P", monospace; font-size: 11px; color: #e0782e; margin-top: 8px !important; }
+.oc-line { font-size: 15px; color: #e8d6b2; margin-top: 8px !important; line-height: 1.4; }
+.reduced .outro-card { transition-duration: 0.4s; transition-delay: 0s; }
+@media (max-width: 760px) { .outro-card { top: 84px; } .oc-title { font-size: 14px; } .oc-line { font-size: 14px; } }
+@media (min-width: 761px) and (max-height: 500px) { .outro-card { top: 46px; } .oc-line { font-size: 13px; } }
 .nogl { position: absolute; top: 56px; left: 12px; margin: 0; padding: 8px 10px; background: #000a; font-size: 14px; z-index: 4; }
 
 .hud { position: absolute; top: 10px; right: 10px; z-index: 6; display: flex; gap: 6px; }
@@ -272,6 +292,11 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
 .menu-panel[hidden] { display: none; }
 .menu-panel p { margin: 0 0 8px; line-height: 1.45; }
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 0; }
+.volumes { border-top: 1px solid #e8d6b222; border-bottom: 1px solid #e8d6b222; margin: 2px 0; padding: 2px 0; }
+.setting.vol { padding: 3px 0; font-size: 0.92em; }
+.setting.vol input[type="range"] { width: min(11rem, 48vw); accent-color: #e0782e; }
+.setting.vol input:disabled { opacity: 0.4; }
+@media (max-height: 500px) { .volumes { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; } .setting.vol input[type="range"] { width: 7rem; } }
 @media (max-width: 760px) { .title { padding-top: 70px; } .screen-card { font-size: 15px; padding: 16px 16px 14px; } }
 @media (max-height: 500px) {
   .screen { padding-top: 44px; }
@@ -359,7 +384,7 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
 .reduced .page:not([hidden]) { animation-duration: 0.001s; }
 @media (prefers-reduced-motion: reduce) { .page:not([hidden]) { animation-duration: 0.001s; } }
 @media (max-width: 760px) {
-  .case-btns { top: 8px; left: 8px; gap: 4px; }
+  .case-btns { top: 44px; left: 8px; gap: 4px; }
   .case-btn { padding: 6px 8px; font-size: 12px; }
   .case-btn .long { display: none; }
   .case-btn .short { display: inline; }
@@ -372,4 +397,28 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
   .case-btn { padding: 5px 8px; font-size: 12px; }
   .hint { top: 40px; }
   .case { top: 40px; max-height: calc(100% - 48px); width: 380px; }
+}
+
+/* ---- Phase 3: flashlight button, alerts, the chill of a ghost's touch */
+.light-btn[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
+.meter { display: inline-block; width: 26px; height: 7px; margin-left: 5px; border: 1px solid currentColor; vertical-align: 1px; }
+.meter span { display: block; height: 100%; background: currentColor; width: 100%; }
+.light-btn.low .meter span { background: var(--stamp); }
+.alert {
+  position: absolute; z-index: 6; left: 50%; top: 54px; transform: translateX(-50%); margin: 0; max-width: min(28rem, 90%);
+  padding: 7px 12px; text-align: center; font-size: 15px; color: var(--paper); background: #0b0f22e6; border: 1px solid #e8d6b255; border-radius: 3px;
+  opacity: 0; transition: opacity 0.4s ease; pointer-events: none;
+}
+.alert.on { opacity: 1; }
+.chill { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 0.45s ease;
+  background: radial-gradient(ellipse at 50% 50%, transparent 45%, #a8dbe866 100%); }
+.chill.on { opacity: 1; }
+.game[data-pregame="1"] .alert { display: none; }
+@media (max-width: 760px) { .alert { top: 74px; font-size: 14px; } }
+.reduced .alert, .reduced .chill { transition-duration: 0.3s; }
+@media (max-width: 760px) {
+  .hint { top: 76px; }
+  .case { top: 76px; max-height: calc(100% - 88px); }
+  .inspect { top: 78px; }
+  .alert { top: 112px; }
 }

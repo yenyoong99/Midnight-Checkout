@@ -22,6 +22,8 @@ node scripts/shots.mjs   # browser check against the preview server (needs Chrom
 
 **Investigating.** Some things show more the second time you look. A black cat waits on every floor: look at it (in the lobby, offer it the candy) and it leads you to something hidden. Everything you find goes into the case file: **Items** (I) and **Notebook** (J). In the notebook, tick two or three pieces of evidence and press **Compare**; the right ones give an insight and answer the open questions. The diary needs a four-digit code, and the evidence tells you which. None of this is needed to finish.
 
+**Ghosts.** The Rulekeeper is not alone. In 313 a double of you appears after the scare and copies your steps. In 213 a sheet ghost drifts through the walls and dives at fast movement: hold **Shift** to sneak, or turn on the flashlight (**F**, from the wardrobe) and it flees. In the lobby a tall figure only moves while you look away: keep your eyes on it and it goes. You can hide in the wardrobe, the bath and under the front desk. Ghosts never hurt you; a touch pushes you away and goes in your notebook.
+
 You can play the whole story from the lease alone, or by walking: walking into the open door while you hold TENANT is the same as **Try the door**, walking up to the ghost in Room 213 is the same as **Walk to the door**, and in the dark you can walk out yourself.
 
 
@@ -39,14 +41,18 @@ You can play the whole story from the lease alone, or by walking: walking into t
 **Lobby**
 8. The ledger says you checked into 313 on Oct 31, 1987. **Sign out** (you walk to the desk first). CHECKED OUT. A new line appears in red: the ghost has your room now.
 
+**Settings** on the title screen has a volume slider for each sound channel (master, music, ambience, effects, ghosts, heartbeat), reduced motion and pixel size.
+
 **Replay** resets everything at any time. Keyboard: Tab and Enter or Space; focus moves to the next action by itself. **Sound** mutes. **Motion** turns reduced motion on or off (the scare becomes a still face, floor changes skip the black fade). **Fullscreen** keeps your progress. On phones the lease is a bottom drawer.
 
 ## Halloween Night
 It is October 31, 1987. Each floor is dressed for the hotel's Halloween ball: a jack-o'-lantern and paper bats in 313, a jack-o'-lantern on the corner chair, black candles and cobwebs in 213, jack-o'-lanterns at the front door, a candy basket and pennants in the lobby. Bats cross the moonlit windows. Inspect the decorations: they remember 1987, and some of them change after the ghost shows up.
 
+The hotel grows stranger as you go down. After the face, the clock in 313 ticks backwards and a shadow crosses the floor with nobody to cast it. In 213 the mirror stops copying you, and when the lights go out something writes on the wall. Every part of the hotel has its own original music, generated in code: a music-box waltz on the title screen, the lobby's out-of-tune piano, a drone that rises when a ghost gets close.
+
 ## Kiro features used
 
-- **Spec**: `.kiro/specs/midnight-checkout/` holds the V4 requirements (R1–R25), the design (machine, world layer, camera) and tasks by phase. Phase 1 is built. The two rules (door blocks the TENANT; the ghost stops guests it can see) are written as acceptance criteria before code.
+- **Spec**: `.kiro/specs/midnight-checkout/` holds the V4 requirements (R1–R25), the design (machine, world layer, camera) and tasks by phase. Phases 1–4 are built (movement, detective systems, ghost AI, cinematic horror). The two rules (door blocks the TENANT; the ghost stops guests it can see) are written as acceptance criteria before code.
 - **Steering**: `.kiro/steering/project.md` fixes the stack, the three floors, state ownership (machine, world, listeners), controls, the one-scare limit, the no-flash rule, ink colours and the palette.
 - **Vibe coding**: visual passes driven by screenshots of every scene at three screen sizes.
 - Not used: MCP servers and hooks. Screenshots come from `scripts/shots.mjs` (playwright-core driving local Chrome).
@@ -70,11 +76,15 @@ src/scene-halloween.js  decorations for the three floors
 src/ui/screens.js   warning, intro captions, title menu
 src/ui/casefile.js  Items, Evidence (compare), Notes, Lease history
 src/clues.js        evidence, items, insights, notebook pages
+src/ai/             ghost state machines, senses, the four ghosts
+src/scene-ghosts.js ghost models, flashlight beam
 src/scare.js        full-screen pixel ghost face
-src/audio.js        WebAudio effects and heartbeat
+src/audio.js        WebAudio: five channels, score and ambience, effects, heartbeat
+src/audio-mood.js   music and ambience per state, tension layers, sound placement (pure)
+src/anomalies.js    mirror, clock, wall writing, shadows, strangeness, outro card (pure)
 src/ui.js           drawer and fullscreen plumbing
 test/               node:test with a fake scheduler (machine only, and machine + world at 60 fps)
-scripts/shots.mjs   browser check: 3 sizes, lease run, movement run, replay, fullscreen, keyboard, reduced motion
+scripts/shots.mjs   browser check: 3 sizes, lease run, movement run, detective, ghosts, audio, anomalies, replay, fullscreen, keyboard, reduced motion
 ```
 
 ## Credits
