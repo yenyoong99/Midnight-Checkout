@@ -39,6 +39,28 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
 .oc-date { font-family: "Press Start 2P", monospace; font-size: 11px; color: #e0782e; margin-top: 8px !important; }
 .oc-line { font-size: 15px; color: #e8d6b2; margin-top: 8px !important; line-height: 1.4; }
 .reduced .outro-card { transition-duration: 0.4s; transition-delay: 0s; }
+/* V5 Hunt mode: candles and the hotel clock, top centre (second row on phones) */
+.status { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px;
+  padding: 5px 10px; background: #151319cc; border: 1px solid #e8d6b233; border-radius: 4px; pointer-events: none; }
+.status[hidden] { display: none; }
+.candles { display: flex; gap: 5px; }
+.candle { width: 8px; height: 16px; background: #e8d6b2; border-radius: 1px; position: relative; margin-top: 6px; transition: background 0.5s ease, opacity 0.5s ease; }
+.candle::before { content: ""; position: absolute; left: 2px; top: -7px; width: 4px; height: 6px; border-radius: 2px 2px 1px 1px; background: #ffb868;
+  box-shadow: 0 0 6px #ffb868; transition: opacity 0.6s ease; }
+.candle.out { background: #6b6170; }
+.candle.out::before { opacity: 0; }
+.hotel-clock { font-family: "Press Start 2P", monospace; font-size: 11px; color: #e8d6b2; letter-spacing: 1px; transition: color 0.8s ease; }
+.status.late .hotel-clock { color: #e0604f; }
+.game[data-pregame="1"] .status { display: none; }
+.game[data-state="done"] .status, .game[data-state="outro"] .status, .game[data-state="leaving"] .status { opacity: 0; transition: opacity 0.6s ease; }
+@media (max-width: 760px) { .status { top: 44px; left: auto; right: 8px; transform: none; padding: 4px 8px; } }
+/* the card when the last candle goes out, or the front desk closes */
+.fate-card { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 5; width: min(30rem, calc(100% - 32px)); text-align: center;
+  pointer-events: none; opacity: 0; transition: opacity 0.7s ease; text-shadow: 0 2px 0 #000, 0 0 14px #000; }
+.fate-card.on { opacity: 1; }
+.game[data-state="caught"] .lease .hot, .game[data-state="expired"] .lease .hot { visibility: hidden; }
+.fate-card p { margin: 0; }
+.setting-note { margin: -2px 0 6px !important; font-size: 0.85em; color: #e8d6b2b3; line-height: 1.35; }
 @media (max-width: 760px) { .outro-card { top: 84px; } .oc-title { font-size: 14px; } .oc-line { font-size: 14px; } }
 @media (min-width: 761px) and (max-height: 500px) { .outro-card { top: 46px; } .oc-line { font-size: 13px; } }
 .nogl { position: absolute; top: 56px; left: 12px; margin: 0; padding: 8px 10px; background: #000a; font-size: 14px; z-index: 4; }

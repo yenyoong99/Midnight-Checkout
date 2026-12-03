@@ -53,6 +53,7 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
 
   const instant = () => getScale() < 0.1;
   const queue = (event, payload) => outbox.push([event, payload]);
+  let forcedCalm = false; // set from outside (checks); Story mode calms the ghosts by itself
 
   // ---- walkability (the same solids feed collision and pathfinding)
   function openDoors(floor) {
@@ -294,8 +295,16 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
     const prev = state;
     state = info.state;
     ctx = info.ctx;
+    ghosts.calm = forcedCalm || ctx.mode === 'story'; // Story mode: no extra ghosts
     if (info.event === 'REPLAY' || state === 'locked') { resetAll(); return; }
     if (state === prev) return;
+    // sent back to a checkpoint: clear the floor (ghosts, hiding, paths) and replay the arrival
+    if (info.event === 'RESPAWN') {
+      for (const k of ACTORS) { jobs[k] = []; Object.assign(bodies[k], { vx: 0, vz: 0, speed: 0 }); }
+      path = null; pending = null; focus = null; hidden = null; lastView = null; intercepted = false;
+      noises = []; flash.on = false;
+      ghosts.reset();
+    }
     if (pending && pending.state !== state) pending = null;
     if (!FREE.has(state)) { path = null; bodies[PLAYER].vx = bodies[PLAYER].vz = 0; unhide(); } // story beats bring you out of hiding first
     enter[state]?.(info.prev);
@@ -348,7 +357,7 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
     env: (floor) => ({ light: lightOf(floor), hidden: Boolean(hidden), playerSpeed: bodies[PLAYER].speed, flash, solids: solids(floor), noises }),
     note: (id) => queue('NOTE', { id }),
     emit: (kind, g) => aiEvents.push({ kind, type: g.def.type }),
-    // a touch never hurts: you are pushed a tile away, the screen chills, the notebook remembers
+    // a touch pushes you a tile away, the screen chills, the notebook remembers; in Hunt mode a candle goes out
     touch(g) {
       const p = bodies[PLAYER];
       if (!FREE.has(state) || hidden) return;
@@ -359,6 +368,7 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
       push(PLAYER, to, 320);
       aiEvents.push({ kind: 'touch', type: g.def.type });
       queue('NOTE', { id: `${g.def.type}Touch` });
+      queue('HURT', { by: g.def.type });
     },
   };
   const ghosts = createGhosts(api);
@@ -589,7 +599,7 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
     get rulekeeper() { return ghosts.rulekeeper; },
     get tension() { return ghosts.tension(); },
     get calm() { return ghosts.calm; },
-    set calm(v) { ghosts.calm = v; },
+    set calm(v) { forcedCalm = Boolean(v); ghosts.calm = forcedCalm || machine.ctx.mode === 'story'; },
     takeEvents() { const e = aiEvents; aiEvents = []; return e; },
     solids, rectOf, visibleObjects,
   };

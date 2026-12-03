@@ -310,6 +310,16 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
   }
 
   // ---- Room 213
+  // sent back by the last candle: the room as it was when you fell in
+  function restore2() {
+    const f2 = floors[2], p = actors[PLAYER];
+    anims = [];
+    pump[2] = 1;
+    p.bodyMats.forEach((m) => { m.emissiveIntensity = 1; });
+    f2.hinge.rotation.y = 0;
+    f2.spillMat.opacity = 0; f2.porchMat.opacity = 0;
+    hw.pumpkins[2][0].group.rotation.y = Math.PI;
+  }
   function landing() {
     const f2 = floors[2], p = actors[PLAYER], g = actors[GHOST];
     switchFloor(2);
@@ -405,14 +415,16 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
       case 'bumped': bounceFx(ctx.blocked ?? ctx.tenant, T.bounce); break;
       case 'revenge': revenge(); break;
       case 'falling': falling(); break;
-      case 'landing': landing(); break;
+      case 'landing': if (prev === 'caught') restore2(); landing(); break;
       case 'walking': walking2(); break;
       case 'stopped': stopped2(); break;
       case 'sneaking': sneaking(); break;
       case 'dark': darkDoor(); break;
       case 'relit': relit(); break;
       case 'descending': fadeTo(1, 400); break;
-      case 'lobby': arriveLobby(); break;
+      case 'lobby': if (prev === 'caught') anims = []; arriveLobby(); break;
+      case 'caught': anims = []; fadeTo(1, 900, 300); break;
+      case 'expired': fadeTo(0.85, 1600); break;
       case 'signing': ringBell(); break;
       case 'leaving': leaveLobby(); break;
       case 'outro': outro(); break;

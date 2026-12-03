@@ -15,5 +15,7 @@ export const CONFIG = {
     margin: 26, // px kept between must-see objects and the free-area edge
   },
   render: { pixel: 'auto' }, // CSS px per render pixel, or 'auto'
+  // V5 difficulty (Hunt mode): three candles, a checkout deadline in real ms, a short grace after each hit
+  hunt: { lives: 3, deadline: 12 * 60 * 1000, grace: 2500, warnAt: 2 * 60 * 1000 },
   fallback: 6000, // ms before a walk-driven story step advances without the world (tests, stuck paths)
 };

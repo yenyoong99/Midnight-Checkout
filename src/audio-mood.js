@@ -36,6 +36,8 @@ export function moodFor(state) {
   if (DARK.has(state)) return { music: 'dark', ambient: 'moon' };
   if (LOBBY.has(state)) return { music: 'lobby', ambient: 'clock' };
   if (state === 'signing') return { music: 'silence', ambient: 'clock' };
+  if (state === 'caught') return { music: null, ambient: 'wind' };
+  if (state === 'expired') return { music: 'silence', ambient: 'clock' };
   if (state === 'leaving' || state === 'outro' || state === 'done') return { music: 'ending', ambient: 'wind' };
   return { music: null, ambient: null };
 }

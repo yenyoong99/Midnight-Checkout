@@ -140,6 +140,8 @@ export const sfx = {
   slam: (at = 0) => { tone({ f: 95, f2: 40, dur: 0.28, type: 'triangle', gain: 0.6, at }); noise({ dur: 0.2, gain: 0.12, at, f: 900, f2: 200 }); },
   steps: () => { for (let i = 0; i < 5; i++) tone({ f: 190, f2: 110, dur: 0.06, type: 'triangle', gain: 0.08, at: 0.12 + i * 0.17 }); },
   bell: () => { tone({ f: 1320, dur: 1.2, gain: 0.12 }); tone({ f: 2640, dur: 0.7, gain: 0.04 }); },
+  // V5: a candle goes out
+  snuff: (at = 0) => { noise({ dur: 0.45, gain: 0.09, at, type: 'bandpass', f: 1400, f2: 300, q: 0.9 }); tone({ f: 220, f2: 110, dur: 0.5, type: 'triangle', gain: 0.06, at: at + 0.05 }); },
   stamp: (at = 0) => { tone({ f: 90, f2: 35, dur: 0.18, type: 'triangle', gain: 0.55, at }); tone({ f: 500, f2: 200, dur: 0.05, type: 'square', gain: 0.05, at }); },
   // R17.4: paper and the lease
   paper: (at = 0) => noise({ dur: 0.35, gain: 0.05, at, type: 'bandpass', f: 3200, f2: 1800, q: 0.9 }),

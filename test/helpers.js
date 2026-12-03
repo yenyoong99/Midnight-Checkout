@@ -44,7 +44,7 @@ export function sim({ getScale } = {}) {
   const w = createWorld({ machine: m, input, getScale });
   const enteredAt = {};
   m.subscribe(({ state }) => { enteredAt[state] = s.now(); });
-  const tick = (ms = 16) => { w.step(ms); s.advance(ms); };
+  const tick = (ms = 16) => { w.step(ms); m.tick(ms); s.advance(ms); };
   const until = (state, limit = 30000) => {
     for (let t = 0; m.state !== state && t < limit; t += 16) tick();
     return m.state === state;

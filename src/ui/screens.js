@@ -15,13 +15,14 @@ export function createScreens({ send, onEnter, settings }) {
     caption: $('introCaption'), card: $('introCard'), live: $('live'),
     enter: $('enterBtn'), skip: $('skipBtn'), newGame: $('newGameBtn'),
     settingsBtn: $('settingsBtn'), creditsBtn: $('creditsBtn'), settings: $('settingsPanel'), credits: $('creditsPanel'),
-    sound: $('setSound'), motion: $('setMotion'), pixel: $('setPixel'),
+    sound: $('setSound'), motion: $('setMotion'), pixel: $('setPixel'), mode: $('setMode'), modeNote: $('modeNote'),
   };
   let shown = null;
 
   el.enter.addEventListener('click', () => { onEnter(); send('ENTER'); });
   el.skip.addEventListener('click', () => send('SKIP'));
-  el.newGame.addEventListener('click', () => send('NEW_GAME'));
+  el.newGame.addEventListener('click', () => send('NEW_GAME', { mode: settings.mode.get() }));
+  el.mode.addEventListener('click', () => { settings.mode.toggle(); repaint(); });
   const panel = (btn, node, otherBtn, other) => btn.addEventListener('click', () => {
     const open = node.hidden;
     node.hidden = !open;
@@ -56,6 +57,11 @@ export function createScreens({ send, onEnter, settings }) {
     el.motion.textContent = rm ? 'On' : 'Off';
     el.motion.setAttribute('aria-pressed', String(rm));
     el.pixel.textContent = settings.pixel.label();
+    const hunt = settings.mode.get() === 'hunt';
+    el.mode.textContent = hunt ? 'Hunt' : 'Story';
+    el.modeNote.textContent = hunt
+      ? 'Three candles. A ghost that reaches you puts one out; lose all three and the hotel sends you back to the start of the floor. The front desk closes at 1:00 AM.'
+      : 'No candles, no clock, no wandering ghosts. Just the story and the clues.';
     const v = settings.volume.get();
     for (const [k, input] of Object.entries(sliders)) {
       input.value = String(Math.round(v[k] * 100));

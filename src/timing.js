@@ -12,6 +12,7 @@ export const T = {
   land: 1100,
   walk2: 1100, stop2: 800,
   lightsOff: 600, ghostLeave: 1700, relit: 1400,
+  caught: 2400,
   descend: 1000, arrive: 1700, sign: 1600, leave: 1900, outro: 2600,
   // R28 intro shots (about 26 s); with reduced motion each shot is a still held for shotMin
   shotMoon: 4500, shotHotel: 4500, shotArrive: 4800, shotLobby: 5000, shotCorridor: 3400, shotTitle: 3600, shotMin: 1800,

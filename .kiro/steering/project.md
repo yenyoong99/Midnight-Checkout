@@ -1,7 +1,7 @@
 ---
 inclusion: always
 ---
-# Midnight Checkout: project rules (V4 "The Hotel Remembers")
+# Midnight Checkout: project rules (V4 "The Hotel Remembers", V5 additions in requirements section 20)
 
 - Pure front end: HTML, CSS, JavaScript, Three.js, Vite. No backend, no network calls at runtime. Static build via `npm run build`.
 - Spec: `.kiro/specs/midnight-checkout/requirements.md` (V4, R1–R25). Build it in the phases of R25, one phase at a time, and report after each phase (features, files, limitations, tests, build, remaining work).
@@ -20,7 +20,8 @@ inclusion: always
   - `src/world/` owns positions and movement (collision, paths, scripted walks, trigger zones, interaction focus). It reads the machine and sends events back only from `step()`.
   - Lease, scene, scare overlay, audio and UI panels react to the machine (and the scene reads world positions). They never call each other. `main.js` wires input, the loop and UI plumbing only.
 - Music, ambience and anomalies are pure functions of story state, case file and position (`src/audio-mood.js`, `src/anomalies.js`): deterministic, reset by Replay, never solid, never on a path. Audio has five channels (music, ambient, sfx, ghost, heart) with volumes; nothing plays before ENTER HOTEL.
-- Ghost AI lives in `src/ai/` (state machines, senses, ghost types). Extra ghosts must never collide, never act during story beats, and always give up a chase; only the Rulekeeper touches story rules.
+- V5 difficulty: Hunt mode (default) has three candles, floor checkpoints and a 12-minute checkout clock; a ghost's touch puts out a candle. Story mode has none of that and keeps the lease-only path. Both live in the machine ctx (`mode`, `lives`, `elapsed`, `checkpoint`).
+- Ghost AI lives in `src/ai/` (state machines, senses, ghost types). Extra ghosts must never collide, never act during story beats, never hurt during a beat or a grace period, and always give up a chase; only the Rulekeeper touches story rules.
 - Rules live in `src/rules.js` with tests: `blocksActor` (door blocks the TENANT) and `ghostSees` (the ghost stops guests it can see: Room 213, lights ON, clear line of sight, within range).
 - Ink colours: player writes in blue, ghost writes in dark red, system rulings in black italic, stamp in red pixel font.
 - Body text uses a readable font. The pixel font is for titles, the stamp, role badges and key caps only.

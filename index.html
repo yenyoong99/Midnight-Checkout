@@ -12,6 +12,12 @@
     <div class="room" id="room"></div>
     <div class="vignette" aria-hidden="true"></div>
     <div class="outro-card" id="outroCard" aria-hidden="true"><p class="oc-title"></p><p class="oc-date"></p><p class="oc-line"></p></div>
+    <!-- V5 Hunt mode: candles (lives) and the hotel clock; the card shown when the hotel takes you back or closes -->
+    <div class="status" id="status" aria-label="Candles and checkout clock" hidden>
+      <span class="candles" id="candles" role="img" aria-label="3 candles"></span>
+      <span class="hotel-clock" id="hotelClock">12:02 AM</span>
+    </div>
+    <div class="fate-card" id="fateCard" aria-hidden="true"><p class="oc-title" id="fateTitle"></p><p class="oc-line" id="fateLine"></p></div>
     <p class="nogl" id="nogl" hidden>This room needs WebGL. The lease still works.</p>
 
     <!-- R16.3 horror warning: the first screen; ENTER HOTEL is the gesture that unlocks audio -->
@@ -44,6 +50,8 @@
           <button class="menu-btn" id="creditsBtn" type="button" aria-expanded="false" aria-controls="creditsPanel">Credits</button>
         </div>
         <div class="menu-panel" id="settingsPanel" hidden>
+          <div class="setting"><span>Difficulty</span><button class="menu-btn" id="setMode" type="button">Hunt</button></div>
+          <p class="setting-note" id="modeNote"></p>
           <div class="setting"><span>Sound</span><button class="menu-btn" id="setSound" type="button" aria-pressed="false">On</button></div>
           <div class="setting"><span>Reduced motion</span><button class="menu-btn" id="setMotion" type="button" aria-pressed="false">Off</button></div>
           <div class="setting"><span>Pixel size</span><button class="menu-btn" id="setPixel" type="button">Auto</button></div>

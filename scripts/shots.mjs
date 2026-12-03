@@ -846,7 +846,72 @@ async function cinematic(vp) {
   await ctx.close();
 }
 
-// ONLY=intro|detective|haunt|play|explore|replay|fullscreen|keyboard|reduced|audio|cinematic runs one group
+// V5 Hunt mode: candles, the checkout clock, being sent back to the floor, closing time, Story mode
+async function hunt(vp) {
+  const { ctx, page } = await open(vp, { keepIntro: true });
+  const L = `${vp.name} hunt`;
+  const W = (fn, arg) => page.evaluate(fn, arg);
+  await page.click('#enterBtn'); await page.click('#skipBtn');
+  await page.click('#settingsBtn');
+  check(`${L}: Difficulty defaults to Hunt and explains itself`, (await page.textContent('#setMode')) === 'Hunt' && /Three candles/.test(await page.textContent('#modeNote')));
+  await page.click('#settingsBtn');
+  await page.click('#newGameBtn');
+  await until(page, 'locked');
+  await W(() => { window.__mc.world.calm = true; });
+  const st = () => W(() => ({ hidden: document.getElementById('status').hidden, lit: document.querySelectorAll('#candles .candle:not(.out)').length, clock: document.getElementById('hotelClock').textContent }));
+  let s = await st();
+  check(`${L}: three candles and the hotel clock at 12:02 AM`, !s.hidden && s.lit === 3 && s.clock === '12:02 AM', JSON.stringify(s));
+  check(`${L}: the status is clear of the top bar and the case buttons`, await W(() => {
+    const a = document.getElementById('status').getBoundingClientRect();
+    return ['hud', 'caseBtns'].every((id) => { const b = document.getElementById(id).getBoundingClientRect(); return a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom; }) && a.left >= 0 && a.right <= innerWidth;
+  }));
+  await page.click('#lockedBtn'); await until(page, 'ghost', 20000);
+  await page.click('#swapBtn'); await until(page, 'lit', 25000);
+  await W(() => window.__mc.send('HURT'));
+  await wait(300);
+  s = await st();
+  check(`${L}: a hit puts out one candle`, s.lit === 2 && /candle/i.test(await page.textContent('#alert')), JSON.stringify(s));
+  await shot(page, vp, '60-candle');
+  for (let i = 0; i < 2; i++) { await wait(2700); await W(() => window.__mc.send('HURT')); }
+  await until(page, 'caught', 3000);
+  await wait(900);
+  check(`${L}: the last candle: you are caught, the card says so`, await W(() => document.getElementById('fateCard').classList.contains('on') && /LAST CANDLE/.test(document.getElementById('fateTitle').textContent)));
+  await shot(page, vp, '61-caught');
+  await until(page, 'lit', 12000);
+  await wait(500);
+  const r = await W(() => ({ c: window.__mc.ctx, card: document.getElementById('fateCard').classList.contains('on'), p: window.__mc.world.bodies.player, shown: window.__mc.scene.debug.shownFloor }));
+  s = await st();
+  check(`${L}: back at the start of 213 with three candles, card gone, still completable`, r.c.lives === 3 && r.c.deaths === 1 && r.c.floor === 2 && r.shown === 2 && !r.card && s.lit === 3
+    && Math.hypot(r.p.x - 5.5, r.p.z - 1.8) < 0.4 && await usable(page, ['lightsBtn']), JSON.stringify({ lives: r.c.lives, deaths: r.c.deaths, card: r.card, p: [r.p.x, r.p.z] }));
+  await shot(page, vp, '62-respawn');
+  await page.click('#lightsBtn'); await until(page, 'dark', 20000);
+  await page.click('#sneakBtn'); await until(page, 'desk', 25000);
+  await W(() => window.__mc.tick(10 * 60 * 1000 + 30000));
+  await wait(300);
+  check(`${L}: in the last two minutes the clock turns red`, await W(() => document.getElementById('status').classList.contains('late')));
+  await W(() => window.__mc.tick(3 * 60 * 1000));
+  await until(page, 'expired', 3000);
+  await wait(900);
+  check(`${L}: at 1:00 AM the front desk closes; Replay is offered`, await W(() => /front desk is closed/.test(document.getElementById('fateLine').textContent) && document.getElementById('fateCard').classList.contains('on')) && await usable(page, ['replayBtn']));
+  await shot(page, vp, '63-expired');
+  await page.click('#replayBtn');
+  await wait(400);
+  s = await st();
+  check(`${L}: Replay: clock back to 12:02, three candles, no card`, s.lit === 3 && s.clock === '12:02 AM' && !(await W(() => document.getElementById('fateCard').classList.contains('on'))), JSON.stringify(s));
+  await ctx.close();
+  // Story mode
+  const o = await open(vp, { keepIntro: true });
+  await o.page.click('#enterBtn'); await o.page.click('#skipBtn');
+  await o.page.click('#settingsBtn'); await o.page.click('#setMode');
+  check(`${L}: Story mode can be chosen`, (await o.page.textContent('#setMode')) === 'Story');
+  await o.page.click('#newGameBtn');
+  await until(o.page, 'locked');
+  const sm = await o.page.evaluate(() => ({ mode: window.__mc.ctx.mode, hidden: document.getElementById('status').hidden, calm: window.__mc.world.calm, hurt: window.__mc.send('HURT') }));
+  check(`${L}: Story mode: no candles, no clock, calm ghosts, nothing hurts`, sm.mode === 'story' && sm.hidden && sm.calm && !sm.hurt, JSON.stringify(sm));
+  await o.ctx.close();
+}
+
+// ONLY=intro|detective|haunt|play|explore|replay|fullscreen|keyboard|reduced|audio|cinematic|hunt runs one group
 const only = process.env.ONLY;
 const run = (name) => !only || only === name;
 if (run('intro')) await intro();
@@ -860,6 +925,7 @@ if (run('keyboard')) await keyboard();
 if (run('reduced')) await reduced();
 if (run('audio')) await audio();
 if (run('cinematic')) for (const vp of VIEWPORTS) await cinematic(vp);
+if (run('hunt')) for (const vp of VIEWPORTS) await hunt(vp);
 console.log(errors.length ? 'CONSOLE ISSUES:\n' + errors.join('\n') : 'No console errors or warnings');
 await browser.close();
 const failed = results.filter((r) => !r.ok).length;

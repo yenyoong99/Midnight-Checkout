@@ -72,3 +72,24 @@
 ## V4 Phase 5: Polish & Release
 - [ ] Virtual joystick, touch buttons, compact HUD with floor indicator, pause menu, settings (volumes, pixel density)
 - [ ] Loading screen, performance pass, browser compatibility, Replay stress tests
+
+## V5.1 Danger: candles, checkpoints, the checkout clock (done)
+- [x] R31 written into `requirements.md` (section 20) with the approved scope changes
+- [x] Machine: `mode` (hunt/story), `lives`, `deaths`, `elapsed`, `checkpoint`; `HURT` with a grace period; `caught` and `expired` states; `RESPAWN` replays the floor arrival (`landing`, `lobby`) keeping evidence, items and the clock; `tick(ms)` checkout clock that pauses with the game
+- [x] World: a ghost touch sends `HURT`; respawn clears ghosts, hiding and paths; Story mode calms the extra ghosts
+- [x] UI: candles and hotel clock (12:02 → 1:00 AM, red in the last two minutes), a card for the last candle and for closing time, Difficulty in Settings, lease restored on respawn
+- [x] Scene: fade on caught, room 213 restored on respawn; audio: snuffed candle, closing chime
+- [x] Tests: `hunt.test.js`; browser group `hunt` on three sizes
+
+## V5.2 Turning the room and atmosphere
+- [ ] R32: Q/E 90° room rotation, fading near walls, screen-relative controls per angle, touch buttons, beat orbits, reduced motion cuts
+- [ ] R33: light failures, dust and fog, film grain, edge-of-screen figures, off-screen sounds
+
+## V5.3 A puzzle on every floor
+- [ ] R34: 313 combination lock, 213 fuse box, lobby signature; hints; Story mode keeps the lease-only path
+
+## V5.4 More floors and endings
+- [ ] R35/R36: Roof, 4F Ballroom, B1 Archive, true ending
+
+## V4 Phase 5 (moved after V5): polish and release
+- [ ] Virtual joystick, pause menu, loading screen, performance (bundle split), compatibility, Replay stress

@@ -1,6 +1,7 @@
 import '@fontsource/press-start-2p/400.css';
 import './style.css';
-import { createMachine, PREGAME, CASE_OK } from './machine.js';
+import { createMachine, PREGAME, CASE_OK, hotelTime } from './machine.js';
+import { CONFIG } from './config.js';
 import { createWorld } from './world/world.js';
 import { createLease } from './lease.js';
 import { createScene } from './scene.js';
@@ -84,7 +85,32 @@ const inspect = createInspect({
   onOpenChange: () => syncHold(),
 });
 const casefile = createCaseFile({ send, getCtx: () => machine.ctx, canOpen: () => CASE_OK.has(machine.state), onOpenChange: () => syncHold(), say });
-machine.onCtx(() => { casefile.render(); scene.setCtx?.(machine.ctx); });
+machine.onCtx(({ event, ctx, before }) => {
+  if (event !== 'TICK') casefile.render();
+  scene.setCtx?.(ctx);
+  paintStatus(ctx);
+  if (event === 'HURT') { sfx.snuff(); alert(ctx.lives === 1 ? 'One candle left.' : `A candle goes out. ${ctx.lives} left.`); }
+  // the hotel clock: a warning when the front desk is about to close
+  const left = CONFIG.hunt.deadline - ctx.elapsed, was = CONFIG.hunt.deadline - before.elapsed;
+  if (event === 'TICK' && left <= CONFIG.hunt.warnAt && was > CONFIG.hunt.warnAt) { sfx.chime(); alert('12:50 AM. The front desk closes at 1:00.'); }
+});
+// ---- V5 Hunt mode: candles and the hotel clock
+const statusEl = $('status'), candlesEl = $('candles'), clockEl = $('hotelClock');
+function paintStatus(ctx) {
+  const hunt = ctx.mode === 'hunt';
+  statusEl.hidden = !hunt;
+  if (!hunt) return;
+  if (candlesEl.children.length !== CONFIG.hunt.lives) candlesEl.innerHTML = '<span class="candle"></span>'.repeat(CONFIG.hunt.lives);
+  [...candlesEl.children].forEach((c, i) => c.classList.toggle('out', i >= ctx.lives));
+  candlesEl.setAttribute('aria-label', `${ctx.lives} of ${CONFIG.hunt.lives} candles`);
+  clockEl.textContent = hotelTime(ctx.elapsed);
+  statusEl.classList.toggle('late', CONFIG.hunt.deadline - ctx.elapsed <= CONFIG.hunt.warnAt);
+}
+const fateCard = $('fateCard');
+const FATE = {
+  caught: ['THE LAST CANDLE', 'The hotel takes you back to where you arrived.'],
+  expired: ['1:00 AM', 'The front desk is closed. Room 313 is yours now, for good.'],
+};
 world.onInteract = (id) => {
   const before = machine.ctx;
   if (!send('INSPECT', { id })) return;
@@ -168,7 +194,7 @@ const prompt = createPrompt({ el: $('prompt'), onPress: () => world.interact() }
 // Pure mappings from machine state to presentation (no game state here).
 const HEART = {
   writing: 1, scare: 3, ghost: 2, trying: 2, tryBumped: 2, swapping: 2, escaping: 2, bumped: 2, revenge: 3, falling: 3,
-  landing: 2, writing2: 2, lit: 2, walking: 2, stopped: 3, sneaking: 3, dark: 3, creeping: 3, relit: 2, descending: 1,
+  caught: 3, landing: 2, writing2: 2, lit: 2, walking: 2, stopped: 3, sneaking: 3, dark: 3, creeping: 3, relit: 2, descending: 1,
 };
 const TENSE = new Set(['scare', 'ghost', 'trying', 'tryBumped', 'swapping', 'escaping', 'bumped', 'revenge', 'falling', 'landing', 'writing2', 'lit', 'walking', 'stopped', 'sneaking', 'dark', 'creeping', 'relit']);
 // Intro cues are timed inside each shot and play on a bus that is cut when the shot is skipped.
@@ -192,6 +218,8 @@ const SOUND = {
   sneaking: () => sfx.click(),
   dark: () => { sfx.creak(); halloweenSfx.scrawl(); },
   relit: () => { sfx.click(0.35); sfx.slam(0.8); },
+  caught: () => { sfx.snuff(); sfx.rumble(); },
+  expired: () => { cues.chime(0); sfx.slam(1.2); },
   descending: () => sfx.steps(),
   lobby: () => sfx.chandelier(0.4),
   writing: () => sfx.paper(),
@@ -218,6 +246,10 @@ machine.subscribe((info) => {
     say(`${a}. ${b}. ${c}`);
   }
   outroCard.classList.toggle('on', state === 'done');
+  paintStatus(ctx);
+  const fate = FATE[state];
+  if (fate) { $('fateTitle').textContent = fate[0]; $('fateLine').textContent = fate[1]; say(`${fate[0]}. ${fate[1]}`); }
+  fateCard.classList.toggle('on', Boolean(fate));
   if (machine.control !== 'free' || state === 'locked') inspect.close();
   if (state === 'locked') casefile.reset();
   else if (!CASE_OK.has(state)) casefile.close();
@@ -243,6 +275,7 @@ function loop(now) {
   const dt = Math.min(50, now - last);
   last = now;
   world.step(dt);
+  machine.tick(dt);
   for (const e of world.takeEvents()) onAiEvent(e);
   watchMirror();
   // heartbeat follows the story or the ghosts, whichever is more tense; the tension music follows the ghosts (R17.2, R17.3)
@@ -300,7 +333,9 @@ soundBtn.addEventListener('click', toggleSound);
 motionBtn.addEventListener('click', toggleMotion);
 reduceMq.addEventListener('change', (e) => { reduced = e.matches; paintToggles(); });
 
-// Settings on the title screen (R8.5 pixel size is kept between visits)
+// Settings on the title screen (R8.5 pixel size is kept between visits; V5 difficulty too)
+let mode = 'hunt';
+try { if (localStorage.getItem('mc-mode') === 'story') mode = 'story'; } catch { /* storage blocked */ }
 const PIXELS = [['auto', 'Auto'], [2, 'Fine'], [4, 'Chunky']];
 let pixelIdx = 0;
 try { pixelIdx = Math.max(0, PIXELS.findIndex(([v]) => String(v) === localStorage.getItem('mc-pixel'))); } catch { /* storage blocked */ }
@@ -310,6 +345,10 @@ const screens = createScreens({
   onEnter: unlockAudio,
   settings: {
     sound: { get: () => !isMuted(), toggle: toggleSound },
+    mode: {
+      get: () => mode,
+      toggle: () => { mode = mode === 'hunt' ? 'story' : 'hunt'; try { localStorage.setItem('mc-mode', mode); } catch { /* storage blocked */ } },
+    },
     volume: { get: getVolumes, set: setVolume },
     motion: { get: () => reduced, toggle: toggleMotion },
     pixel: {
@@ -328,4 +367,5 @@ paintToggles();
 screens.update({ state: machine.state, ctx: machine.ctx });
 
 // Read-only hook for browser checks.
-window.__mc = { get state() { return machine.state; }, get ctx() { return machine.ctx; }, scene, world, audio: audioDebug };
+// Hook for browser checks: read state; `send` and `tick` stand in for a ghost's touch and for waiting out the clock.
+window.__mc = { get state() { return machine.state; }, get ctx() { return machine.ctx; }, scene, world, audio: audioDebug, send, tick: (ms) => machine.tick(ms) };

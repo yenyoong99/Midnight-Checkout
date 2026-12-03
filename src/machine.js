@@ -5,8 +5,15 @@ import { OBJECT_BY_ID } from './world/objects.js';
 import { createTimers } from './core/timers.js';
 import { EVIDENCE, ITEMS, NOTES, combine } from './clues.js';
 
-export const initialContext = (run = 1) => ({
+export const initialContext = (run = 1, mode = 'hunt') => ({
   run, // increments on every Replay; timers from older runs never fire
+  // V5 difficulty: 'hunt' (candles, the checkout clock, ghosts that hurt) or 'story' (none of that)
+  mode,
+  lives: CONFIG.hunt.lives,
+  deaths: 0, // times the hotel took you back to the last checkpoint
+  elapsed: 0, // play time in ms, counts towards the checkout deadline
+  checkpoint: null, // { state, after, ctx }: where a lost last candle sends you back to
+  lastHit: -Infinity, // elapsed time of the last hit (grace period)
   floor: 3,
   // Room 313
   doorOpen: false,
@@ -44,9 +51,20 @@ const edit = (c, who, text) => ({ ...c, history: [...c.history, { who, floor: c.
 const sight = (c, text) => ({ ...c, sightings: uniq(c.sightings, text) });
 const observe = (c, text) => ({ ...c, observations: uniq(c.observations, text) });
 const pipe = (c, ...fns) => fns.reduce((x, f) => f(x), c);
+const pick = (c, keys) => Object.fromEntries(keys.map((k) => [k, c[k]]));
 
 // States where the player has movement control. Everything else is a scripted beat.
 export const FREE = new Set(['locked', 'unlocking', 'writing', 'ghost', 'lit', 'dark', 'desk']);
+// The checkout clock runs in these states (not before play, not once you have signed, not while caught).
+const CLOCKED = new Set(['locked', 'unlocking', 'writing', 'scare', 'ghost', 'trying', 'tryBumped', 'swapping', 'escaping', 'bumped', 'revenge', 'falling',
+  'landing', 'writing2', 'lit', 'walking', 'stopped', 'sneaking', 'dark', 'creeping', 'relit', 'descending', 'lobby', 'desk', 'toDesk']);
+// what survives being sent back to a checkpoint: everything you found, and the clock
+const KEEP = ['evidence', 'items', 'insights', 'opened', 'batteries', 'inspected', 'cat', 'history', 'sightings', 'observations', 'elapsed', 'mode', 'run'];
+export const hotelTime = (elapsed, deadline = CONFIG.hunt.deadline) => {
+  // 12:02 AM when you arrive, 1:00 AM when the front desk closes
+  const min = 2 + Math.min(58, Math.floor((Math.max(0, elapsed) / deadline) * 58));
+  return min >= 60 ? '1:00 AM' : `12:${String(min).padStart(2, '0')} AM`;
+};
 export const controlOf = (state) => (FREE.has(state) ? 'free' : 'locked');
 // Before play: horror warning (audio unlocks on ENTER HOTEL), the intro, the title screen.
 export const SHOTS = ['introMoon', 'introHotel', 'introArrive', 'introLobby', 'introCorridor', 'introTitle'];
@@ -61,7 +79,7 @@ const FB = CONFIG.fallback; // walk-driven steps: the world sends the event on a
 // state -> event -> { to, apply(ctx, payload), after?: [ms, event, minMs?] }
 const table = {
   warning: { ENTER: { to: SHOTS[0], apply: same, after: [SHOT_MS[SHOTS[0]], 'NEXT', T.shotMin] } },
-  title: { NEW_GAME: { to: 'locked', apply: same } },
+  title: { NEW_GAME: { to: 'locked', apply: (c, p) => initialContext(c.run, p?.mode === 'story' ? 'story' : 'hunt') } },
   locked: {
     UNLOCK: { to: 'unlocking', apply: (c) => pipe({ ...c, doorOpen: true, clause1: 'UNLOCKED' }, (x) => edit(x, 'guest', 'Clause 1: LOCKED → UNLOCKED.'), (x) => evid(x, 'lease313')), after: [T.unlocking, 'DOOR_DONE'] },
   },
@@ -82,7 +100,7 @@ const table = {
   escaping: { BUMP: { to: 'bumped', apply: (c) => observe({ ...c, blocked: blockedActor(c) }, 'After the swap the door blocked the ghost, not you.'), after: [FB, 'BUMP_DONE'] } },
   bumped: { BUMP_DONE: { to: 'revenge', apply: (c) => edit({ ...c, clause3Visible: true }, 'ghost', 'Clause 3: The LANDLORD shall go DOWN.'), after: [T.revenge, 'REVENGE_DONE'] } },
   revenge: { REVENGE_DONE: { to: 'falling', apply: same, after: [T.falling, 'FALL_DONE'] } },
-  falling: { FALL_DONE: { to: 'landing', apply: (c) => ({ ...c, floor: 2 }), after: [T.land, 'LAND_DONE'] } },
+  falling: { FALL_DONE: { to: 'landing', apply: (c) => ({ ...c, floor: 2 }), after: [T.land, 'LAND_DONE'], checkpoint: true } },
 
   landing: { LAND_DONE: { to: 'writing2', apply: (c) => sight(c, 'Room 213: already here, guarding the door.'), after: [T.writing2, 'WRITE2_DONE'] } },
   writing2: { WRITE2_DONE: { to: 'lit', apply: (c) => evid(edit(c, 'ghost', 'Room 213, clause 2: The ghost may stop any guest it can see.'), 'lease213') } },
@@ -102,7 +120,7 @@ const table = {
   },
   creeping: { EXIT: { to: 'relit', apply: (c) => relight(c), after: [T.relit, 'RELIT_DONE'] } },
   relit: { RELIT_DONE: { to: 'descending', apply: same, after: [T.descend, 'DESC_DONE'] } },
-  descending: { DESC_DONE: { to: 'lobby', apply: (c) => ({ ...c, floor: 1 }), after: [FB, 'ARRIVE_DONE'] } },
+  descending: { DESC_DONE: { to: 'lobby', apply: (c) => ({ ...c, floor: 1 }), after: [FB, 'ARRIVE_DONE'], checkpoint: true } },
 
   lobby: { ARRIVE_DONE: { to: 'desk', apply: same } },
   desk: { SIGN: { to: 'toDesk', apply: same, after: [FB, 'AT_DESK'] } },
@@ -111,6 +129,9 @@ const table = {
   leaving: { LEAVE_DONE: { to: 'outro', apply: (c) => sight(c, 'Room 313, from the street: in the window where you used to stand.'), after: [T.outro, 'OUTRO_DONE'] } },
   outro: { OUTRO_DONE: { to: 'done', apply: same } },
   done: {},
+  // V5: the last candle went out, or the front desk closed
+  caught: {},
+  expired: {},
 };
 // intro: each shot hands over to the next on a timer; SKIP goes straight to the title screen
 SHOTS.forEach((shot, i) => {
@@ -191,9 +212,24 @@ export function createMachine({ scheduler = globalThis, getScale = () => 1, star
       const prev = state;
       timers.clear();
       state = 'locked';
-      ctx = initialContext(ctx.run + 1);
+      ctx = initialContext(ctx.run + 1, ctx.mode);
       emit({ state, ctx, prev, event });
       return true;
+    }
+    // a ghost reached you (Hunt mode): one candle goes out; the last one sends you back to the checkpoint
+    if (event === 'HURT') {
+      if (ctx.mode !== 'hunt' || !FREE.has(state) || ctx.elapsed - ctx.lastHit < CONFIG.hunt.grace) return false;
+      const lives = ctx.lives - 1;
+      const before = ctx;
+      ctx = { ...ctx, lives, lastHit: ctx.elapsed };
+      if (lives > 0) { ctxListeners.forEach((fn) => fn({ event, payload, ctx, before })); return true; }
+      return go('caught', { ...ctx, deaths: ctx.deaths + 1 }, event, [T.caught, 'RESPAWN']);
+    }
+    if (event === 'RESPAWN') {
+      const cp = ctx.checkpoint;
+      if (state !== 'caught') return false;
+      if (!cp) return go('locked', { ...initialContext(ctx.run, ctx.mode), ...pick(ctx, KEEP), deaths: ctx.deaths }, event);
+      return go(cp.state, { ...cp.ctx, ...pick(ctx, KEEP), deaths: ctx.deaths, lives: CONFIG.hunt.lives, lastHit: -Infinity, checkpoint: cp }, event, cp.after);
     }
     if (silent[event]) {
       const next = silent[event](state, ctx, payload);
@@ -205,12 +241,20 @@ export function createMachine({ scheduler = globalThis, getScale = () => 1, star
     }
     const tr = table[state]?.[event];
     if (!tr) return false;
+    let next = tr.apply(ctx, payload);
+    const to = typeof tr.to === 'function' ? tr.to(next) : tr.to;
+    const after = tr.after && (!tr.afterIn || tr.afterIn === to) ? tr.after : null;
+    // entering a new floor saves a checkpoint (the arrival beat replays when you are sent back)
+    if (tr.checkpoint) next = { ...next, checkpoint: { state: to, after: tr.after, ctx: { ...next, checkpoint: null } } };
+    return go(to, next, event, after);
+  }
+  function go(to, next, event, after) {
     const prev = state;
     timers.clear();
-    ctx = tr.apply(ctx, payload);
-    state = typeof tr.to === 'function' ? tr.to(ctx) : tr.to;
-    if (tr.after && (!tr.afterIn || tr.afterIn === state)) {
-      const [ms, ev, minMs = 0] = tr.after;
+    ctx = next;
+    state = to;
+    if (after) {
+      const [ms, ev, minMs = 0] = after;
       const owner = state, run = ctx.run;
       const wait = Math.max(1, Math.round(Math.max(ms * getScale(), minMs)));
       timers.add(wait, () => { if (state === owner && ctx.run === run) send(ev); });
@@ -218,15 +262,26 @@ export function createMachine({ scheduler = globalThis, getScale = () => 1, star
     emit({ state, ctx, prev, event });
     return true;
   }
+  // The checkout clock (Hunt mode). Called every frame with the frame time; it is paused with the game.
+  // Listeners hear about it once per second of hotel time, and when the front desk closes.
+  function tick(ms) {
+    if (ctx.mode !== 'hunt' || !CLOCKED.has(state) || paused) return false;
+    const before = ctx;
+    ctx = { ...ctx, elapsed: ctx.elapsed + ms };
+    if (ctx.elapsed >= CONFIG.hunt.deadline) return go('expired', ctx, 'EXPIRE');
+    if (Math.floor(ctx.elapsed / 1000) !== Math.floor(before.elapsed / 1000)) ctxListeners.forEach((fn) => fn({ event: 'TICK', ctx, before }));
+    return true;
+  }
 
+  let paused = false;
   return {
-    send,
+    send, tick,
     get state() { return state; },
     get ctx() { return ctx; },
     get control() { return controlOf(state); },
     get pendingTimers() { return timers.size; },
-    pause: () => timers.pause(),
-    resume: () => timers.resume(),
+    pause: () => { paused = true; timers.pause(); },
+    resume: () => { paused = false; timers.resume(); },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     onCtx(fn) { ctxListeners.add(fn); return () => ctxListeners.delete(fn); },
   };

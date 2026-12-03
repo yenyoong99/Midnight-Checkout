@@ -180,7 +180,9 @@ export function createLease({ send, getScale, onWrite }) {
         case 'falling': say('The floor gives way.'); break;
 
         // ---- 213
-        case 'landing': lightsWord('plain'); say('You fall into Room 213. The ghost is already here, by the door.'); break;
+        case 'landing':
+          if (prev === 'caught') { el.sneakBtn.hidden = true; el.walkBtn.hidden = true; el.ruling2.textContent = ''; }
+          lightsWord('plain'); say('You fall into Room 213. The ghost is already here, by the door.'); break;
         case 'writing2': reveal(el.l2); type(el.l2text, CLAUSE213, (s) => s); break;
         case 'lit':
           lightsWord('hot');
@@ -230,6 +232,7 @@ export function createLease({ send, getScale, onWrite }) {
           say('A new line appears in red ink: Room 313, Ghost, checked in tonight, out never.');
           break;
         case 'done': focusIf(el.replay); break;
+        case 'expired': focusIf(el.replay); break;
         default: break;
       }
     },

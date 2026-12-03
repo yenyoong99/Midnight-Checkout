@@ -2176,3 +2176,47 @@ Do not claim a feature is complete until its actual interaction and acceptance t
 **Most important:** Do not sacrifice the original puzzle logic for visual effects. A beautiful horror scene that cannot be completed is not an acceptable implementation.
 
 **END OF MIDNIGHT CHECKOUT V4 REQUIREMENTS**
+
+---
+
+# 20. V5 — "THE HOTEL WANTS YOU TO STAY" (approved additions)
+
+The owner approved V5 on 2026-12-03 after play feedback: the game was too easy, the atmosphere could be scarier, the view could move around the rooms, and the hotel could have more floors and puzzles. The items below lift these V4 limits: section 19 "additional playable floors" and "player-controlled free camera" (only the stepped rotation in R32), R13.6 "a touch never hurts" (Hunt mode only), and "completable from the lease alone" (Story mode only, see R34.4).
+
+## R31 — Danger: candles, checkpoints, the checkout clock (V5.1)
+1. A new game SHALL offer two difficulties on the title screen: **Hunt** (default) and **Story**. The choice is kept between visits and by Replay.
+2. In Hunt mode the Guest SHALL have three candles (lives), shown with the hotel clock in the top bar.
+3. A Ghost that reaches the Guest SHALL put out one candle, with a grace period of at least 2 s before the next can go out. Nothing SHALL put out a candle during a scripted beat.
+4. When the last candle goes out the Guest SHALL be sent back to the arrival on the current floor (a checkpoint saved when the floor is entered), with three candles. Evidence, items, insights and the clock SHALL be kept. Floor 313 has no checkpoint: being caught there starts the floor again.
+5. Hunt mode SHALL have a checkout clock: hotel time runs from 12:02 AM to 1:00 AM over 12 real minutes, only during play (not before play, not after signing out, not while paused or caught). The clock turns red in the last two real minutes and a warning is shown once.
+6. At 1:00 AM the night SHALL end ("The front desk is closed. Room 313 is yours now, for good."), with Replay.
+7. Story mode SHALL have no candles, no clock and no extra Ghosts; nothing can hurt the Guest.
+8. All of this SHALL reset on Replay and be covered by tests.
+
+## R32 — Turning the room (V5.2)
+1. The Player MAY turn the room in 90° steps (Q / E, two-finger twist or on-screen buttons on touch). This is not a free camera: the view stays one of four fixed angles.
+2. Walls between the camera and the room SHALL fade so the room stays readable from every angle. Movement keys stay screen-relative.
+3. Some clues MAY only be visible from one angle. No mandatory interaction SHALL depend on the angle.
+4. Story beats MAY move the camera on their own (a slow orbit at the fall and at checkout). Reduced motion SHALL use cuts instead.
+
+## R33 — Atmosphere (V5.2)
+1. Lights MAY fail for a few seconds (ramped, never a flash), leaving only the flashlight and candles.
+2. Dust in the light, low fog, controlled film grain, and figures at the edge of the screen that are gone when you look.
+3. Sounds from outside the view (knocks, footsteps, whispers) using the spatial audio of R17.5.
+4. Still one full-screen scare per run; smaller scares MAY happen elsewhere but never fill the screen.
+
+## R34 — A puzzle on every floor (V5.3)
+1. Each floor SHALL have one puzzle that gates its exit in Hunt mode: 313 a combination lock (clues from the pumpkin carving and the clock), 213 a fuse box (a wrong wire turns the light on and the ghost sees you), lobby a signature to trace from the 1987 ledger.
+2. Every puzzle SHALL be solvable from clues on its own floor, be fair to keyboard, mouse and touch, and give a hint after repeated failure.
+3. Puzzle state lives in the machine ctx, changes through validated events, and resets on Replay.
+4. Story mode SHALL keep the original lease-only path through R1–R9.
+
+## R35 — More floors (V5.4)
+1. Hotel Midnight SHALL grow to six floors: Roof, 4F Ballroom, 3F Room 313, 2F Room 213, 1F Lobby, B1 Archive.
+2. Roof: the full moon, crows, the water tank; the night starts here and the first fall leads down.
+3. 4F Ballroom: the 1987 Halloween ball frozen in time; costumed figures that move only when you look away; a dance-floor light puzzle.
+4. B1 Archive (boiler room and records): the truth about the 1987 disappearance; reachable only with the key evidence; it unlocks the true ending.
+5. Each new floor SHALL follow the same rules: a checkpoint, a lease page or ledger, decorations, a black cat, at least one Ghost, Replay safety.
+
+## R36 — Endings (V5.4)
+1. Endings: checked out (the original), closing time (R31.6), and the true ending in B1 when the case is solved.
