@@ -382,6 +382,19 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
 .icon { width: 32px; height: 32px; image-rendering: pixelated; image-rendering: crisp-edges; }
 .item-detail h3 { margin-top: 12px; }
 .item-detail p { margin: 0 0 8px; }
+.dance-steps { margin: 6px 0 0; font-family: var(--pixel); font-size: 11px; line-height: 1.8; color: #28201e; }
+.dance-steps .danced { color: #a8443c; text-decoration: line-through; }
+.dance-map-wrap { display: flex; align-items: center; gap: 6px; margin: -6px 0 -6px 0; }
+.dance-map-wrap[hidden] { display: none; }
+.dance-map { display: grid; grid-template-columns: repeat(4, 24px); grid-template-rows: repeat(4, 24px); gap: 1px; margin: 22px 18px;
+  transform: scaleY(0.58) rotate(45deg); }
+.dance-map span { background: #d8c8a8; border: 1px solid #bfa985; display: grid; place-items: center; }
+.dance-map span:nth-child(odd) { background: #cdbb98; }
+.dance-map span.step { background: #ffb868; border-color: #a8443c; }
+.dance-map span.danced { background: #a8443c; }
+.dance-map b { font: 12px var(--pixel); color: #28201e; transform: rotate(-45deg) scaleY(1.72); }
+.dance-map .danced b { color: #e8d6b2; }
+.dance-map-note { margin: 0; font-size: 0.8em; font-style: italic; color: #6a5440; max-width: 9rem; }
 .gate-note { margin: 4px 0 0; font-size: 0.9em; font-style: italic; color: #7a2e2a; min-height: 0; }
 .gate-note:empty { display: none; }
 .lease .hot.gated { opacity: 0.55; filter: grayscale(0.5); }

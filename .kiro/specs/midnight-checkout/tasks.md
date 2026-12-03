@@ -96,8 +96,16 @@
 - [x] UI: puzzle dialog (digits, switches, dot grid with Clear / Sign) for keyboard, mouse and touch; gated lease buttons stay pressable and explain themselves (lock mark, note under the clauses, `aria-describedby`); fuse box and drawer lock drawn in the rooms
 - [x] Tests: `puzzles.test.js`; browser group `puzzles` (three sizes, solved through the real UI)
 
-## V5.4 More floors and endings
-- [ ] R35/R36: Roof, 4F Ballroom, B1 Archive, true ending
+## V5.4a 4F Ballroom (done)
+- [x] Layout: floor 4 (parquet, 4 x 4 dance floor A1-D4, bandstand, gramophone, punch table, a frozen couple, double doors to the stairs), black cat with a hidden ticket stub (`ballTicket`)
+- [x] Machine: `ball` (free) and `ballExit` (walk-driven) states; New Game and Replay start in the ballroom (`prologue` option, `?ball=off` for checks of the original story); checkpoint at the ballroom doors and again at 313; the clock runs here too
+- [x] The last dance (R34-style gate on Leave the ball, Hunt mode): play the gramophone, then settle on D2, C2, C3, B3, A3 in order (`STEP` from the world after 0.22 s on a tile, so crossing a corner never counts); a wrong tile starts again; tiles light in order, danced tiles stay lit; the dance card lists and ticks the steps and shows a map turned like the room
+- [x] Masked dancers (Watcher behaviour on floor 4) that move only while you look away; their touch costs a candle
+- [x] The ballroom's own waltz and a murmuring hall; step chimes rising, applause at the end; the tower outro now has four floors
+- [x] Tests: `ballroom.test.js` (walking the dance, wrong tile, checkpoints, Story mode, Replay); browser group `ballroom`
+
+## V5.4b B1 Archive and the true ending
+- [ ] R35.4/R36: B1 boiler room and records, reached with the key evidence; the true ending
 
 ## V4 Phase 5 (moved after V5): polish and release
 - [ ] Virtual joystick, pause menu, loading screen, performance (bundle split), compatibility, Replay stress

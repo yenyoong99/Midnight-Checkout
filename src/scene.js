@@ -2,19 +2,20 @@ import * as THREE from 'three';
 import { T } from './timing.js';
 import { CONFIG } from './config.js';
 import { PLAYER, GHOST } from './rules.js';
-import { buildHotel, makeActor, makeBlobTexture, makeFocusTexture, box, L, floorY, D3, D3_CX, D2, DF, HOLE, canvasTexture, nearest } from './scene-build.js';
+import { buildHotel, makeActor, makeBlobTexture, makeFocusTexture, box, L, floorY, D3, D3_CX, D2, DF, DB4, HOLE, canvasTexture, nearest } from './scene-build.js';
+import { DANCE } from './world/layout.js';
 const canvasTex = (w, h, draw) => nearest(canvasTexture(w, h, draw));
 import { DECOR } from './world/layout.js';
 import { addHalloween, addAnomalies, makeCat } from './scene-halloween.js';
 import { clockMode, mirrorFrame, scrawlShown, shadowFloor, shadowAt, SHADOW_PATHS, blackout, figureWindow, FIGURE_SPOTS } from './anomalies.js';
 import { createIntro } from './scene-intro.js';
-import { makeFloater, makeWatcher, makeMimic, makeBeam, makeNote } from './scene-ghosts.js';
+import { makeFloater, makeWatcher, makeMimic, makeDancer, makeBeam, makeNote } from './scene-ghosts.js';
 import { FALSE_NOTE } from './world/layout.js';
 
 // The scene draws: actor x/z/yaw come from the world; vertical offsets, lights, doors, fades and camera live here.
-const AMB = { 3: 1.3, 2: 0.95, 1: 1.2 };
-const KEY = { 3: 1.0, 2: 0.7, 1: 0.9 };
-const DOOR_OF = { 3: D3, 2: D2, 1: DF };
+const AMB = { 4: 1.0, 3: 1.3, 2: 0.95, 1: 1.2 };
+const KEY = { 4: 0.8, 3: 1.0, 2: 0.7, 1: 0.9 };
+const DOOR_OF = { 4: DB4, 3: D3, 2: D2, 1: DF };
 
 const lin = (t) => t;
 const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2);
@@ -76,7 +77,7 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
   const key = new THREE.DirectionalLight(0xd9c7e6, KEY[3]);
   key.position.set(-2, 8, 9);
   scene.add(ambient, key);
-  const y2 = floorY(2), y1 = floorY(1);
+  const y2 = floorY(2), y1 = floorY(1), y4 = floorY(4);
   const lights = {
     lamp3: point(0xffb060, 3.1, 1.3, 4.4, 9),
     cold3: point(0xa8dbe8, D3_CX, 1.5, 0.9, 10, 1.2),
@@ -84,6 +85,8 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
     moon2: point(0x7f9fd6, 0.9, y2 + 2.0, 2.6, 7, 1.2),
     chand1: point(0xffbf70, 3.6, y1 + 2.3, 3.6, 10),
     cold1: point(0xa8dbe8, 5.2, y1 + 1.5, 0.9, 10, 1.2),
+    chand4: point(0xffbf70, 3.5, y4 + 2.2, 3.4, 11),
+    floor4: point(0xffb868, 3.5, y4 + 0.9, 3.4, 5, 1.6), // the dance floor's own glow for the last dance
   };
   const ghostGlow = point(0xbfd6ff, 0, 0, 0, 5, 1.5);
   // one candle light per floor for the jack-o'-lanterns; `pump` is how lit each floor's candles are (0..1)
@@ -94,7 +97,7 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
   };
   const pump = { 3: 1, 2: 1, 1: 1 };
   const PUMP = 2.4;
-  const BASE = { lamp3: 9, cold3: 16, lamp2: 7, moon2: 2.4, chand1: 10, cold1: 2.5 };
+  const BASE = { lamp3: 9, cold3: 16, lamp2: 7, moon2: 2.4, chand1: 10, cold1: 2.5, chand4: 9 };
   const SHADE = { on3: new THREE.Color(0xffd08a), on2: new THREE.Color(0xffcf86), off: new THREE.Color(0x3a3028) };
 
   // ---- actors, debris, focus marker
@@ -102,7 +105,7 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
   const actors = { [PLAYER]: makeActor(PLAYER, blobTex), [GHOST]: makeActor(GHOST, blobTex) };
   for (const a of Object.values(actors)) { a.dy = 0; a.hopY = 0; a.phase = 0; a.opacity = 1; a.last = null; scene.add(a.group); }
   // extra ghosts, the flashlight and the Mimic's note (lights at the root: their count never changes)
-  const spooks = { mimic: makeMimic(), floater: makeFloater(), watcher: makeWatcher() };
+  const spooks = { mimic: makeMimic(), floater: makeFloater(), watcher: makeWatcher(), dancer: makeDancer() };
   for (const m of Object.values(spooks)) { m.group.visible = false; scene.add(m.group); }
   const beam = makeBeam(scene);
   // ---- V5 R33 atmosphere: haze with depth, dust in the air, a figure at the edge of the room
@@ -219,7 +222,8 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
   let tower = false;
   function showFloors(list) {
     tower = list.length > 1;
-    for (const f of [3, 2, 1]) floors[f].group.visible = list.includes(f);
+    for (const f of [4, 3, 2, 1]) floors[f].group.visible = list.includes(f);
+    floors[4].base.visible = !tower;
     floors[3].base.visible = !tower;
     floors[2].base.visible = !tower;
   }
@@ -228,6 +232,7 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
     if (f === 3) lights.lamp3.intensity = BASE.lamp3;
     if (f === 2) { lights.lamp2.intensity = BASE.lamp2; lights.moon2.intensity = BASE.moon2; }
     if (f === 1) { lights.chand1.intensity = BASE.chand1; lights.cold1.intensity = BASE.cold1; }
+    if (f === 4) lights.chand4.intensity = BASE.chand4;
     ambient.intensity = AMB[f];
     key.intensity = KEY[f];
   }
@@ -285,6 +290,44 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
     cam.dropFrom = 0;
     cam.snap = true;
     computeBase();
+  }
+
+  // ---- V5 4F Ballroom
+  function enterBall() {
+    const f4 = floors[4];
+    f4.hinge.rotation.y = 0;
+    f4.tileMats.forEach((m) => { m.emissiveIntensity = 0; });
+    dance.shown = lastCtx?.dance?.played ?? 0;
+    dance.demo = null;
+    switchFloor(4);
+    cam.dropFrom = 0;
+    cam.snap = true;
+  }
+  function leaveBall() {
+    const f4 = floors[4];
+    swing(f4.hinge, -Math.PI / 2, 700);
+    ramp([[f4.spillMat, 0.7, 'opacity'], [f4.porchMat, 0.6, 'opacity']], 700);
+    fadeTo(1, 500, 1300);
+  }
+  // the dance floor: the gramophone lights the five tiles one by one; danced tiles stay lit; solved, the floor glows
+  const dance = { shown: 0, demo: null };
+  function danceFloor(now, still) {
+    const f4 = floors[4], c = lastCtx;
+    if (!c?.dance || shownFloor !== 4) { lights.floor4.intensity = 0; return; }
+    if (c.dance.played > dance.shown) { dance.shown = c.dance.played; dance.demo = now; }
+    const STEP = 850;
+    const k = dance.demo === null ? -1 : Math.floor((now - dance.demo) / STEP);
+    if (k >= DANCE.steps.length + 1) dance.demo = null;
+    const solved = Boolean(c.solved?.dance4);
+    f4.tileMats.forEach((m, i) => {
+      const at = DANCE.steps.indexOf(i);
+      let v = 0;
+      if (solved) v = 0.35 + (still ? 0.15 * Math.sin(now / 400 + i) : 0);
+      else if (at >= 0 && at < c.dance.progress) v = 0.7;
+      else if (dance.demo !== null && at === k) v = 1.1;
+      m.emissiveIntensity += (v - m.emissiveIntensity) * 0.25;
+    });
+    lights.floor4.intensity = solved || dance.demo !== null || c.dance.progress ? 2.2 : 0;
   }
 
   // ---- Room 313
@@ -429,7 +472,7 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
   }
   function outro() {
     const g = actors[GHOST];
-    showFloors([3, 2, 1]);
+    showFloors([4, 3, 2, 1]);
     ramp([[lights.lamp3, 5], [lights.cold3, 10], [lights.lamp2, BASE.lamp2], [lights.moon2, BASE.moon2], [ghostGlow, 3], [ambient, 1.1]], 900);
     floors[2].shade.color.copy(SHADE.on2);
     eyes(g, 1.3, 0.6, 900, 400);
@@ -445,7 +488,9 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
     lastState = state;
     badgesOn = ['writing', 'ghost', 'trying', 'tryBumped', 'swapping', 'escaping', 'bumped'].includes(state);
     switch (state) {
-      case 'locked': resetAll(); break;
+      case 'locked': resetAll(); if (prev === 'ballExit' && !reducedNow()) { fade.v = 1; fadeTo(0, 700, 100); } break;
+      case 'ball': resetAll(); enterBall(); break;
+      case 'ballExit': leaveBall(); break;
       case 'unlocking': openDoor3(); break;
       case 'scare': scareDark(); break;
       case 'ghost': if (prev === 'scare') scareRecover(); break;
@@ -483,7 +528,7 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
   ];
   const toCam = (x, y, z) => { tmp.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); return [tmp.x, tmp.y]; };
   function boundsPts() {
-    if (cam.floor === 'tower') return [...ROOM_PTS.filter((p) => p[1] > 0), ...ROOM_PTS.map(([x, y, z]) => [x, y + floorY(1), z])];
+    if (cam.floor === 'tower') return [...ROOM_PTS.filter((p) => p[1] > 0).map(([x, y, z]) => [x, y + floorY(4), z]), ...ROOM_PTS.map(([x, y, z]) => [x, y + floorY(1), z])];
     return ROOM_PTS.map(([x, y, z]) => [x, y + floorY(cam.floor), z]);
   }
   function computeBase() {
@@ -800,6 +845,7 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
     cat.eyeMat.emissiveIntensity = darkRoom ? 1.8 : 0.6;
     cat.last = { x: kb.x, z: kb.z, floor: kb.floor };
     anomalies(dt, now, still);
+    danceFloor(now, still);
     atmosphere(dt, now, still);
     // the manager's portrait watches you (R30.4)
     if (shownFloor === 1) {

@@ -24,6 +24,14 @@ export const PUZZLES = {
     done: 'Circuit C clicks down. The lamp hums, then holds. Now the lease can turn it off.',
     locked: 'Clause 1 will not change: the lamp is wired to the fuse box. Find its circuit.',
   },
+  // 4F Ballroom: nobody leaves before the last dance; the gramophone calls out five tiles, you dance them in order
+  dance4: {
+    floor: 4, kind: 'walk', object: 'gramophone', gate: 'LEAVE_BALL',
+    title: 'The last dance', label: null,
+    hint: 'Play the gramophone, then step on the five tiles it names, in order. Walk straight from one to the next.',
+    done: 'The record ends on the last step. Somewhere, applause. The doors unlock.',
+    locked: 'The doors stay shut until the last dance. Play the gramophone.',
+  },
   // lobby: the ledger only takes the signature you checked in with in 1987 (a G, for Guest, on a 3 x 3 grid)
   sign1: {
     floor: 1, kind: 'pattern', object: 'ledger', gate: 'SIGN',

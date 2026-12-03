@@ -100,7 +100,7 @@ test('candy for the cat, the loose tile, and the diary code (a password clue)', 
   // Replay forgets everything found (R12, R27.8)
   r.m.send('REPLAY');
   const c = r.m.ctx;
-  assert.deepEqual([c.evidence, c.items, c.insights, c.history, c.cat], [[], [], [], [], { 3: false, 2: false, 1: false }]);
+  assert.deepEqual([c.evidence, c.items, c.insights, c.history, c.cat], [[], [], [], [], { 4: false, 3: false, 2: false, 1: false }]);
 });
 
 test('investigation is never needed: the story still ends without a single clue (R12.5)', () => {

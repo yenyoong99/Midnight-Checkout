@@ -175,7 +175,7 @@ test('inspect: only in free states, only objects on the current floor, counted p
   assert.equal(r.m.send('INSPECT', { id: 'bed' }), false, 'not during the scare');
   r.m.send('REPLAY');
   assert.deepEqual(r.m.ctx.inspected, {});
-  assert.deepEqual([...FREE].sort(), ['dark', 'desk', 'ghost', 'lit', 'locked', 'unlocking', 'writing']);
+  assert.deepEqual([...FREE].sort(), ['ball', 'dark', 'desk', 'ghost', 'lit', 'locked', 'unlocking', 'writing']);
 });
 
 // ---- replay

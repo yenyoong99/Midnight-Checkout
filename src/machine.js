@@ -5,6 +5,7 @@ import { OBJECT_BY_ID } from './world/objects.js';
 import { createTimers } from './core/timers.js';
 import { EVIDENCE, ITEMS, NOTES, combine } from './clues.js';
 import { PUZZLES, isRight, gateOpen } from './puzzles.js';
+import { DANCE, tileName } from './world/layout.js';
 
 export const initialContext = (run = 1, mode = 'hunt') => ({
   run, // increments on every Replay; timers from older runs never fire
@@ -16,6 +17,7 @@ export const initialContext = (run = 1, mode = 'hunt') => ({
   checkpoint: null, // { state, after, ctx }: where a lost last candle sends you back to
   lastHit: -Infinity, // elapsed time of the last hit (grace period)
   solved: {}, // V5 R34 puzzles solved (Hunt mode gates)
+  dance: { played: 0, progress: 0 }, // V5 4F: times the gramophone played, tiles of the last dance done in order
   fails: {}, // wrong answers per puzzle (a hint after three)
   floor: 3,
   // Room 313
@@ -41,7 +43,7 @@ export const initialContext = (run = 1, mode = 'hunt') => ({
   insights: [], // combination results
   opened: {}, // items unlocked with a code
   batteries: 0, // spare batteries put into the flashlight
-  cat: { 3: false, 2: false, 1: false }, // the black cat has led you to its spot on this floor
+  cat: { 4: false, 3: false, 2: false, 1: false }, // the black cat has led you to its spot on this floor
   history: [], // lease edits: { who: 'guest' | 'ghost', floor, text }
   sightings: [],
   observations: [],
@@ -57,12 +59,12 @@ const pipe = (c, ...fns) => fns.reduce((x, f) => f(x), c);
 const pick = (c, keys) => Object.fromEntries(keys.map((k) => [k, c[k]]));
 
 // States where the player has movement control. Everything else is a scripted beat.
-export const FREE = new Set(['locked', 'unlocking', 'writing', 'ghost', 'lit', 'dark', 'desk']);
+export const FREE = new Set(['ball', 'locked', 'unlocking', 'writing', 'ghost', 'lit', 'dark', 'desk']);
 // The checkout clock runs in these states (not before play, not once you have signed, not while caught).
-const CLOCKED = new Set(['locked', 'unlocking', 'writing', 'scare', 'ghost', 'trying', 'tryBumped', 'swapping', 'escaping', 'bumped', 'revenge', 'falling',
+const CLOCKED = new Set(['ball', 'ballExit', 'locked', 'unlocking', 'writing', 'scare', 'ghost', 'trying', 'tryBumped', 'swapping', 'escaping', 'bumped', 'revenge', 'falling',
   'landing', 'writing2', 'lit', 'walking', 'stopped', 'sneaking', 'dark', 'creeping', 'relit', 'descending', 'lobby', 'desk', 'toDesk']);
 // what survives being sent back to a checkpoint: everything you found, and the clock
-const KEEP = ['evidence', 'items', 'insights', 'opened', 'batteries', 'inspected', 'cat', 'history', 'sightings', 'observations', 'elapsed', 'mode', 'run', 'solved', 'fails'];
+const KEEP = ['evidence', 'items', 'insights', 'opened', 'batteries', 'inspected', 'cat', 'history', 'sightings', 'observations', 'elapsed', 'mode', 'run', 'solved', 'fails', 'dance'];
 export const hotelTime = (elapsed, deadline = CONFIG.hunt.deadline) => {
   // 12:02 AM when you arrive, 1:00 AM when the front desk closes
   const min = 2 + Math.min(58, Math.floor((Math.max(0, elapsed) / deadline) * 58));
@@ -83,6 +85,9 @@ const FB = CONFIG.fallback; // walk-driven steps: the world sends the event on a
 const table = {
   warning: { ENTER: { to: SHOTS[0], apply: same, after: [SHOT_MS[SHOTS[0]], 'NEXT', T.shotMin] } },
   title: { NEW_GAME: { to: 'locked', apply: (c, p) => initialContext(c.run, p?.mode === 'story' ? 'story' : 'hunt') } },
+  // V5 R35 4F Ballroom, the opening floor: leave once the last dance is danced (Hunt mode), then down to 313
+  ball: { LEAVE_BALL: { to: 'ballExit', apply: (c) => sight(c, '4F Ballroom: the 1987 Halloween ball, still dancing.'), after: [FB, 'BALL_DONE'] } },
+  ballExit: { BALL_DONE: { to: 'locked', apply: (c) => ({ ...c, floor: 3 }), checkpoint: true } },
   locked: {
     UNLOCK: { to: 'unlocking', apply: (c) => pipe({ ...c, doorOpen: true, clause1: 'UNLOCKED' }, (x) => edit(x, 'guest', 'Clause 1: LOCKED → UNLOCKED.'), (x) => evid(x, 'lease313')), after: [T.unlocking, 'DOOR_DONE'] },
   },
@@ -158,6 +163,7 @@ const silent = {
     if (!FREE.has(state) || !o || o.floor !== c.floor || o.hidden?.(c, state)) return null;
     const n = (c.inspected[o.id] ?? 0) + 1;
     let next = { ...c, inspected: { ...c.inspected, [o.id]: n } };
+    if (o.id === 'gramophone') next = { ...next, dance: { played: next.dance.played + 1, progress: 0 } };
     const f = o.finds?.({ state, ctx: next, n }) ?? {};
     if (f.evidence) next = evid(next, ...[].concat(f.evidence));
     if (f.items) next = { ...next, items: uniq(next.items, ...[].concat(f.items)) };
@@ -189,6 +195,17 @@ const silent = {
     if (n.evidence) next = evid(next, n.evidence);
     return next === c ? null : next;
   },
+  // V5 4F: the world reports the dance-floor tile you settle on; the last dance counts once the gramophone has played
+  STEP: (state, c, p) => {
+    if (state !== 'ball' || !c.dance.played || c.solved.dance4 || !Number.isInteger(p?.tile)) return null;
+    const want = DANCE.steps[c.dance.progress];
+    if (c.dance.progress > 0 && p.tile === DANCE.steps[c.dance.progress - 1]) return null; // still on the step you danced
+    if (p.tile !== want) return c.dance.progress ? { ...c, dance: { ...c.dance, progress: 0 } } : null;
+    const progress = c.dance.progress + 1;
+    let next = { ...c, dance: { ...c.dance, progress } };
+    if (progress === DANCE.steps.length) next = observe({ ...next, solved: { ...next.solved, dance4: true } }, 'The last dance ends where the doors are.');
+    return next;
+  },
   // a password clue opens a locked item
   CODE: (state, c, p) => {
     const it = ITEMS[p?.item];
@@ -196,12 +213,21 @@ const silent = {
     return evid({ ...c, opened: { ...c.opened, [p.item]: true } }, 'staffDiary');
   },
 };
+// the run starts on floor 4; being caught there brings you back to the ballroom doors
+function ballStart(c) {
+  const b = { ...c, floor: 4 };
+  return { ...b, checkpoint: { state: 'ball', after: null, ctx: b } };
+}
+export const dancePlan = () => DANCE.steps.map(tileName);
 export const evidenceTitle = (id) => EVIDENCE[id]?.title ?? id;
 
 export const STATES = Object.keys(table);
 
 // puzzles: false switches the Hunt-mode puzzle gates off (unit tests of the original story, browser checks)
-export function createMachine({ scheduler = globalThis, getScale = () => 1, start = 'locked', puzzles = true } = {}) {
+// prologue: false starts New Game and Replay in Room 313 (the original story) instead of the 4F Ballroom
+export function createMachine({ scheduler = globalThis, getScale = () => 1, start = 'locked', puzzles = true, prologue = true } = {}) {
+  const first = prologue ? 'ball' : 'locked';
+  const fresh = (run, mode) => (prologue ? ballStart(initialContext(run, mode)) : initialContext(run, mode));
   let state = start;
   let ctx = initialContext();
   const timers = createTimers({ scheduler });
@@ -212,11 +238,11 @@ export function createMachine({ scheduler = globalThis, getScale = () => 1, star
 
   function send(event, payload) {
     if (event === 'REPLAY') {
-      if (state === 'locked' || PREGAME.has(state)) return false;
+      if (state === first || PREGAME.has(state)) return false;
       const prev = state;
       timers.clear();
-      state = 'locked';
-      ctx = initialContext(ctx.run + 1, ctx.mode);
+      state = first;
+      ctx = fresh(ctx.run + 1, ctx.mode);
       emit({ state, ctx, prev, event });
       return true;
     }
@@ -251,6 +277,7 @@ export function createMachine({ scheduler = globalThis, getScale = () => 1, star
       const cp = ctx.checkpoint;
       if (state !== 'caught') return false;
       if (!cp) return go('locked', { ...initialContext(ctx.run, ctx.mode), ...pick(ctx, KEEP), deaths: ctx.deaths }, event);
+      if (cp.state === 'ball') return go('ball', { ...cp.ctx, ...pick(ctx, KEEP), dance: { ...ctx.dance, progress: 0 }, deaths: ctx.deaths, lives: CONFIG.hunt.lives, lastHit: -Infinity, checkpoint: cp }, event);
       return go(cp.state, { ...cp.ctx, ...pick(ctx, KEEP), deaths: ctx.deaths, lives: CONFIG.hunt.lives, lastHit: -Infinity, checkpoint: cp }, event, cp.after);
     }
     if (silent[event]) {
@@ -261,6 +288,7 @@ export function createMachine({ scheduler = globalThis, getScale = () => 1, star
       ctxListeners.forEach((fn) => fn({ event, payload, ctx, before }));
       return true;
     }
+    if (event === 'NEW_GAME' && state === 'title') return go(first, fresh(ctx.run, payload?.mode === 'story' ? 'story' : 'hunt'), event);
     const tr = table[state]?.[event];
     if (!tr) return false;
     if (!gateOpen(ctx, event, puzzles)) return false; // R34: a Hunt-mode puzzle still closes this
@@ -303,6 +331,7 @@ export function createMachine({ scheduler = globalThis, getScale = () => 1, star
     get ctx() { return ctx; },
     get control() { return controlOf(state); },
     get puzzles() { return puzzles; },
+    get prologue() { return prologue; },
     get pendingTimers() { return timers.size; },
     pause: () => { paused = true; timers.pause(); },
     resume: () => { paused = false; timers.resume(); },

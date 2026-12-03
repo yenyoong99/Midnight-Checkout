@@ -30,6 +30,7 @@ export function moodFor(state) {
   if (state === 'warning') return { music: null, ambient: null };
   if (SHOTS.includes(state)) return { music: null, ambient: state === 'introMoon' || state === 'introHotel' ? 'wind' : 'rain' };
   if (state === 'title') return { music: 'theme', ambient: 'wind' };
+  if (state === 'ball' || state === 'ballExit') return { music: 'ballroom', ambient: 'hall' };
   if (state === 'scare') return { music: null, ambient: 'corridor' }; // the knock and the sting own this moment
   if (FLOOR3.has(state)) return { music: 'room', ambient: 'corridor' };
   if (LIT.has(state)) return { music: 'hum', ambient: 'buzz' };

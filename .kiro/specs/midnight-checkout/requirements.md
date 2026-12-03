@@ -2214,7 +2214,7 @@ The owner approved V5 on 2026-12-03 after play feedback: the game was too easy, 
 ## R35 — More floors (V5.4)
 1. Hotel Midnight SHALL grow to six floors: Roof, 4F Ballroom, 3F Room 313, 2F Room 213, 1F Lobby, B1 Archive.
 2. Roof: the full moon, crows, the water tank; the night starts here and the first fall leads down.
-3. 4F Ballroom: the 1987 Halloween ball frozen in time; costumed figures that move only when you look away; a dance-floor light puzzle.
+3. 4F Ballroom: the 1987 Halloween ball frozen in time; costumed figures that move only when you look away; a dance-floor light puzzle. It opens the night: New Game and Replay start here (built in V5.4a, see tasks). The Roof is folded into the ballroom windows for now; a separate roof floor is not planned.
 4. B1 Archive (boiler room and records): the truth about the 1987 disappearance; reachable only with the key evidence; it unlocks the true ending.
 5. Each new floor SHALL follow the same rules: a checkpoint, a lease page or ledger, decorations, a black cat, at least one Ghost, Replay safety.
 

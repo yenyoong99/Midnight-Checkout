@@ -22,6 +22,10 @@ export const EVIDENCE = {
     title: 'Maintenance tag, lamp 213', kind: 'document', date: 'Oct 31, 1987',
     text: 'Wall switch removed by order of the manager. "The lights answer to the lease." Signed, night porter.',
   },
+  ballTicket: {
+    title: 'Ball ticket', kind: 'document', date: 'Oct 31, 1987',
+    text: 'HOTEL MIDNIGHT HALLOWEEN BALL · ADMIT ONE · Oct 31, 1987 · Guest of Room 313. Torn at midnight. The stub is still in your pocket.',
+  },
   ghostPhoto: {
     title: 'Halloween ball photograph', kind: 'photo', date: 'Oct 31, 1987',
     text: 'Guests in costume under the lobby chandelier, Oct 31, 1987. At the back, one guest in plain clothes holds a key tag: 313. The face is yours.',
@@ -149,6 +153,9 @@ export const NOTES = {
   floater: { kind: 'sighting', text: 'Room 213: a sheet drifting through the wall, above the bath.' },
   floaterTouch: { kind: 'sighting', text: 'Room 213: the floating sheet went straight through you. Cold.' },
   floaterLight: { kind: 'observation', text: 'The floating sheet flees from the flashlight. It only notices you when you move fast.' },
+  dancer: { kind: 'sighting', text: '4F Ballroom: a masked dancer, closer than a moment ago.' },
+  dancerTouch: { kind: 'sighting', text: '4F Ballroom: a gloved hand took yours for a turn of the waltz. It was ice cold.' },
+  dancerStare: { kind: 'observation', text: 'The masked dancers only move while you look away, like the guests of 1987 in the photograph.' },
   watcher: { kind: 'sighting', text: 'Lobby: a tall figure at the far end of the room.' },
   watcherTouch: { kind: 'sighting', text: 'Lobby: the tall figure reached you. A hand on your shoulder, then nothing.' },
   watcherStare: { kind: 'observation', text: 'The tall figure only moves while you look away. Stare at it and it goes.' },

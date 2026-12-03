@@ -162,12 +162,13 @@ const WATCHER = {
     const solids = api.solids(g.floor);
     const spawnAt = () => {
       // far from you and outside the way you are facing; it fades in, it never pops up in front of you
-      const opts = SPAWNS1.filter(([x, z]) => !playerLooks(p, x, z, solids, 1.1)).sort((a, c) => dist2(p, c[0], c[1]) - dist2(p, a[0], a[1]));
-      const [x, z] = opts[0] ?? SPAWNS1[0];
+      const spawns = g.def.spawns ?? SPAWNS1;
+      const opts = spawns.filter(([x, z]) => !playerLooks(p, x, z, solids, 1.1)).sort((a, c) => dist2(p, c[0], c[1]) - dist2(p, a[0], a[1]));
+      const [x, z] = opts[0] ?? spawns[0];
       Object.assign(b, { x, z, opacity: 0, present: true });
       face(b, p);
       d.stare = 0;
-      api.note('watcher');
+      api.note(g.def.type);
       api.emit('appear', g);
     };
     if (st === 'IDLE') {
@@ -189,7 +190,7 @@ const WATCHER = {
     const beam = inBeam(api.flash, p, b.x, b.z, solids);
     // a held look makes it go away (faster in the flashlight)
     d.stare = looked ? d.stare + dt * (beam ? 2.1 : 1) : Math.max(0, d.stare - dt * 0.5);
-    if (d.stare >= 2.5) { g.fsm.fire('stared'); api.emit('vanish', g); api.note('watcherStare'); return; }
+    if (d.stare >= 2.5) { g.fsm.fire('stared'); api.emit('vanish', g); api.note(`${g.def.type}Stare`); return; }
     if (s.sees) d.last = [p.x, p.z];
     if (hidden && ['OBSERVE', 'INVESTIGATE', 'DETECT', 'CHASE'].includes(st)) { d.last = api.hideSpot()?.exit ?? d.last; g.fsm.fire('hidden'); return; }
     if (st === 'OBSERVE') {
@@ -261,7 +262,9 @@ const RULEKEEPER = {
   },
 };
 
-export const GHOST_TYPES = { mimic: MIMIC, floater: FLOATER, watcher: WATCHER, rulekeeper: RULEKEEPER };
+// V5 4F: the masked dancers of the 1987 ball move like the Watcher: only while you are not looking
+const DANCER = { ...WATCHER, type: 'dancer', floor: 4, activeIn: new Set(['ball']), spawns: [[0.6, 3.2], [6.5, 3.6], [3.8, 6.6], [6.4, 1.6], [2.6, 6.6]] };
+export const GHOST_TYPES = { mimic: MIMIC, floater: FLOATER, watcher: WATCHER, dancer: DANCER, rulekeeper: RULEKEEPER };
 
 export function createGhosts(api) {
   const make = (def) => {
@@ -276,7 +279,7 @@ export function createGhosts(api) {
     def.init(g);
     return g;
   };
-  let list = [MIMIC, FLOATER, WATCHER].map(make);
+  let list = [MIMIC, FLOATER, WATCHER, DANCER].map(make);
   let rule = make(RULEKEEPER);
   const extra = () => list;
   let calm = false; // story mode: the extra ghosts stay away (the Rulekeeper still follows the story)
@@ -324,6 +327,6 @@ export function createGhosts(api) {
     get calm() { return calm; },
     set calm(v) { calm = Boolean(v); },
     inspected(type) { const g = list.find((x) => x.def.type === type); g?.def.inspected?.(g, api); },
-    reset() { list = [MIMIC, FLOATER, WATCHER].map(make); rule = make(RULEKEEPER); },
+    reset() { list = [MIMIC, FLOATER, WATCHER, DANCER].map(make); rule = make(RULEKEEPER); },
   };
 }

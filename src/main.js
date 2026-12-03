@@ -11,7 +11,7 @@ import { createInspect, createPrompt, foundLine } from './ui/inspect.js';
 import { createCaseFile } from './ui/casefile.js';
 import { createScreens } from './ui/screens.js';
 import { createPuzzle } from './ui/puzzle.js';
-import { sfx, cues, ghostSfx, halloweenSfx, offscreenSfx, setHeart, setMood, setTension, cutCues, unlockAudio, isMuted, setMuted, getVolumes, setVolume, pauseAudio, audioDebug } from './audio.js';
+import { sfx, cues, ghostSfx, halloweenSfx, offscreenSfx, ballSfx, setHeart, setMood, setTension, cutCues, unlockAudio, isMuted, setMuted, getVolumes, setVolume, pauseAudio, audioDebug } from './audio.js';
 import { moodFor, placeSound } from './audio-mood.js';
 import { strangeness, mirrorFrame, clockMode, outroLines, blackoutStarts, blackout, offscreenSound } from './anomalies.js';
 import { floorY } from './scene-build.js';
@@ -27,7 +27,9 @@ const getScale = () => (reduced ? 0.001 : 1);
 
 // ?puzzles=off switches the Hunt-mode puzzle gates off (browser checks of the original story)
 const puzzlesOn = new URLSearchParams(location.search).get('puzzles') !== 'off';
-const machine = createMachine({ getScale, start: 'warning', puzzles: puzzlesOn });
+// ?ball=off starts New Game in Room 313 without the 4F Ballroom (browser checks of the original story)
+const prologue = new URLSearchParams(location.search).get('ball') !== 'off';
+const machine = createMachine({ getScale, start: 'warning', puzzles: puzzlesOn, prologue });
 const send = (e, p) => machine.send(e, p);
 const say = (t) => { $('live').textContent = t; };
 
@@ -97,6 +99,12 @@ machine.onCtx(({ event, payload, ctx, before }) => {
   scene.setCtx?.(ctx);
   paintStatus(ctx);
   lease.paintGates();
+  // V5 4F: each right step rings a little higher; a wrong one thuds; the last one gets applause
+  if (event === 'STEP') {
+    if (ctx.solved.dance4 && !before.solved.dance4) { ballSfx.applause(); alert('The last dance is over. The doors unlock.'); }
+    else if (ctx.dance.progress > before.dance.progress) ballSfx.step(ctx.dance.progress);
+    else if (ctx.dance.progress < before.dance.progress) { sfx.thud(); alert('Wrong tile. The dance starts again.'); }
+  }
   if (event === 'PUZZLE') (ctx.solved[payload?.id] ? halloweenSfx.clockBack : sfx.thud)();
   if (event === 'HURT') { sfx.snuff(); alert(ctx.lives === 1 ? 'One candle left.' : `A candle goes out. ${ctx.lives} left.`); }
   // the hotel clock: a warning when the front desk is about to close
@@ -132,7 +140,7 @@ world.onInteract = (id) => {
 // R29.4: Halloween things answer with their own sounds; paper rustles for notes and records
 const INSPECT_SOUND = {
   cat1: () => halloweenSfx.meow(), cat2: () => halloweenSfx.meow(), cat3: () => halloweenSfx.purr(),
-  candy: () => halloweenSfx.candy(), pumpkin313: () => halloweenSfx.pumpkin(), pumpkin213: () => halloweenSfx.pumpkin(), pumpkins1: () => halloweenSfx.pumpkin(),
+  candy: () => halloweenSfx.candy(), gramophone: () => ballSfx.record(), punch4: () => halloweenSfx.pumpkin(), cat4: () => halloweenSfx.meow(), pumpkin313: () => halloweenSfx.pumpkin(), pumpkin213: () => halloweenSfx.pumpkin(), pumpkins1: () => halloweenSfx.pumpkin(),
   clock313: () => { if (clockMode(machine.state) === 'backwards') halloweenSfx.clockBack(); },
   scrawl213: () => halloweenSfx.scrawl(), mirror213: () => halloweenSfx.mirror(),
   portrait: () => halloweenSfx.portrait(), garland313: () => halloweenSfx.batFlap(), board: () => halloweenSfx.photo(),
@@ -150,10 +158,10 @@ function alert(text) {
   alertTimer = setTimeout(() => alertEl.classList.remove('on'), 2600);
 }
 const ALERTS = {
-  investigate: { watcher: 'Something at the far end heard that.', rulekeeper: 'It heard your footsteps. Hold Shift to sneak.' },
-  whisper: { watcher: 'It is coming. Look at it.' },
+  investigate: { dancer: 'The dancers heard that.', watcher: 'Something at the far end heard that.', rulekeeper: 'It heard your footsteps. Hold Shift to sneak.' },
+  whisper: { watcher: 'It is coming. Look at it.', dancer: 'A dancer is coming. Look at it.' },
   dive: { floater: 'Something drops from above. Stand still or sneak.' },
-  touch: { watcher: 'A cold hand on your shoulder.', floater: 'It went straight through you.' },
+  touch: { dancer: 'A gloved hand takes yours for a turn. Ice cold.', watcher: 'A cold hand on your shoulder.', floater: 'It went straight through you.' },
   flee: { floater: 'It fled from the light.' },
 };
 // R17.5: a ghost's sound comes from where it is on screen, and fades with distance
@@ -269,6 +277,7 @@ const SOUND = {
   swapping: () => { sfx.chime(); sfx.paper(0.1); },
   signing: () => { sfx.bell(); sfx.stamp(0.35); },
   leaving: () => sfx.creak(),
+  ballExit: () => { sfx.creak(); sfx.steps(); },
 };
 
 machine.subscribe((info) => {

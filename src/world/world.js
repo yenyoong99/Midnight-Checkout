@@ -5,7 +5,7 @@ import { CONFIG } from '../config.js';
 import { T } from '../timing.js';
 import { PLAYER, GHOST, other, blocksActor, ghostSees } from '../rules.js';
 import { FREE, PREGAME } from '../machine.js';
-import { D2, D3, DOORS, SPOTS, ZONES, GUARD_RADIUS, HIDES, inRect } from './layout.js';
+import { D2, D3, DB4, DOORS, SPOTS, ZONES, GUARD_RADIUS, HIDES, inRect, tileAt } from './layout.js';
 import { createGhosts } from '../ai/ghosts.js';
 import { solidsFor, createGrid, resolve, lineOfSight, rectDist } from './nav.js';
 import { objectsOn, OBJECT_BY_ID, isHidden } from './objects.js';
@@ -57,6 +57,7 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
 
   // ---- walkability (the same solids feed collision and pathfinding)
   function openDoors(floor) {
+    if (floor === 4 && state === 'ballExit') return [DB4];
     if (floor === 3 && ctx.doorOpen) return [D3];
     if (floor === 2 && (state === 'dark' || state === 'creeping')) return [D2];
     return [];
@@ -278,6 +279,30 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
     fn();
     jobs[kind].push(...rest);
   };
+  // V5 4F Ballroom: you come in through the double doors; leaving walks you back out through them
+  enter.ball = () => {
+    resetAll();
+    Object.assign(bodies[PLAYER], { floor: 4, x: SPOTS.start4[0], z: SPOTS.start4[1], yaw: 0, present: true });
+    Object.assign(bodies[GHOST], { floor: 4, present: false });
+    placeCat(4);
+    dance = { tile: -1, t: 0, sent: false };
+  };
+  enter.ballExit = () => {
+    walkTo(PLAYER, [SPOTS.start4[0], 0.45]);
+    call(PLAYER, () => { bodies[PLAYER].yaw = YAW_DOOR; });
+    walk(PLAYER, [SPOTS.out4]);
+    awaitJobs('BALL_DONE', [PLAYER]);
+  };
+  // the dance floor: report a tile once you have settled on it (passing over a corner does not count)
+  let dance = { tile: -1, t: 0, sent: false };
+  function danceFloor(dt) {
+    const p = bodies[PLAYER];
+    if (state !== 'ball' || p.floor !== 4) return;
+    const t = tileAt(p.x, p.z);
+    if (t !== dance.tile) { dance = { tile: t, t: 0, sent: false }; return; }
+    dance.t += dt;
+    if (t >= 0 && !dance.sent && dance.t >= 0.22) { dance.sent = true; queue('STEP', { tile: t }); }
+  }
   // Lobby: down the stairs, in through the stair door, then a planned path to the desk.
   enter.lobby = () => {
     const p = bodies[PLAYER];
@@ -296,7 +321,7 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
     state = info.state;
     ctx = info.ctx;
     ghosts.calm = forcedCalm || ctx.mode === 'story'; // Story mode: no extra ghosts
-    if (info.event === 'REPLAY' || state === 'locked') { resetAll(); return; }
+    if (info.event === 'REPLAY' || state === 'locked') { resetAll(); if (state === 'ball') enter.ball(); return; }
     if (state === prev) return;
     // sent back to a checkpoint: clear the floor (ghosts, hiding, paths) and replay the arrival
     if (info.event === 'RESPAWN') {
@@ -533,6 +558,7 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
     if (canControl()) control(dt); else if (idle(PLAYER)) bodies[PLAYER].speed = 0;
     runJobs(dt);
     walkingBeat();
+    danceFloor(dt);
     catBeat();
     ghostAttention();
     updateFocus();

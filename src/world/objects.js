@@ -3,7 +3,7 @@
 // Descriptions depend on story state and on how often the object was inspected (n = ctx.inspected[id]).
 // Optional: `finds` (clue reference: evidence, items, cat guide), `hidden(ctx)` (not discoverable yet),
 // `actions(ctx)` (buttons on the inspection card), `follows: 'cat'` (the footprint moves with the cat).
-import { D3, D2, DS, DF, HIDES, FALSE_NOTE } from './layout.js';
+import { D3, D2, DS, DF, DB4, HIDES, FALSE_NOTE, DANCE, tileName } from './layout.js';
 
 const hideAction = (spot) => [{ label: HIDES[spot].label, world: 'hide', spot }];
 import { PLAYER } from '../rules.js';
@@ -17,6 +17,42 @@ const doorRect = (d) => [d.x0, -0.12, d.x1, 0.1];
 const after313 = (s) => !['locked', 'unlocking', 'writing'].includes(s);
 
 export const OBJECTS = [
+  // ---- V5 R35 4F Ballroom: the 1987 Halloween ball, frozen
+  {
+    id: 'gramophone', floor: 4, name: 'Gramophone', rect: [0.25, 0.3, 0.95, 0.95], y: [0, 1.4], range: 0.8, priority: 2,
+    text: ({ ctx }) => (ctx.solved?.dance4
+      ? 'The record has stopped. The needle rests in the run-out groove.'
+      : `You lower the needle. A slow waltz, and a voice calls the steps of the last dance: ${DANCE.steps.map(tileName).join(', ')}. The tiles light one by one.`),
+  },
+  {
+    id: 'door4', floor: 4, name: 'Double doors', rect: [DB4.x0, -0.12, DB4.x1, 0.1], y: [0, DB4.h], range: 0.9,
+    text: ({ ctx }) => (ctx.mode === 'hunt' && !ctx.solved?.dance4
+      ? 'Locked, from this side. A card on the handle: "No guest leaves before the last dance."'
+      : 'The doors to the stairs. Room 313 is one floor down.'),
+  },
+  {
+    id: 'couple4', floor: 4, name: 'Dancing couple', rect: [5.9, 5.7, 6.6, 6.4], y: [0, 1.9], range: 0.8,
+    text: ({ n }) => (n > 1 ? 'Behind the papier-mache masks there is nothing at all. The costumes stand by themselves.' : 'A couple in costume, a witch and a skeleton, stopped mid-turn. They have not breathed since 1987.'),
+  },
+  {
+    id: 'punch4', floor: 4, name: 'Punch bowl', rect: [5.5, 0.25, 6.7, 0.85], y: [0, 1.1], range: 0.8, halloween: true,
+    text: () => 'Blood-red punch, still cold, with a plastic eyeball floating in it. The ladle is warm, as if someone just put it down.',
+  },
+  {
+    id: 'bandstand4', floor: 4, name: 'Bandstand', rect: [0.1, 5.0, 1.7, 6.9], y: [0, 1.6], range: 0.9,
+    text: () => 'Instruments on empty chairs. A banner over the stand: HOTEL MIDNIGHT HALLOWEEN BALL · OCT 31 1987.',
+  },
+  {
+    id: 'cat4', floor: 4, name: 'Black cat', follows: 'cat', rect: [0, 0, 0, 0], y: [0, 0.5], range: 0.8, priority: 3, npc: true,
+    text: ({ ctx }) => (ctx.cat[4] ? 'The cat sits by the bandstand, staring at something on the floor.' : 'The cat watches the dance floor. When it sees you, it trots towards the bandstand.'),
+    finds: () => ({ cat: 4 }),
+  },
+  {
+    id: 'ticket4', floor: 4, name: 'Ticket stub', rect: [1.85, 6.1, 2.35, 6.6], y: [0, 0.1], range: 0.7, priority: 4,
+    hidden: (ctx) => !ctx.cat[4],
+    text: ({ n }) => (n > 1 ? 'Just the floor, and the cat.' : 'Under the cat: a ticket stub for the 1987 ball, torn at midnight. Room 313.'),
+    finds: () => ({ evidence: 'ballTicket' }),
+  },
   // ---- Room 313
   {
     id: 'door313', floor: 3, name: 'Door', rect: doorRect(D3), y: [0, D3.h], range: 0.9,

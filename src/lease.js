@@ -3,16 +3,18 @@ import { PLAYER, landlordOf } from './rules.js';
 import { PREGAME } from './machine.js';
 
 const NAMES = { [PLAYER]: 'Guest', ghost: 'Ghost' };
-const TITLES = { 3: 'Room 313 · Lease', 2: 'Room 213 · Lease', 1: 'Guest Ledger' };
+const TITLES = { 4: '4F Ballroom · Dance card', 3: 'Room 313 · Lease', 2: 'Room 213 · Lease', 1: 'Guest Ledger' };
 const $ = (id) => document.getElementById(id);
 const bold = (word) => (s) => s.replace(word, `<strong>${word}</strong>`);
 
 import { PUZZLES, PUZZLE_FOR_GATE, gateOpen } from './puzzles.js';
+import { DANCE, tileName } from './world/layout.js';
 
 export function createLease({ send, getScale, onWrite, getCtx = () => null, puzzlesOn = true }) {
   const el = {
     lease: $('lease'), title: $('leaseTitle'), replay: $('replayBtn'), live: $('live'),
-    pages: { 3: $('page3'), 2: $('page2'), 1: $('page1') },
+    pages: { 4: $('page4'), 3: $('page3'), 2: $('page2'), 1: $('page1') },
+    leaveBall: $('leaveBallBtn'), danceSteps: $('danceSteps'), danceMap: $('danceMap'), danceMapWrap: $('danceMapWrap'),
     // 313
     c1word: $('c1word'), clause1: $('clause1'), clause2: $('clause2'), c2text: $('c2text'), clause3: $('clause3'), c3text: $('c3text'),
     ruling: $('ruling'), tryBtn: $('tryBtn'), swapBtn: $('swapBtn'), sigTenant: $('sigTenant'), sigLandlord: $('sigLandlord'),
@@ -127,8 +129,9 @@ export function createLease({ send, getScale, onWrite, getCtx = () => null, puzz
 
   // ---- V5 R34: in Hunt mode a floor's exit action waits for that floor's puzzle. The button stays focusable and
   // says why when pressed; a lock note under the clauses tells you where to look.
-  const GATE_BTN = { SWAP: () => el.swapBtn, LIGHTS_OFF: () => $('lightsBtn'), SIGN: () => el.signBtn };
-  const NOTE = { SWAP: 'gate3', LIGHTS_OFF: 'gate2', SIGN: 'gate1' };
+  const GATE_BTN = { LEAVE_BALL: () => el.leaveBall, SWAP: () => el.swapBtn, LIGHTS_OFF: () => $('lightsBtn'), SIGN: () => el.signBtn };
+  const NOTE = { LEAVE_BALL: 'gate4', SWAP: 'gate3', LIGHTS_OFF: 'gate2', SIGN: 'gate1' };
+  el.leaveBall.addEventListener('click', () => gated('LEAVE_BALL'));
   function gated(event) {
     const ctx = getCtx();
     if (ctx && !gateOpen(ctx, event, puzzlesOn)) {
@@ -142,6 +145,21 @@ export function createLease({ send, getScale, onWrite, getCtx = () => null, puzz
   function paintGates() {
     const ctx = getCtx();
     if (!ctx) return;
+    // the dance card: once the gramophone has played, the steps are written on it, ticked as you dance them
+    if (ctx.dance) {
+      el.danceSteps.hidden = !ctx.dance.played;
+      if (ctx.dance.played) {
+        const done = ctx.solved?.dance4 ? DANCE.steps.length : ctx.dance.progress;
+        el.danceSteps.innerHTML = 'The last dance: ' + DANCE.steps.map((t, i) => `<span class="${i < done ? 'danced' : ''}">${tileName(t)}</span>`).join(' · ');
+        // a map of the floor turned like the room on screen, the steps numbered
+        el.danceMap.innerHTML = Array.from({ length: DANCE.n * DANCE.n }, (_, i) => {
+          const k = DANCE.steps.indexOf(i);
+          return `<span class="${k >= 0 ? (k < done ? 'step danced' : 'step') : ''}"><b>${k >= 0 ? k + 1 : ''}</b></span>`;
+        }).join('');
+        el.danceMap.setAttribute('aria-label', `Dance floor map: ${DANCE.steps.map((t, i) => `step ${i + 1} ${tileName(t)}`).join(', ')}. Row A is by the doors, column 1 by the left wall.`);
+      }
+      el.danceMapWrap.hidden = !ctx.dance.played;
+    }
     for (const [event, btn] of Object.entries(GATE_BTN)) {
       const open = gateOpen(ctx, event, puzzlesOn);
       const b = btn();
@@ -160,12 +178,23 @@ export function createLease({ send, getScale, onWrite, getCtx = () => null, puzz
     update({ state, ctx, prev }) {
       if (PREGAME.has(state)) return;
       el.lease.dataset.state = state;
-      el.replay.classList.toggle('show', state !== 'locked');
-      el.replay.tabIndex = state === 'locked' ? -1 : 0;
+      // Replay is offered everywhere except at the very start of a run (the ballroom, or 313 without the prologue)
+      const atStart = state === 'ball' || (state === 'locked' && ctx.checkpoint?.state !== 'locked');
+      el.replay.classList.toggle('show', !atStart);
+      el.replay.tabIndex = atStart ? -1 : 0;
+      if (state === 'ball') {
+        showPage(4);
+        el.leaveBall.disabled = false;
+        say('The 4F Ballroom. The Halloween ball of 1987 is still going on. No guest leaves before the last dance.');
+        paintGates();
+        if (prev === 'title') focusIf(el.leaveBall);
+        return;
+      }
+      if (state === 'ballExit') { el.leaveBall.disabled = true; say('You slip out through the double doors and down the stairs.'); return; }
       if (state === 'locked') {
         reset(ctx);
-        say(prev === 'title' ? 'Room 313. The lease says: after midnight, the door must remain LOCKED.' : 'Lease reset.');
-        if (prev === 'title') focusIf($('lockedBtn'));
+        say(prev === 'title' || prev === 'ballExit' ? 'Room 313. The lease says: after midnight, the door must remain LOCKED.' : 'Lease reset.');
+        if (prev === 'title' || prev === 'ballExit') focusIf($('lockedBtn'));
         return;
       }
       showPage(ctx.floor);

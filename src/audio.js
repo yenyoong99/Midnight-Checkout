@@ -180,6 +180,13 @@ export const ghostSfx = {
   click: () => tone({ f: 1800, f2: 1200, dur: 0.03, type: 'square', gain: 0.04 }),
 };
 
+// ---- V5 4F Ballroom
+export const ballSfx = {
+  record: () => { for (let t = 0; t < 1.4; t += 0.13) noise({ dur: 0.04, gain: 0.03, at: t + (t * 7) % 0.05, type: 'highpass', f: 3500 }); },
+  step: (n) => tone({ f: hz(64 + [0, 3, 7, 10, 12][Math.min(4, n - 1)]), dur: 0.5, gain: 0.06, attack: 0.02 }),
+  applause: () => { for (let i = 0; i < 26; i++) noise({ dur: 0.05, gain: 0.05, at: i * 0.07 + (i % 3) * 0.02, type: 'bandpass', f: 1800 + (i % 5) * 300, q: 1.5 }); },
+};
+
 // ---- V5 R33: sounds from outside the view, placed like ghost sounds; the lights failing
 export const offscreenSfx = {
   knock: (w) => { for (const d of [0, 0.26, 0.52]) tone(g(w, { f: 160, f2: 75, dur: 0.11, type: 'triangle', gain: 0.22, at: d })); },
@@ -235,7 +242,11 @@ const DARK_ARP = [50, 53, 57, 61, 57, 53, 50, 0, 49, 53, 56, 60, 56, 53, 49, 0];
 const ROOM_NOTES = [86, 0, 0, 81, 0, 0, 0, 0, 84, 0, 82, 0, 0, 0, 0, 0, 77, 0, 0, 0, 79, 0, 0, 0, 0, 0, 0, 0];
 // ending: slow chords, Dm - Bb - Gm - A
 const END_CHORDS = [[50, 57, 62, 65], [46, 53, 58, 62], [43, 50, 55, 58], [45, 52, 57, 61]];
+// ballroom: the 1987 band's last waltz, slow and a little warped, in G minor
+const BALL_MEL = [67, 0, 70, 74, 0, 72, 70, 0, 69, 67, 0, 0, 66, 0, 69, 72, 0, 70, 69, 0, 67, 66, 0, 0];
+const BALL_BASS = [43, 50, 50, 43, 50, 50, 39, 46, 46, 38, 45, 45, 38, 45, 45, 38, 45, 45, 43, 50, 50, 43, 50, 50];
 const PIECES = {
+  ballroom: { beat: 0.62, step: (i, t) => { const m = BALL_MEL[i % 24]; if (m) { V.piano(m + 12, t, 0.035, 2.2); V.box(m + 24, t, 0.012); } const b = BALL_BASS[i % 24]; V.piano(i % 3 === 0 ? b : b + 12, t, i % 3 === 0 ? 0.03 : 0.012, 1.0); } },
   theme: { beat: 0.6, step: (i, t) => { const m = THEME_MEL[i % 24]; if (m) V.box(m, t); if (i % 3 === 0) V.box(THEME_BASS[i % 24] + 12, t, 0.025); else V.box(THEME_BASS[i % 24] + 12, t, 0.012); } },
   room: { beat: 0.75, step: (i, t) => { const m = ROOM_NOTES[i % 28]; if (m) V.cel(m, t); if (i % 28 === 0) V.pad(38, t, 20, 0.02); } },
   hum: { beat: 2, step: (i, t) => { if (i % 6 === 0) { V.pad(45, t, 11, 0.01, 'sawtooth'); V.pad(46, t, 11, 0.007, 'sawtooth'); } } },
@@ -247,6 +258,8 @@ const PIECES = {
 
 // ---- R29.2 ambience loops: built from a few nodes, with small scheduled events on top
 const AMBIENT = {
+  // the ballroom: a murmur of a crowd that is not there, and a glass now and then
+  hall: { level: 0.03, f: 520, sweep: 180, events: [{ every: 9, fn: (t) => tone({ f: 2637, dur: 0.6, gain: 0.012, abs: t, channel: 'loop' }) }] },
   wind: { level: 0.06, f: 420, sweep: 220, events: [{ every: 13, fn: (t) => { tone({ f: 392, f2: 360, dur: 0.32, gain: 0.04, abs: t, channel: 'loop' }); tone({ f: 370, f2: 330, dur: 0.6, gain: 0.035, abs: t + 0.45, channel: 'loop' }); } }] },
   rain: { level: 0.05, f: 3200, sweep: 400, type: 'highpass', events: [] },
   corridor: { level: 0.035, f: 360, sweep: 160, events: [{ every: 9, fn: (t) => { for (let i = 0; i < 4; i++) tone({ f: 150, f2: 95, dur: 0.07, type: 'triangle', gain: 0.012, abs: t + i * 0.42, channel: 'loop', pan: -0.6 }); } }] },

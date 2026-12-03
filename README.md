@@ -31,6 +31,9 @@ node scripts/shots.mjs   # browser check against the preview server (needs Chrom
 You can play the whole story from the lease alone, or by walking: walking into the open door while you hold TENANT is the same as **Try the door**, walking up to the ghost in Room 213 is the same as **Walk to the door**, and in the dark you can walk out yourself.
 
 
+**4F Ballroom** (the night starts here)
+0. The 1987 Halloween ball is still going on, and no guest leaves before the last dance. Play the gramophone: it calls five tiles and lights them in order. Dance them (stand on each, in order); the dance card lists and maps the steps. Masked dancers only move while you look away. Then **Leave the ball** and go down to your room. (Story mode can leave at once.)
+
 **Room 313**
 1. Click **LOCKED**. Feet stop outside your door, then the door swings open on an empty corridor.
 2. The ghost writes "The TENANT may not leave." The lights go out and its face fills the screen. When the lights come back it is behind you.

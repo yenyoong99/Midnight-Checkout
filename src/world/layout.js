@@ -10,11 +10,19 @@ export const D3_CX = (D3.x0 + D3.x1) / 2;
 export const HOLE = { x: 5.5, z: 1.8, s: 1.25 }; // 313 floor hole, 213 landing spot
 export const D2 = { x0: 1.0, x1: 2.6, h: 2.2 }; // Room 213
 export const DS = { x0: 0.5, x1: 1.7, h: 2.2 }; // Lobby stair door
+export const DB4 = { x0: 3.0, x1: 4.6, h: 2.4 }; // V5 4F Ballroom: double door to the stairs
 export const DF = { x0: 4.3, x1: 6.1, h: 2.4 }; // Lobby front door
-export const DOORS = { 3: [D3], 2: [D2], 1: [DS, DF] };
+export const DOORS = { 4: [DB4], 3: [D3], 2: [D2], 1: [DS, DF] };
 
 // Solid furniture footprints [x0, z0, x1, z1]. `tall` blocks the ghost's line of sight.
 export const FURNITURE = {
+  // V5 4F Ballroom: bandstand in the far corner, gramophone table, punch table, a frozen couple; the dance floor stays clear
+  4: [
+    { id: 'bandstand', r: [0.1, 5.0, 1.7, 6.9], tall: true },
+    { id: 'gramophone', r: [0.25, 0.3, 0.95, 0.95] },
+    { id: 'punch', r: [5.5, 0.25, 6.7, 0.85] },
+    { id: 'couple', r: [5.9, 5.7, 6.6, 6.4], tall: true },
+  ],
   3: [
     { id: 'bed', r: [0.1, 0.1, 1.8, 2.65] },
     { id: 'nightstand', r: [1.95, 0.1, 2.45, 0.55] },
@@ -52,8 +60,20 @@ export const DECOR = {
 // z may go slightly below 0 only inside an open doorway.
 export const BOUNDS = [0, -0.45, 6.85, 6.85];
 
+// V5 R35 4F dance floor: 4 x 4 tiles (rows A-D away from the door, columns 1-4 from the side wall).
+// The last dance is five tiles in a row of neighbours, so walking straight from one to the next never crosses another.
+export const DANCE = { x0: 1.9, z0: 1.8, size: 0.8, n: 4, steps: [13, 9, 10, 6, 2] };
+export const tileAt = (x, z) => {
+  const c = Math.floor((x - DANCE.x0) / DANCE.size), r = Math.floor((z - DANCE.z0) / DANCE.size);
+  return c >= 0 && c < DANCE.n && r >= 0 && r < DANCE.n ? r * DANCE.n + c : -1;
+};
+export const tileName = (i) => `${'ABCD'[Math.floor(i / DANCE.n)]}${(i % DANCE.n) + 1}`;
+export const tileCentre = (i) => [DANCE.x0 + ((i % DANCE.n) + 0.5) * DANCE.size, DANCE.z0 + (Math.floor(i / DANCE.n) + 0.5) * DANCE.size];
+
 // Named points
 export const SPOTS = {
+  start4: [3.8, 1.2],
+  out4: [3.8, -1.6],
   start3: [D3_CX, 3.4],
   ghostOutside3: [D3_CX, -1.4],
   doorFront3: [D3_CX, 0.55],
@@ -74,8 +94,8 @@ export const SPOTS = {
   out1: [5.2, -1.7],
   outroGhost3: [4.6, 2.8],
   // R27.4/27.5: the black cat sits here on each floor, and leads you to its spot
-  catSit: { 3: [3.95, 5.75], 2: [3.4, 4.7], 1: [3.1, 5.9] },
-  catSpot: { 3: [2.08, 1.95], 2: [4.68, 0.42], 1: [2.1, 0.88] }, // lobby: under the portrait, clear of the chandelier
+  catSit: { 4: [6.3, 3.2], 3: [3.95, 5.75], 2: [3.4, 4.7], 1: [3.1, 5.9] },
+  catSpot: { 4: [2.1, 6.35], 3: [2.08, 1.95], 2: [4.68, 0.42], 1: [2.1, 0.88] }, // lobby: under the portrait, clear of the chandelier
 };
 
 // Trigger zones [x0, z0, x1, z1]

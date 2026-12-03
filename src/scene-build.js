@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { PLAYER } from './rules.js';
 
-import { WALL_H, floorY, D3, D3_CX, HOLE, D2, DS, DF } from './world/layout.js';
+import { WALL_H, floorY, D3, D3_CX, HOLE, D2, DS, DF, DB4, DANCE, tileName } from './world/layout.js';
 
-export { WALL_H, FH, floorY, D3, D3_CX, HOLE, D2, DS, DF } from './world/layout.js';
+export { WALL_H, FH, floorY, D3, D3_CX, HOLE, D2, DS, DF, DB4 } from './world/layout.js';
 export const RAIL = 0.9;
 
 const COLD = 0xa8dbe8;
@@ -481,9 +481,84 @@ function buildF1(g) {
   return { ...shell, hinge, stairHinge, ...light, bell };
 }
 
+// ---- V5 R35 4F Ballroom: the 1987 Halloween ball, frozen mid-waltz
+function drawParquet(g) {
+  px(g, '#5a3a28', 0, 0, 16, 16);
+  for (let i = 0; i < 4; i++) { px(g, '#6b462f', i * 4, 0, 2, 8); px(g, '#6b462f', i * 4 + 2, 8, 2, 8); }
+  px(g, '#3e2819', 0, 7, 16, 1); px(g, '#3e2819', 0, 15, 16, 1);
+}
+// one dance-floor tile with its name painted in the corner (A1 .. D4)
+function danceTile(name, dark) {
+  // 3x5 pixel glyphs, drawn twice the size, so the name reads at any pixel size
+  const G = {
+    A: ['010', '101', '111', '101', '101'], B: ['110', '101', '110', '101', '110'], C: ['011', '100', '100', '100', '011'], D: ['110', '101', '101', '101', '110'],
+    1: ['010', '110', '010', '010', '111'], 2: ['110', '001', '010', '100', '111'], 3: ['110', '001', '010', '001', '110'], 4: ['101', '101', '111', '001', '001'],
+  };
+  return canvasTexture(16, 16, (g) => {
+    px(g, dark ? '#20162a' : '#d8c8a8', 0, 0, 16, 16);
+    px(g, dark ? '#3a2a48' : '#bfa985', 0, 0, 16, 1); px(g, dark ? '#3a2a48' : '#bfa985', 0, 0, 1, 16);
+    // a small star in the middle of each tile (the names are on the dance card's map: text on a tilted floor does not read)
+    const ink = dark ? '#4a3a5e' : '#bfa985';
+    px(g, ink, 7, 6, 2, 4); px(g, ink, 6, 7, 4, 2);
+    void name; void G;
+  });
+}
+function buildF4(g) {
+  const shell = buildShell(g, {
+    wall: 0x2c2440, cap: 0x3c3254, rail: 0x7a5a22, slab: 0x2a2232, floor: drawParquet, floorTile: 1.6,
+    paper: wallpaper('#2a2340', '#332a4c', '#a8443c'), wains: panels('#3a2430', '#24151f', '#4a2e3a', '#2e1b26'),
+    doors: [DB4], baseD: 11.2, baseZ: 2.5,
+  });
+  const light = makeDoorLight(g, DB4, { rgb: [255, 196, 120], color: 0x8a6a3a, len: 3.2 });
+  const hinge = makeDoor(g, DB4, { color: 0x4a2e3a, panel: 0x3a2230 });
+  addWindow(g, 2.6, 0x1c2340);
+  addWindow(g, 4.6, 0x1c2340);
+  // the dance floor: 16 tiles with their own glow material (the scene lights them for the last dance)
+  const tileMats = [];
+  for (let i = 0; i < DANCE.n * DANCE.n; i++) {
+    const r = Math.floor(i / DANCE.n), c = i % DANCE.n;
+    const mat = new THREE.MeshLambertMaterial({ map: nearest(danceTile(tileName(i), (r + c) % 2 === 1)), emissive: 0xffb868, emissiveIntensity: 0 });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(DANCE.size - 0.02, DANCE.size - 0.02), mat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(DANCE.x0 + (c + 0.5) * DANCE.size, 0.012, DANCE.z0 + (r + 0.5) * DANCE.size);
+    g.add(m);
+    tileMats.push(mat);
+  }
+  // bandstand with a banner, chairs and a double bass
+  const wood = L(0x4a2e22);
+  g.add(box(1.6, 0.35, 1.9, 0, { x: 0.9, z: 5.95, mat: wood }));
+  for (const [x, z] of [[0.55, 5.5], [1.2, 5.6], [0.6, 6.4], [1.3, 6.4]]) g.add(box(0.3, 0.45, 0.3, 0, { x, y: 0.35, z, mat: L(0x2a1d16) }));
+  g.add(box(0.22, 1.25, 0.12, 0, { x: 1.25, y: 0.35, z: 6.1, mat: L(0x8a4a22) }));
+  g.add(box(0.06, 0.5, 2.2, 0, { x: 0.06, y: 2.25, z: 5.9, mat: new THREE.MeshBasicMaterial({ color: 0xa8443c }) }));
+  // gramophone on its table
+  g.add(box(0.6, 0.65, 0.6, 0, { x: 0.6, z: 0.62, mat: wood }));
+  g.add(box(0.36, 0.14, 0.36, 0, { x: 0.6, y: 0.65, z: 0.62, mat: L(0x2a1d16) }));
+  const brass = new THREE.MeshLambertMaterial({ color: 0xd2a64a, emissive: 0x3a2a08 });
+  g.add(box(0.05, 0.3, 0.05, 0, { x: 0.68, y: 0.79, z: 0.7, mat: brass }));
+  g.add(box(0.34, 0.34, 0.3, 0, { x: 0.72, y: 1.02, z: 0.78, mat: brass }));
+  // punch table: cloth, bowl, cups
+  g.add(box(1.2, 0.75, 0.6, 0, { x: 6.1, z: 0.55, mat: L(0x1c1a24) }));
+  g.add(box(1.24, 0.04, 0.64, 0, { x: 6.1, y: 0.75, z: 0.55, mat: L(0xe8d6b2) }));
+  g.add(box(0.34, 0.16, 0.34, 0, { x: 6.1, y: 0.79, z: 0.55, mat: new THREE.MeshLambertMaterial({ color: 0x8a1e22, emissive: 0x2a0606 }) }));
+  for (const dx of [-0.45, -0.32, 0.36, 0.48]) g.add(box(0.07, 0.09, 0.07, 0, { x: 6.1 + dx, y: 0.79, z: 0.5, mat: L(0xcfd6dc) }));
+  // the frozen couple: a witch and a skeleton, masks for faces
+  const witch = L(0x1a1426), bone = L(0xe6e2d6), mask = L(0xd8cfb8);
+  g.add(box(0.36, 1.25, 0.3, 0, { x: 6.1, z: 6.05, mat: witch }), box(0.24, 0.26, 0.22, 0, { x: 6.1, y: 1.25, z: 6.05, mat: mask }));
+  g.add(box(0.44, 0.05, 0.44, 0, { x: 6.1, y: 1.5, z: 6.05, mat: witch }), box(0.12, 0.34, 0.12, 0, { x: 6.1, y: 1.55, z: 6.05, mat: witch }));
+  g.add(box(0.28, 1.35, 0.22, 0, { x: 6.42, z: 5.95, mat: bone }), box(0.22, 0.24, 0.2, 0, { x: 6.42, y: 1.35, z: 5.95, mat: mask }));
+  // chandelier and streamers
+  g.add(box(0.04, 0.5, 0.04, 0, { x: 3.5, y: 2.5, z: 3.4, mat: brass }));
+  g.add(box(0.9, 0.08, 0.9, 0, { x: 3.5, y: 2.45, z: 3.4, mat: brass }));
+  const flame = new THREE.MeshBasicMaterial({ color: 0xffd59a });
+  for (const [dx, dz] of [[-0.38, -0.38], [0.38, -0.38], [-0.38, 0.38], [0.38, 0.38], [0, -0.45], [0, 0.45]]) g.add(box(0.08, 0.14, 0.08, 0, { x: 3.5 + dx, y: 2.53, z: 3.4 + dz, mat: flame }));
+  const streamer = [0xe0782e, 0x6a4c8c, 0xe0782e];
+  streamer.forEach((c, i) => g.add(box(5.6, 0.04, 0.04, 0, { x: 3.6, y: 2.7 - i * 0.12, z: 0.12 + i * 0.05, mat: L(c) })));
+  return { ...shell, hinge, ...light, tileMats };
+}
+
 export function buildHotel(scene) {
   const floors = {};
-  for (const [f, build] of [[3, buildF3], [2, buildF2], [1, buildF1]]) {
+  for (const [f, build] of [[4, buildF4], [3, buildF3], [2, buildF2], [1, buildF1]]) {
     const group = new THREE.Group();
     group.position.y = floorY(f);
     const parts = build(group);

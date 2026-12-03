@@ -25,12 +25,13 @@ const VIEWPORTS = [
 
 async function open(vp, extra = {}) {
   // the original story checks run with the Hunt-mode puzzle gates off; the puzzle group turns them on
-  const { keepIntro, puzzles = false, ...opts } = extra;
+  const { keepIntro, puzzles = false, ball = false, ...opts } = extra;
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, hasTouch: vp.mobile, isMobile: vp.mobile, ...opts });
   const page = await ctx.newPage();
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errors.push(`[${vp.name}] ${m.type()}: ${m.text()}`); });
   page.on('pageerror', (e) => errors.push(`[${vp.name}] pageerror: ${e.message}`));
-  await page.goto(puzzles ? url : `${url}${url.includes('?') ? '&' : '?'}puzzles=off`);
+  const q = [puzzles ? null : 'puzzles=off', ball ? null : 'ball=off'].filter(Boolean).join('&');
+  await page.goto(q ? `${url}${url.includes('?') ? '&' : '?'}${q}` : url);
   if (keepIntro) await page.waitForSelector('#enterBtn');
   if (!keepIntro) {
     // through the R16 warning, a skipped R28 intro and the title screen
@@ -38,7 +39,7 @@ async function open(vp, extra = {}) {
     await page.click('#skipBtn');
     await page.click('#newGameBtn');
   }
-  if (!keepIntro) await page.waitForSelector('#lockedBtn');
+  if (!keepIntro) await page.waitForSelector(ball ? '#leaveBallBtn' : '#lockedBtn');
   await wait(500);
   return { ctx, page };
 }
@@ -233,7 +234,7 @@ async function fullscreen() {
   await fctx.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('denied')); });
   const fp = await fctx.newPage();
   fp.on('pageerror', (e) => errors.push(`[fs-fail] pageerror: ${e.message}`));
-  await fp.goto(url);
+  await fp.goto(`${url}?puzzles=off&ball=off`);
   await fp.click('#enterBtn'); await fp.click('#skipBtn'); await fp.click('#newGameBtn');
   await fp.waitForSelector('#lockedBtn');
   await wait(400);
@@ -1023,7 +1024,49 @@ async function puzzles(vp) {
   await ctx.close();
 }
 
-// ONLY=intro|detective|haunt|play|explore|replay|fullscreen|keyboard|reduced|audio|cinematic|hunt|atmo|puzzles runs one group
+// V5.4 (R35): the 4F Ballroom opens the night; the last dance unlocks the doors; then Room 313
+async function ballroom(vp) {
+  const { ctx, page } = await open(vp, { puzzles: true, ball: true });
+  const L = `${vp.name} ballroom`;
+  const W = (fn, arg) => page.evaluate(fn, arg);
+  const tapEl = (sel) => (vp.mobile ? page.tap(sel) : page.click(sel));
+  await W(() => { window.__mc.world.calm = true; });
+  const r = await W(() => ({ s: window.__mc.state, f: window.__mc.ctx.floor, shown: window.__mc.scene.debug.shownFloor, title: document.getElementById('leaseTitle').textContent }));
+  check(`${L}: New Game opens in the 4F Ballroom with its dance card`, r.s === 'ball' && r.f === 4 && r.shown === 4 && /Ballroom/.test(r.title), JSON.stringify(r));
+  await clear(page, `${L} start`, ['door', 'player']);
+  await shot(page, vp, '90-ballroom');
+  await tapEl('#leaveBallBtn');
+  await wait(200);
+  check(`${L}: the doors stay shut until the last dance, and the card says why`, (await state(page)) === 'ball' && /last dance/.test(await page.textContent('#gate4')));
+  await W(() => window.__mc.world.clickAt(0.6, 0.6, 'gramophone'));
+  await page.waitForSelector('#inspect:not([hidden])', { timeout: 9000 });
+  check(`${L}: the gramophone calls the steps`, /D2, C2, C3, B3, A3/.test(await page.textContent('#inspectText')));
+  await tapEl('#inspectClose');
+  await wait(1200);
+  await shot(page, vp, '91-dance');
+  check(`${L}: the dance card lists the steps`, /D2 · C2 · C3 · B3 · A3/.test(await page.textContent('#danceSteps')));
+  const centre = (i) => [1.9 + ((i % 4) + 0.5) * 0.8, 1.8 + (Math.floor(i / 4) + 0.5) * 0.8];
+  const go = async (x, z) => { await W(([x, z]) => window.__mc.world.clickAt(x, z), [x, z]); await page.waitForFunction(() => !window.__mc.world.moving, null, { timeout: 8000 }); await wait(400); };
+  await go(centre(13)[0], 5.6);
+  for (const t of [13, 9]) await go(...centre(t));
+  check(`${L}: two steps danced, ticked on the card`, (await W(() => window.__mc.ctx.dance.progress)) === 2 && (await page.locator('#danceSteps .danced').count()) === 2);
+  await go(...centre(15));
+  check(`${L}: a wrong tile starts the dance again`, (await W(() => window.__mc.ctx.dance.progress)) === 0);
+  for (const t of [13, 9, 10, 6, 2]) await go(...centre(t));
+  check(`${L}: the last dance is danced; the doors unlock`, await W(() => window.__mc.ctx.solved.dance4 === true && !document.getElementById('leaveBallBtn').classList.contains('gated')));
+  await shot(page, vp, '92-danced');
+  await tapEl('#leaveBallBtn');
+  await until(page, 'locked', 15000);
+  await wait(900);
+  const r2 = await W(() => ({ f: window.__mc.ctx.floor, shown: window.__mc.scene.debug.shownFloor, p: window.__mc.world.bodies.player.floor, title: document.getElementById('leaseTitle').textContent, replay: document.getElementById('replayBtn').classList.contains('show') }));
+  check(`${L}: down the stairs to Room 313, its lease, Replay offered`, r2.f === 3 && r2.shown === 3 && r2.p === 3 && /313/.test(r2.title) && r2.replay, JSON.stringify(r2));
+  await page.click('#replayBtn');
+  await wait(500);
+  check(`${L}: Replay goes back to the ballroom`, (await state(page)) === 'ball' && (await W(() => window.__mc.scene.debug.shownFloor)) === 4 && (await W(() => window.__mc.ctx.dance.played)) === 0);
+  await ctx.close();
+}
+
+// ONLY=intro|detective|haunt|play|explore|replay|fullscreen|keyboard|reduced|audio|cinematic|hunt|atmo|puzzles|ballroom runs one group
 const only = process.env.ONLY;
 const run = (name) => !only || only === name;
 if (run('intro')) await intro();
@@ -1040,6 +1083,7 @@ if (run('cinematic')) for (const vp of VIEWPORTS) await cinematic(vp);
 if (run('hunt')) for (const vp of VIEWPORTS) await hunt(vp);
 if (run('atmo')) for (const vp of VIEWPORTS) await atmo(vp);
 if (run('puzzles')) for (const vp of VIEWPORTS) await puzzles(vp);
+if (run('ballroom')) for (const vp of VIEWPORTS) await ballroom(vp);
 console.log(errors.length ? 'CONSOLE ISSUES:\n' + errors.join('\n') : 'No console errors or warnings');
 await browser.close();
 const failed = results.filter((r) => !r.ok).length;

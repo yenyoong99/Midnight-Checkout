@@ -1,6 +1,6 @@
 // Models for the extra ghosts (R13.2) and the flashlight beam (R15.1). Boxes and pixel textures only.
 import * as THREE from 'three';
-import { box, canvasTexture, nearest, px, makeActor, makeBlobTexture } from './scene-build.js';
+import { box, L, canvasTexture, nearest, px, makeActor, makeBlobTexture } from './scene-build.js';
 import { PLAYER } from './rules.js';
 
 function fadeable(group) {
@@ -44,6 +44,22 @@ export function makeWatcher() {
   inner.add(box(0.26, 0.34, 0.24, 0, { y: 1.72, mat: skin }));
   const sockets = new THREE.MeshBasicMaterial({ color: 0x050407 });
   inner.add(box(0.06, 0.07, 0.02, 0, { x: -0.06, y: 1.88, z: 0.121, mat: sockets }), box(0.06, 0.07, 0.02, 0, { x: 0.06, y: 1.88, z: 0.121, mat: sockets }));
+  return { group, inner, setOpacity: fadeable(group) };
+}
+
+// V5 4F: a masked dancer from the 1987 ball, in a long gown, a white mask and a witch's hat
+export function makeDancer() {
+  const group = new THREE.Group();
+  const inner = new THREE.Group();
+  group.add(inner);
+  const gown = new THREE.MeshLambertMaterial({ color: 0x3a1430, emissive: 0x1a0612, emissiveIntensity: 1 });
+  const mask = new THREE.MeshLambertMaterial({ color: 0xf0e8d8, emissive: 0x3a3436 });
+  inner.add(box(0.6, 1.0, 0.5, 0, { mat: gown }), box(0.4, 0.6, 0.3, 0, { y: 1.0, mat: gown }));
+  for (const s of [-1, 1]) inner.add(box(0.1, 0.55, 0.12, 0, { x: s * 0.27, y: 1.0, mat: gown }), box(0.1, 0.1, 0.1, 0, { x: s * 0.27, y: 0.92, mat: new THREE.MeshLambertMaterial({ color: 0xe8e2d6 }) }));
+  inner.add(box(0.28, 0.32, 0.26, 0, { y: 1.6, mat: mask }));
+  inner.add(box(0.5, 0.05, 0.5, 0, { y: 1.92, mat: L(0x140f18) }), box(0.2, 0.32, 0.2, 0, { y: 1.96, mat: L(0x140f18) }));
+  const eyes = new THREE.MeshBasicMaterial({ color: 0x050407 });
+  inner.add(box(0.07, 0.05, 0.02, 0, { x: -0.07, y: 1.74, z: 0.131, mat: eyes }), box(0.07, 0.05, 0.02, 0, { x: 0.07, y: 1.74, z: 0.131, mat: eyes }));
   return { group, inner, setOpacity: fadeable(group) };
 }
 
