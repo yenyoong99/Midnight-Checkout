@@ -14,7 +14,7 @@ export function createScreens({ send, onEnter, settings }) {
     warning: $('warningScreen'), intro: $('introScreen'), title: $('titleScreen'),
     caption: $('introCaption'), card: $('introCard'), live: $('live'),
     enter: $('enterBtn'), skip: $('skipBtn'), newGame: $('newGameBtn'),
-    settingsBtn: $('settingsBtn'), creditsBtn: $('creditsBtn'), settings: $('settingsPanel'), credits: $('creditsPanel'),
+    settingsBtn: $('settingsBtn'), creditsBtn: $('creditsBtn'), settings: $('settingsPanel'), credits: $('creditsPanel'), achBtn: $('achBtn'), ach: $('achPanel'),
     sound: $('setSound'), motion: $('setMotion'), pixel: $('setPixel'), mode: $('setMode'), modeNote: $('modeNote'), grain: $('setGrain'),
   };
   let shown = null;
@@ -24,15 +24,16 @@ export function createScreens({ send, onEnter, settings }) {
   el.newGame.addEventListener('click', () => send('NEW_GAME', { mode: settings.mode.get() }));
   el.mode.addEventListener('click', () => { settings.mode.toggle(); repaint(); });
   el.grain.addEventListener('click', () => { settings.grain.toggle(); repaint(); });
-  const panel = (btn, node, otherBtn, other) => btn.addEventListener('click', () => {
-    const open = node.hidden;
-    node.hidden = !open;
-    btn.setAttribute('aria-expanded', String(open));
-    other.hidden = true;
-    otherBtn.setAttribute('aria-expanded', 'false');
-  });
-  panel(el.settingsBtn, el.settings, el.creditsBtn, el.credits);
-  panel(el.creditsBtn, el.credits, el.settingsBtn, el.settings);
+  // Settings, Achievements and Credits: one panel open at a time
+  const PANELS = [[el.settingsBtn, el.settings], [el.achBtn, el.ach], [el.creditsBtn, el.credits]];
+  for (const [btn, node] of PANELS) {
+    btn.addEventListener('click', () => {
+      const open = node.hidden;
+      for (const [b, n] of PANELS) { n.hidden = true; b.setAttribute('aria-expanded', 'false'); }
+      node.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+    });
+  }
   el.sound.addEventListener('click', () => { settings.sound.toggle(); repaint(); });
   // R17.6 volumes: one slider per channel, heard at once
   const VOL_LABELS = { master: 'Master', music: 'Music', ambient: 'Ambience', sfx: 'Effects', ghost: 'Ghosts', heart: 'Heartbeat' };
@@ -92,9 +93,9 @@ export function createScreens({ send, onEnter, settings }) {
       if (screen === 'warning') el.enter.focus({ preventScroll: true });
       if (screen === 'intro') el.skip.focus({ preventScroll: true });
       if (screen === 'title') {
-        el.settings.hidden = el.credits.hidden = true;
+        el.settings.hidden = el.credits.hidden = el.ach.hidden = true;
         el.newGame.focus({ preventScroll: true });
-        el.live.textContent = 'Midnight Checkout. The hotel remembers. New Game, Settings, Credits.';
+        el.live.textContent = 'Midnight Checkout. The hotel remembers. New Game, Settings, Achievements, Credits.';
       }
       shown = screen;
     }
@@ -110,6 +111,6 @@ export function createScreens({ send, onEnter, settings }) {
   repaint();
   return {
     update, repaint,
-    get closePanel() { return () => { const open = !el.settings.hidden || !el.credits.hidden; el.settings.hidden = el.credits.hidden = true; return open; }; },
+    get closePanel() { return () => { const open = !el.settings.hidden || !el.credits.hidden || !el.ach.hidden; el.settings.hidden = el.credits.hidden = el.ach.hidden = true; return open; }; },
   };
 }

@@ -152,6 +152,27 @@ export const INSIGHTS = [
     title: 'Someone always stays in 313',
     text: 'In 1987 the guest of 313 never checked out. Tonight you did, and the ghost signed in. The room is never empty.',
   },
+  // ---- V5 floors in the case
+  {
+    id: 'atTheBall', needs: ['ballTicket', 'registration'], answers: 'ball',
+    title: 'You were at the ball',
+    text: 'The ticket stub in your pocket and the form under the bed are for the same guest of Room 313. You danced at the 1987 ball, and the ticket was torn at midnight.',
+  },
+  {
+    id: 'ghostWasGuest', needs: ['lease1987', 'ghostPhoto'], answers: 'ghost',
+    title: 'The ghost is the guest of 1987',
+    text: 'The guest in the photograph signed the 1987 lease, and it never ended. The ghost is not the hotel. It is the last guest who could not leave, looking for the next one.',
+  },
+  {
+    id: 'burnIt', needs: ['lease1987', 'staffDiary'], answers: 'leave',
+    title: 'How to leave for good',
+    text: 'The night porter knew: a lease with no end date only ends when it is gone. Burn the 1987 lease and nobody has to take the room.',
+  },
+  {
+    id: 'stoppedClocks', needs: ['staffDiary', 'missingReport'], kind: 'contradiction',
+    title: 'Contradiction: the night that never ended',
+    text: 'The missing-guest report is dated Nov 1, 1987, yet the diary stops at 12:10 on Oct 31 and every clock shows 12:02. For the hotel, it has been the same night ever since.',
+  },
 ];
 
 export const QUESTIONS = [
@@ -159,6 +180,9 @@ export const QUESTIONS = [
   { id: 'missing', text: 'What happened to the guest who went missing?' },
   { id: 'stays', text: 'Why does nobody ever check out of Room 313?' },
   { id: 'double', text: 'Who was the other Guest in Room 313?' },
+  { id: 'ball', text: 'Where were you at midnight on Oct 31, 1987?' },
+  { id: 'ghost', text: 'Who is the ghost?' },
+  { id: 'leave', text: 'How does anyone leave Room 313 for good?' },
 ];
 
 // Ghost encounters written into the notebook (R12.2.5 sightings, R12.2.6 observations)

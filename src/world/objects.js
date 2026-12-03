@@ -49,6 +49,7 @@ export const OBJECTS = [
   {
     id: 'ladder0', floor: 0, name: 'Ladder', rect: [0.6, -0.05, 1.4, 0.15], y: [0, 2.6], range: 0.9,
     text: () => 'The ladder up to the lobby. The hatch above is open.',
+    actions: () => [{ label: 'Climb back up to the lobby', event: 'CLIMB' }],
   },
   {
     id: 'cat0', floor: 0, name: 'Black cat', follows: 'cat', rect: [0, 0, 0, 0], y: [0, 0.5], range: 0.8, priority: 3, npc: true,

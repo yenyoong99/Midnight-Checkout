@@ -133,6 +133,7 @@ export function createLease({ send, getScale, onWrite, getCtx = () => null, getS
   const NOTE = { LEAVE_BALL: 'gate4', SWAP: 'gate3', LIGHTS_OFF: 'gate2', SIGN: 'gate1' };
   el.leaveBall.addEventListener('click', () => gated('LEAVE_BALL'));
   el.burn.addEventListener('click', () => send('BURN'));
+  $('climbBtn').addEventListener('click', () => send('CLIMB'));
   function gated(event) {
     const ctx = getCtx();
     if (ctx && !gateOpen(ctx, event, puzzlesOn)) {
@@ -197,8 +198,10 @@ export function createLease({ send, getScale, onWrite, getCtx = () => null, getS
         if (prev === 'title') focusIf(el.leaveBall);
         return;
       }
+      if (state === 'toLobby') { say('You climb back up into the lobby.'); return; }
       if (['toArchive', 'archive', 'toBoiler', 'burning', 'trueOutro', 'trueDone'].includes(state)) {
         if (state === 'toArchive') { say('You unlock the hatch and climb down the ladder.'); return; }
+        $('climbBtn').hidden = state !== 'archive';
         showPage(0);
         if (state === 'archive') { say('B1 Archive. The boiler roars. The ghost is here, by the fire, and does not move.'); if (prev === 'toArchive') focusIf(el.burn.disabled ? null : el.burn); }
         if (state === 'burning') { el.pages[0].classList.add('burnt'); say('The 1987 lease goes into the fire. The ghost watches it burn, and lets go.'); }

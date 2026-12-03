@@ -13,6 +13,7 @@ export const initialContext = (run = 1, mode = 'hunt') => ({
   mode,
   lives: CONFIG.hunt.lives,
   deaths: 0, // times the hotel took you back to the last checkpoint
+  hits: 0, // candles put out over the whole night (the night report)
   elapsed: 0, // play time in ms, counts towards the checkout deadline
   checkpoint: null, // { state, after, ctx }: where a lost last candle sends you back to
   lastHit: -Infinity, // elapsed time of the last hit (grace period)
@@ -63,9 +64,9 @@ const pick = (c, keys) => Object.fromEntries(keys.map((k) => [k, c[k]]));
 export const FREE = new Set(['ball', 'locked', 'unlocking', 'writing', 'ghost', 'lit', 'dark', 'desk', 'archive']);
 // The checkout clock runs in these states (not before play, not once you have signed, not while caught).
 const CLOCKED = new Set(['ball', 'ballExit', 'locked', 'unlocking', 'writing', 'scare', 'ghost', 'trying', 'tryBumped', 'swapping', 'escaping', 'bumped', 'revenge', 'falling',
-  'landing', 'writing2', 'lit', 'walking', 'stopped', 'sneaking', 'dark', 'creeping', 'relit', 'descending', 'lobby', 'desk', 'toDesk', 'toArchive', 'archive', 'toBoiler']);
+  'landing', 'writing2', 'lit', 'walking', 'stopped', 'sneaking', 'dark', 'creeping', 'relit', 'descending', 'lobby', 'desk', 'toDesk', 'toArchive', 'archive', 'toBoiler', 'toLobby']);
 // what survives being sent back to a checkpoint: everything you found, and the clock
-const KEEP = ['evidence', 'items', 'insights', 'opened', 'batteries', 'inspected', 'cat', 'history', 'sightings', 'observations', 'elapsed', 'mode', 'run', 'solved', 'fails', 'dance'];
+const KEEP = ['hits', 'evidence', 'items', 'insights', 'opened', 'batteries', 'inspected', 'cat', 'history', 'sightings', 'observations', 'elapsed', 'mode', 'run', 'solved', 'fails', 'dance'];
 export const hotelTime = (elapsed, deadline = CONFIG.hunt.deadline) => {
   // 12:02 AM when you arrive, 1:00 AM when the front desk closes
   const min = 2 + Math.min(58, Math.floor((Math.max(0, elapsed) / deadline) * 58));
@@ -141,7 +142,10 @@ const table = {
   archive: {
     // R36 the true ending: the original lease goes into the boiler
     BURN: { to: 'toBoiler', guard: (c) => c.items.includes('lease1987'), apply: same, after: [FB, 'AT_BOILER'] },
+    // back up the ladder to the lobby (you may keep the lease and sign out instead)
+    CLIMB: { to: 'toLobby', apply: same, after: [T.descend, 'LOBBY_DONE'] },
   },
+  toLobby: { LOBBY_DONE: { to: 'desk', apply: (c) => ({ ...c, floor: 1 }) } },
   toBoiler: { AT_BOILER: { to: 'burning', apply: (c) => evid(edit({ ...c, items: c.items.filter((i) => i !== 'lease1987'), burned: true }, 'guest', 'The 1987 lease of Room 313: burned.'), 'burned'), after: [T.burn, 'BURN_DONE'] } },
   burning: { BURN_DONE: { to: 'trueOutro', apply: (c) => sight(c, 'Room 313, from the street: an empty window, the light off. Nobody is waiting there.'), after: [T.outro + 1200, 'OUTRO_DONE'] } },
   trueOutro: { OUTRO_DONE: { to: 'trueDone', apply: same } },
@@ -271,7 +275,7 @@ export function createMachine({ scheduler = globalThis, getScale = () => 1, star
       if (ctx.mode !== 'hunt' || !FREE.has(state) || ctx.elapsed - ctx.lastHit < CONFIG.hunt.grace) return false;
       const lives = ctx.lives - 1;
       const before = ctx;
-      ctx = { ...ctx, lives, lastHit: ctx.elapsed };
+      ctx = { ...ctx, lives, lastHit: ctx.elapsed, hits: ctx.hits + 1 };
       if (lives > 0) { ctxListeners.forEach((fn) => fn({ event, payload, ctx, before })); return true; }
       return go('caught', { ...ctx, deaths: ctx.deaths + 1 }, event, [T.caught, 'RESPAWN']);
     }

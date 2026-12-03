@@ -13,6 +13,8 @@ import { createScreens } from './ui/screens.js';
 import { createPuzzle } from './ui/puzzle.js';
 import { createJoystick } from './ui/joystick.js';
 import { createPause } from './ui/pause.js';
+import { createReport, achievementList } from './ui/report.js';
+import { nightReport, readEarned, ACHIEVEMENTS } from './report.js';
 import { sfx, cues, ghostSfx, halloweenSfx, offscreenSfx, ballSfx, archiveSfx, setHeart, setMood, setTension, cutCues, unlockAudio, isMuted, setMuted, getVolumes, setVolume, pauseAudio, audioDebug } from './audio.js';
 import { moodFor, placeSound } from './audio-mood.js';
 import { strangeness, mirrorFrame, clockMode, outroLines, blackoutStarts, blackout, offscreenSound } from './anomalies.js';
@@ -84,7 +86,7 @@ const scene = createScene({ container: $('room'), getScale, getOverlays, getTop,
 const scare = createScare({ root: $('scare'), canvas: $('scareFace'), getScale });
 if (!scene.ok) $('nogl').hidden = false;
 // Movement holds while a card or the case file is open (R11.5.1).
-const syncHold = () => world.setHold(inspect.isOpen || casefile.isOpen || puzzle.isOpen);
+const syncHold = () => world.setHold(inspect.isOpen || casefile.isOpen || puzzle.isOpen || Boolean(reportDialog?.isOpen));
 const inspect = createInspect({
   root: $('inspect'), title: $('inspectTitle'), text: $('inspectText'), closeBtn: $('inspectClose'),
   found: $('inspectFound'), actions: $('inspectActions'),
@@ -212,6 +214,38 @@ function watchMirror() {
   mirrorWas = f;
 }
 const outroCard = $('outroCard');
+// ---- the night report and achievements (kept between visits)
+let earned = [];
+try { earned = readEarned(localStorage.getItem('mc-achievements')); } catch { /* storage blocked */ }
+let lastReport = null;
+const reportBtn = $('reportBtn');
+const reportDialog = createReport({ root: $('reportDialog'), onReplay: () => send('REPLAY'), onOpenChange: () => syncHold() });
+function endOfNight(state, ctx) {
+  const r = nightReport(ctx, state);
+  reportBtn.hidden = !r;
+  if (!r) { lastReport = null; reportDialog.close(); return; }
+  const fresh = r.earned.filter((id) => !earned.includes(id));
+  earned = [...earned, ...fresh];
+  try { localStorage.setItem('mc-achievements', JSON.stringify(earned)); } catch { /* storage blocked */ }
+  lastReport = { r, fresh };
+  if (fresh.length) {
+    const names = fresh.map((id) => ACHIEVEMENTS.find((a) => a.id === id).title);
+    setTimeout(() => alert(fresh.length === 1 ? `Achievement: ${names[0]}` : `${fresh.length} new achievements: ${names.join(', ')}`), 1600);
+  }
+  paintAchievements();
+}
+reportBtn.addEventListener('click', () => { if (lastReport) reportDialog.show(lastReport.r, earned, lastReport.fresh); });
+function paintAchievements() {
+  achievementList(achList, earned);
+  const head = document.createElement('p');
+  head.className = 'ach-head';
+  head.textContent = `${earned.length} of ${ACHIEVEMENTS.length} earned. They are kept on this device.`;
+  achList.before(head);
+  $('achPanel').querySelectorAll('.ach-head').forEach((h, i, all) => { if (i < all.length - 1) h.remove(); });
+}
+const achList = document.createElement('ul');
+achList.className = 'ach-list';
+$('achPanel').append(achList);
 // ---- R10.4 touch joystick (bottom-left, above the lease drawer); R19.1 pause menu
 const stickEl = $('stick');
 const joystick = createJoystick({ root: stickEl, knob: $('stickKnob'), onStick: (x, y) => input.setStick(x, y) });
@@ -319,6 +353,7 @@ machine.subscribe((info) => {
   const fate = FATE[state];
   if (fate) { $('fateTitle').textContent = fate[0]; $('fateLine').textContent = fate[1]; say(`${fate[0]}. ${fate[1]}`); }
   fateCard.classList.toggle('on', Boolean(fate));
+  endOfNight(state, ctx);
   if (machine.control !== 'free' || state === 'locked') { inspect.close(); puzzle.close(); }
   if (PREGAME.has(state)) pauseMenu.show(false);
   if (state === 'locked') casefile.reset();
@@ -467,6 +502,7 @@ const pauseMenu = createPause({
 const paintAll = paintToggles;
 paintToggles = () => { paintAll(); screens.repaint(); pauseMenu.repaint(); };
 paintToggles();
+paintAchievements();
 screens.update({ state: machine.state, ctx: machine.ctx });
 
 // Read-only hook for browser checks.

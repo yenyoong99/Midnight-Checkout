@@ -526,7 +526,8 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
       case 'locked': resetAll(); if (prev === 'ballExit' && !reducedNow()) { fade.v = 1; fadeTo(0, 700, 100); } break;
       case 'ball': resetAll(); enterBall(); break;
       case 'ballExit': leaveBall(); break;
-      case 'toArchive': fadeTo(1, 500, 700); break;
+      case 'toArchive': case 'toLobby': fadeTo(1, 500, 500); break;
+      case 'desk': if (prev === 'toLobby') { anims = []; switchFloor(1); fade.v = reducedNow() ? 0 : 1; fadeTo(0, 600, 150); } break;
       case 'archive': enterArchive(prev); break;
       case 'burning': burnLease(); break;
       case 'trueOutro': trueOutro(); break;

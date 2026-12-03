@@ -79,6 +79,7 @@
         <div class="menu" role="group" aria-label="Main menu">
           <button class="screen-btn" id="newGameBtn" type="button">New Game</button>
           <button class="menu-btn" id="settingsBtn" type="button" aria-expanded="false" aria-controls="settingsPanel">Settings</button>
+          <button class="menu-btn" id="achBtn" type="button" aria-expanded="false" aria-controls="achPanel">Achievements</button>
           <button class="menu-btn" id="creditsBtn" type="button" aria-expanded="false" aria-controls="creditsPanel">Credits</button>
         </div>
         <div class="menu-panel" id="settingsPanel" hidden>
@@ -90,6 +91,7 @@
           <div class="setting"><span>Pixel size</span><button class="menu-btn" id="setPixel" type="button">Auto</button></div>
           <div class="volumes" id="setVolumes" role="group" aria-label="Volume"></div>
         </div>
+        <div class="menu-panel ach-panel" id="achPanel" hidden></div>
         <div class="menu-panel" id="creditsPanel" hidden>
           <p>Midnight Checkout: The Hotel Remembers. Made with Kiro for Kiroween.</p>
           <p>Every model, texture, face and sound is generated in code. Pixel font: Press Start 2P (OFL). 3D: three.js (MIT). Build: Vite.</p>
@@ -101,6 +103,7 @@
       <article class="lease" id="lease" data-state="locked">
         <header class="lease-head">
           <h2 class="lease-title" id="leaseTitle">Room 313 · Lease</h2>
+          <button class="drawer-btn report-btn" id="reportBtn" type="button" hidden>Report</button>
           <button class="replay" id="replayBtn" type="button">Replay</button>
           <button class="drawer-btn" id="drawerBtn" type="button" aria-expanded="true" aria-controls="leaseBody">Hide</button>
         </header>
@@ -127,6 +130,7 @@
             <p class="ruling" id="ruling0"></p>
             <div class="action-row">
               <button class="hot" id="burnBtn" type="button" disabled>Burn the 1987 lease</button>
+              <button class="hot alt" id="climbBtn" type="button">Climb back up</button>
             </div>
           </section>
 
@@ -204,6 +208,20 @@
     <button class="act-btn" id="actBtn" type="button" hidden>Inspect</button>
     <!-- R10.4 touch joystick, bottom-left above the lease drawer -->
     <div class="stick" id="stick" aria-hidden="true" hidden><div class="stick-knob" id="stickKnob"></div></div>
+    <!-- the night report at every ending -->
+    <section class="pause report" id="reportDialog" role="dialog" aria-modal="true" aria-labelledby="reportTitle" hidden>
+      <div class="pause-card">
+        <h2 class="pause-title" id="reportTitle">NIGHT REPORT</h2>
+        <p class="pause-mode" id="reportEnding"></p>
+        <table class="report-rows" id="reportRows"></table>
+        <h3 class="report-sub">Achievements <span id="reportCount"></span></h3>
+        <ul class="ach-list" id="reportAch"></ul>
+        <div class="pause-row">
+          <button class="screen-btn" id="reportReplay" type="button">Replay</button>
+          <button class="menu-btn" id="reportClose" type="button">Close</button>
+        </div>
+      </div>
+    </section>
     <!-- R19.1 pause menu -->
     <section class="pause" id="pauseMenu" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
       <div class="pause-card">

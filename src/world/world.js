@@ -307,6 +307,14 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
     bodies[GHOST].yaw = faceYaw(bodies[GHOST], bodies[PLAYER]);
     placeCat(0);
   };
+  enter.toLobby = () => { walkTo(PLAYER, SPOTS.start0); };
+  enter.desk = (prev) => {
+    if (prev !== 'toLobby') return;
+    for (const k of ACTORS) jobs[k] = [];
+    Object.assign(bodies[PLAYER], { floor: 1, x: SPOTS.hatch1[0], z: SPOTS.hatch1[1], yaw: 0, present: true });
+    Object.assign(bodies[GHOST], { floor: 0, present: false });
+    placeCat(1);
+  };
   enter.toBoiler = () => {
     walkTo(PLAYER, SPOTS.boiler0);
     call(PLAYER, () => { bodies[PLAYER].yaw = YAW_DOOR; });

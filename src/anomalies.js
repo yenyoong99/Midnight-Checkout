@@ -6,7 +6,7 @@
 const AFTER_SCARE = new Set(['ghost', 'trying', 'tryBumped', 'swapping', 'escaping', 'bumped', 'revenge']);
 const ROOM213 = new Set(['falling', 'landing', 'writing2', 'lit', 'walking', 'stopped', 'sneaking', 'dark', 'creeping', 'relit']);
 const DARK213 = new Set(['sneaking', 'dark', 'creeping']);
-const LOBBY = new Set(['descending', 'lobby', 'desk', 'toDesk', 'signing', 'leaving', 'outro', 'done', 'toArchive', 'archive', 'toBoiler', 'burning']);
+const LOBBY = new Set(['descending', 'lobby', 'desk', 'toDesk', 'signing', 'leaving', 'outro', 'done', 'toArchive', 'archive', 'toBoiler', 'toLobby', 'burning']);
 
 // R30.5: the hotel grows stranger as you go. 0 the quiet room, 1 after the face, 2 the room below, 3 the lobby.
 export function strangeness(state) {

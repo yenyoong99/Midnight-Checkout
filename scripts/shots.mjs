@@ -32,6 +32,7 @@ async function open(vp, extra = {}) {
   page.on('pageerror', (e) => errors.push(`[${vp.name}] pageerror: ${e.message}`));
   const q = [puzzles ? null : 'puzzles=off', ball ? null : 'ball=off'].filter(Boolean).join('&');
   await page.goto(q ? `${url}${url.includes('?') ? '&' : '?'}${q}` : url);
+  await page.waitForFunction(() => document.getElementById('loader')?.hidden, null, { timeout: 15000 });
   if (keepIntro) await page.waitForSelector('#enterBtn');
   if (!keepIntro) {
     // through the R16 warning, a skipped R28 intro and the title screen
@@ -1181,7 +1182,42 @@ async function polish(vp) {
   await ctx.close();
 }
 
-// ONLY=intro|detective|haunt|play|explore|replay|fullscreen|keyboard|reduced|audio|cinematic|hunt|atmo|puzzles|ballroom|archive|polish runs one group
+// Content: the night report at an ending, achievements kept between visits, listed on the title screen
+async function report(vp) {
+  const { ctx, page } = await open(vp);
+  const L = `${vp.name} report`;
+  const W = (fn, arg) => page.evaluate(fn, arg);
+  const tapEl = (sel) => (vp.mobile ? page.tap(sel) : page.click(sel));
+  await W(() => { window.__mc.world.calm = true; localStorage.removeItem('mc-achievements'); });
+  check(`${L}: no Report button during play`, await W(() => document.getElementById('reportBtn').hidden));
+  await page.click('#lockedBtn'); await until(page, 'ghost', 20000);
+  await page.click('#swapBtn'); await until(page, 'lit', 25000);
+  await page.click('#lightsBtn'); await until(page, 'dark', 20000);
+  await page.click('#sneakBtn'); await until(page, 'desk', 25000);
+  await page.click('#signBtn'); await until(page, 'done', 25000);
+  await wait(2200);
+  check(`${L}: new achievements are announced`, /(Achievement|new achievements).*Checked out/.test(await page.textContent('#alert')), await page.textContent('#alert'));
+  check(`${L}: the Report button appears at the ending`, await usable(page, ['reportBtn']));
+  await tapEl('#reportBtn');
+  await wait(200);
+  const r = await W(() => ({ open: !document.getElementById('reportDialog').hidden, ending: document.getElementById('reportEnding').textContent, rows: document.querySelectorAll('#reportRows tr').length, fresh: [...document.querySelectorAll('#reportAch li.fresh b')].map((b) => b.textContent), count: document.getElementById('reportCount').textContent }));
+  check(`${L}: the night report: ending, numbers, the achievement earned tonight`, r.open && /Checked out/.test(r.ending) && r.rows >= 5 && r.fresh.includes('Checked out') && r.count === `${r.fresh.length} / 10`, JSON.stringify(r));
+  await shot(page, vp, 'a0-report');
+  await tapEl('#reportClose');
+  await wait(200);
+  check(`${L}: Close returns to the ending`, await W(() => document.getElementById('reportDialog').hidden));
+  await page.reload();
+  await page.waitForFunction(() => document.getElementById('loader').hidden, null, { timeout: 15000 });
+  await page.click('#enterBtn'); await page.click('#skipBtn');
+  await page.click('#achBtn');
+  await wait(200);
+  const a = await W(() => ({ items: document.querySelectorAll('#achPanel li').length, got: [...document.querySelectorAll('#achPanel li.got b')].map((b) => b.textContent), head: document.querySelector('#achPanel .ach-head')?.textContent }));
+  check(`${L}: after a reload the title screen lists all ten, tonight's still earned`, a.items === 10 && a.got.length >= 1 && a.got.includes('Checked out') && new RegExp(`${a.got.length} of 10`).test(a.head), JSON.stringify(a));
+  await shot(page, vp, 'a1-achievements');
+  await ctx.close();
+}
+
+// ONLY=intro|detective|haunt|play|explore|replay|fullscreen|keyboard|reduced|audio|cinematic|hunt|atmo|puzzles|ballroom|archive|polish|report runs one group
 const only = process.env.ONLY;
 const run = (name) => !only || only === name;
 if (run('intro')) await intro();
@@ -1201,6 +1237,7 @@ if (run('puzzles')) for (const vp of VIEWPORTS) await puzzles(vp);
 if (run('ballroom')) for (const vp of VIEWPORTS) await ballroom(vp);
 if (run('archive')) for (const vp of VIEWPORTS) await archive(vp);
 if (run('polish')) for (const vp of VIEWPORTS) await polish(vp);
+if (run('report')) for (const vp of VIEWPORTS) await report(vp);
 console.log(errors.length ? 'CONSOLE ISSUES:\n' + errors.join('\n') : 'No console errors or warnings');
 await browser.close();
 const failed = results.filter((r) => !r.ok).length;

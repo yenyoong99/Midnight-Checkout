@@ -515,3 +515,19 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
   .alert { top: 112px; }
 }
 
+
+/* the night report and achievements */
+.report-btn { margin-right: 4px; }
+.report-btn[hidden] { display: none; }
+.report-rows { margin: 0 auto 10px; border-collapse: collapse; text-align: left; font-size: 15px; }
+.report-rows th { font-weight: 400; color: #e8d6b2b3; padding: 2px 16px 2px 0; }
+.report-rows td { font-family: var(--pixel); font-size: 11px; color: #ffb868; }
+.report-sub { margin: 8px 0 6px; font-family: var(--pixel); font-weight: 400; font-size: 11px; color: var(--paper); }
+.ach-list { list-style: none; margin: 0; padding: 0; text-align: left; display: grid; gap: 6px; }
+.ach-list li { display: flex; gap: 8px; align-items: flex-start; padding: 5px 8px; border: 1px solid #e8d6b222; border-radius: 3px; }
+.ach-list li.locked { opacity: 0.55; }
+.ach-list li.fresh { border-color: #ffb868; box-shadow: 0 0 8px #ffb86855; }
+.ach-list .ach-mark { color: #ffb868; font-size: 16px; line-height: 1.2; }
+.ach-list small { color: #e8d6b2b3; }
+.ach-panel { max-height: min(50vh, 22rem); overflow: auto; }
+.ach-head { margin: 0 0 8px !important; font-style: italic; color: #e8d6b2b3; }

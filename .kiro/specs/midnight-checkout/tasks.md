@@ -121,3 +121,10 @@
 - [x] Replay stress: 400 seeded random runs with Replay at random moments always return to a clean ballroom with no timers or ghosts left over; Quit to title leaves nothing running
 - [x] Browser group `polish`: loading screen, pause, joystick drag, floor tag, average frame time (16.7 ms on the test machine)
 - [ ] Browser compatibility beyond Chrome: the checks drive desktop Chrome only (playwright-core with the system browser); Safari and Firefox are untested
+
+## V5.5 More content: the whole case, the night report, achievements (done)
+- [x] Four new insights tie the new floors into the case: You were at the ball (ticket + form), The ghost is the guest of 1987 (1987 lease + photograph), How to leave for good (1987 lease + diary), and a contradiction, The night that never ended (diary + Nov 1 report); three new questions (where were you at midnight, who is the ghost, how does anyone leave)
+- [x] B1 has a way back up (ladder, Climb back up): you can keep the 1987 lease and sign out instead, so every insight fits in one night
+- [x] Night report at every ending (Report button by Replay): ending, hotel time, candles lost, times sent back, evidence, insights, puzzles
+- [x] Ten achievements (`report.js`, pure): Checked out, The lease is ash, Permanent guest, The last dance, Not a hair out of place, Early checkout, Case closed, Every scrap, Friend of the cat, Bedtime story; kept on the device; announced when earned; listed on the title screen
+- [x] Tests: `report.test.js` plays a complete night that finds every piece of evidence and every insight, and shows every achievement can be earned; browser group `report`
