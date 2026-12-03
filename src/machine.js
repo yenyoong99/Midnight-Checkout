@@ -261,6 +261,11 @@ export function createMachine({ scheduler = globalThis, getScale = () => 1, star
       emit({ state, ctx, prev, event });
       return true;
     }
+    // R19.1 pause menu: back to the title screen from anywhere in play
+    if (event === 'QUIT') {
+      if (PREGAME.has(state)) return false;
+      return go('title', initialContext(ctx.run + 1, ctx.mode), event);
+    }
     // a ghost reached you (Hunt mode): one candle goes out; the last one sends you back to the checkpoint
     if (event === 'HURT') {
       if (ctx.mode !== 'hunt' || !FREE.has(state) || ctx.elapsed - ctx.lastHit < CONFIG.hunt.grace) return false;

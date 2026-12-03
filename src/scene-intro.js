@@ -1,7 +1,7 @@
 // R28 Halloween intro, drawn in code: full moon and bats, Hotel Midnight in fog, a car arrives, the guest goes in,
 // the doors close, the bell rings by itself, the ledger writes Room 313, a knock in the 313 corridor.
 // The machine owns the shot order and timing (intro* states); this module only draws the current shot.
-import * as THREE from 'three';
+import { AdditiveBlending, AmbientLight, CanvasTexture, DirectionalLight, Fog, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, PlaneGeometry, PointLight, RepeatWrapping, SRGBColorSpace, Scene, Vector3 } from 'three';
 import { box, L, canvasTexture, nearest, px, makeActor, makeBlobTexture } from './scene-build.js';
 import { BAT, makePumpkin, HALLOWEEN } from './scene-halloween.js';
 import { shotMs } from './machine.js';
@@ -12,11 +12,11 @@ const easeOut = (t) => 1 - (1 - t) ** 3;
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const seg = (p, a, b) => clamp01((p - a) / (b - a));
-const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const v3 = (x, y, z) => new Vector3(x, y, z);
 
 const tex = (w, h, draw) => nearest(canvasTexture(w, h, draw));
-const basic = (map, opts = {}) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, fog: false, ...opts });
-function plane(w, h, mat) { return new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); }
+const basic = (map, opts = {}) => new MeshBasicMaterial({ map, transparent: true, depthWrite: false, fog: false, ...opts });
+function plane(w, h, mat) { return new Mesh(new PlaneGeometry(w, h), mat); }
 
 // ---- textures
 const SKY = canvasTexture(4, 64, (g, w, h) => {
@@ -48,13 +48,13 @@ const FOG = canvasTexture(64, 16, (g, w, h) => {
     g.fillStyle = grad; g.fillRect(x - r, y - r, r * 2, r * 2);
   }
 });
-FOG.wrapS = THREE.RepeatWrapping;
+FOG.wrapS = RepeatWrapping;
 const BRICK = tex(16, 16, (g) => {
   px(g, '#2c2233', 0, 0, 16, 16);
   for (let y = 0; y < 16; y += 4) { px(g, '#1f1826', 0, y, 16, 1); for (let x = (y / 4) % 2 ? 4 : 0; x < 16; x += 8) px(g, '#1f1826', x, y, 1, 4); }
   px(g, '#352a3d', 2, 1, 2, 1); px(g, '#352a3d', 10, 9, 3, 1);
 });
-BRICK.wrapS = BRICK.wrapT = THREE.RepeatWrapping;
+BRICK.wrapS = BRICK.wrapT = RepeatWrapping;
 BRICK.repeat.set(6, 5);
 function signTexture() {
   return tex(96, 16, (g) => {
@@ -81,12 +81,12 @@ function doorPlate(text) {
 
 // twisted tree from a fixed seed: a leaning trunk and crooked branches
 function tree(seed, h = 6) {
-  const g = new THREE.Group();
+  const g = new Group();
   const mat = L(0x120e16);
   let s = seed;
   const rnd = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
   const limb = (parent, len, thick, depth) => {
-    const pivot = new THREE.Group();
+    const pivot = new Group();
     const m = box(thick, len, thick, 0, { mat });
     pivot.add(m);
     parent.add(pivot);
@@ -105,42 +105,42 @@ function tree(seed, h = 6) {
 }
 
 function makeCar() {
-  const g = new THREE.Group();
-  const paint = L(0x5a1f22), dark = L(0x121014), glass = new THREE.MeshBasicMaterial({ color: 0x2b3554 });
+  const g = new Group();
+  const paint = L(0x5a1f22), dark = L(0x121014), glass = new MeshBasicMaterial({ color: 0x2b3554 });
   g.add(box(2.8, 0.55, 1.25, 0, { y: 0.32, mat: paint }));
   g.add(box(1.5, 0.5, 1.15, 0, { x: -0.2, y: 0.87, mat: paint }));
   g.add(box(1.3, 0.36, 1.17, 0, { x: -0.2, y: 0.93, mat: glass }));
   for (const [x, z] of [[-0.9, 0.62], [0.9, 0.62], [-0.9, -0.62], [0.9, -0.62]]) g.add(box(0.5, 0.5, 0.12, 0, { x, y: 0.07, z, mat: dark }));
-  const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff0c4 });
+  const lampMat = new MeshBasicMaterial({ color: 0xfff0c4 });
   for (const z of [0.42, -0.42]) g.add(box(0.06, 0.16, 0.24, 0, { x: 1.42, y: 0.45, z, mat: lampMat }));
-  const tail = new THREE.MeshBasicMaterial({ color: HALLOWEEN.blood });
+  const tail = new MeshBasicMaterial({ color: HALLOWEEN.blood });
   for (const z of [0.45, -0.45]) g.add(box(0.05, 0.12, 0.18, 0, { x: -1.42, y: 0.5, z, mat: tail }));
   // headlight beam on the road
   const beam = plane(5, 1.6, basic(HALO, { color: 0xfff0c4, opacity: 0.5 }));
   beam.rotation.x = -Math.PI / 2;
   beam.position.set(3.6, 0.03, 0);
   g.add(beam);
-  const light = new THREE.PointLight(0xfff0c4, 6, 9, 1.4);
+  const light = new PointLight(0xfff0c4, 6, 9, 1.4);
   light.position.set(2.4, 0.8, 0);
   g.add(light);
   return g;
 }
 
 export function createIntro({ getScale }) {
-  const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x141a30, 22, 70);
-  const camera = new THREE.PerspectiveCamera(48, 16 / 9, 0.1, 200);
+  const scene = new Scene();
+  scene.fog = new Fog(0x141a30, 22, 70);
+  const camera = new PerspectiveCamera(48, 16 / 9, 0.1, 200);
   const reduced = () => getScale() < 0.1;
 
   // ---- exterior (origin): sky, moon, bats, hotel, trees, fog, pumpkins, road
-  const sky = plane(480, 220, new THREE.MeshBasicMaterial({ map: SKY, fog: false }));
+  const sky = plane(480, 220, new MeshBasicMaterial({ map: SKY, fog: false }));
   sky.position.set(-60, 60, -60);
   scene.add(sky);
   const stars = plane(480, 110, basic(STARS, { opacity: 0.9 }));
   stars.position.set(-60, 62, -59.5);
   scene.add(stars);
   const MOON_AT = v3(-31, 27, -45); // up and to the left, clear of the hotel's silhouette
-  const halo = plane(32, 32, basic(HALO, { opacity: 0.9, blending: THREE.AdditiveBlending }));
+  const halo = plane(32, 32, basic(HALO, { opacity: 0.9, blending: AdditiveBlending }));
   halo.position.copy(MOON_AT).add(v3(0, 0, -0.4));
   const moon = plane(11, 11, basic(MOON, { alphaTest: 0.5, transparent: false, depthWrite: true }));
   moon.position.copy(MOON_AT);
@@ -153,34 +153,34 @@ export function createIntro({ getScale }) {
     return b;
   });
 
-  scene.add(new THREE.AmbientLight(0x56608f, 0.9));
-  const moonLight = new THREE.DirectionalLight(0xb9c6ff, 0.8);
+  scene.add(new AmbientLight(0x56608f, 0.9));
+  const moonLight = new DirectionalLight(0xb9c6ff, 0.8);
   moonLight.position.copy(MOON_AT);
   scene.add(moonLight);
 
-  const ground = plane(160, 80, new THREE.MeshLambertMaterial({ color: 0x151a24 }));
+  const ground = plane(160, 80, new MeshLambertMaterial({ color: 0x151a24 }));
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
-  const road = plane(160, 3.2, new THREE.MeshLambertMaterial({ color: 0x0f1118 }));
+  const road = plane(160, 3.2, new MeshLambertMaterial({ color: 0x0f1118 }));
   road.rotation.x = -Math.PI / 2;
   road.position.set(0, 0.01, 6.4);
   scene.add(road);
-  const path = plane(2.2, 5, new THREE.MeshLambertMaterial({ color: 0x2a2630 }));
+  const path = plane(2.2, 5, new MeshLambertMaterial({ color: 0x2a2630 }));
   path.rotation.x = -Math.PI / 2;
   path.position.set(0, 0.015, 2.4);
   scene.add(path);
 
   // hotel: three storeys, the top-right window is 313
-  const hotel = new THREE.Group();
-  const wallMat = new THREE.MeshLambertMaterial({ map: BRICK });
+  const hotel = new Group();
+  const wallMat = new MeshLambertMaterial({ map: BRICK });
   hotel.add(box(13, 10.5, 7, 0, { y: 0, z: -3.5, mat: wallMat }));
   hotel.add(box(13.6, 0.4, 7.6, 0, { y: 10.5, z: -3.5, mat: L(0x1a1420) }));
   hotel.add(box(4.2, 2.4, 4, 0, { y: 10.9, z: -4, mat: wallMat }));
   const roof = box(4.8, 0.3, 4.6, 0, { y: 13.3, z: -4, mat: L(0x14101a) });
   hotel.add(roof);
-  const lit = new THREE.MeshBasicMaterial({ color: 0xffb868 });
-  const dim = new THREE.MeshBasicMaterial({ color: 0x1c2340 });
-  const cold = new THREE.MeshBasicMaterial({ color: 0xa8dbe8 });
+  const lit = new MeshBasicMaterial({ color: 0xffb868 });
+  const dim = new MeshBasicMaterial({ color: 0x1c2340 });
+  const cold = new MeshBasicMaterial({ color: 0xa8dbe8 });
   const windows = [];
   for (const [row, y] of [[1, 1.7], [2, 4.6], [3, 7.6]]) {
     for (let c = 0; c < 6; c++) {
@@ -194,29 +194,29 @@ export function createIntro({ getScale }) {
       windows.push({ w, is313 });
     }
   }
-  const signMat = new THREE.MeshBasicMaterial({ map: signTexture(), color: 0x000000 });
+  const signMat = new MeshBasicMaterial({ map: signTexture(), color: 0x000000 });
   const sign = plane(6, 1.0, signMat);
   sign.position.set(0, 3.55, 0.12);
   hotel.add(box(6.3, 1.2, 0.1, 0, { y: 2.95, z: 0.04, mat: L(0x0b0910) }), sign);
-  const signGlow = new THREE.PointLight(0xff7a2e, 0, 8, 1.6);
+  const signGlow = new PointLight(0xff7a2e, 0, 8, 1.6);
   signGlow.position.set(0, 3.5, 1.4);
   hotel.add(signGlow);
   // entrance: canopy, steps, double doors and the warm lobby behind them
   hotel.add(box(3.6, 0.18, 1.6, 0, { y: 2.75, z: 0.8, mat: L(0x3a1418) }));
   hotel.add(box(3.4, 0.18, 1.2, 0, { y: 0, z: 0.6, mat: L(0x2a2630) }), box(3.0, 0.18, 0.8, 0, { y: 0.18, z: 0.4, mat: L(0x2a2630) }));
-  const inside = plane(2.2, 2.4, new THREE.MeshBasicMaterial({ color: 0xffb868 }));
+  const inside = plane(2.2, 2.4, new MeshBasicMaterial({ color: 0xffb868 }));
   inside.position.set(0, 1.56, -0.05);
   hotel.add(inside);
   const doorMat = L(0x3c2a22);
   const doors = [-1, 1].map((side) => {
-    const hinge = new THREE.Group();
+    const hinge = new Group();
     hinge.position.set(side * 1.1, 0.36, 0.04);
     hinge.add(box(1.08, 2.4, 0.1, 0, { x: -side * 0.54, mat: doorMat }));
-    hinge.add(box(0.5, 1.2, 0.12, 0, { x: -side * 0.54, y: 0.9, mat: new THREE.MeshBasicMaterial({ color: 0x5f8494 }) }));
+    hinge.add(box(0.5, 1.2, 0.12, 0, { x: -side * 0.54, y: 0.9, mat: new MeshBasicMaterial({ color: 0x5f8494 }) }));
     hotel.add(hinge);
     return { hinge, side };
   });
-  const porch = new THREE.PointLight(0xffb060, 5, 7, 1.6);
+  const porch = new PointLight(0xffb060, 5, 7, 1.6);
   porch.position.set(0, 2.4, 1.6);
   hotel.add(porch);
   scene.add(hotel);
@@ -229,7 +229,7 @@ export function createIntro({ getScale }) {
     scene.add(p.group);
     pumpkins.push(p);
   }
-  const pumpkinLight = new THREE.PointLight(0xff8a3a, 7, 8, 1.5);
+  const pumpkinLight = new PointLight(0xff8a3a, 7, 8, 1.5);
   pumpkinLight.position.set(0, 0.8, 2.2);
   scene.add(pumpkinLight);
   for (const [seed, x, z, h, ry] of [[3, -9, 3, 7, 0.3], [11, 9.5, 2, 8, -0.6], [21, -14, -6, 9, 1.1], [37, 15, -8, 9, 2.2], [5, -9.5, 8.5, 5, 0.8]]) {
@@ -257,28 +257,28 @@ export function createIntro({ getScale }) {
 
   // ---- lobby desk close-up (x = 100)
   const LX = 100;
-  const lobby = new THREE.Group();
+  const lobby = new Group();
   lobby.position.x = LX;
-  const lfloor = plane(12, 10, new THREE.MeshLambertMaterial({ color: 0x3a3135 }));
+  const lfloor = plane(12, 10, new MeshLambertMaterial({ color: 0x3a3135 }));
   lfloor.rotation.x = -Math.PI / 2;
   lobby.add(lfloor);
   lobby.add(box(12, 4, 0.2, 0, { z: -1.2, mat: L(0x40262a) }));
   lobby.add(box(4.2, 1.0, 1.0, 0, { z: 0, mat: L(0x5a3a2c) }), box(4.4, 0.08, 1.2, 0, { y: 1.0, z: 0, mat: L(0x7a5340) }));
-  const lclock = plane(0.8, 0.8, new THREE.MeshBasicMaterial({ map: clockTexture(), transparent: true, alphaTest: 0.5 }));
+  const lclock = plane(0.8, 0.8, new MeshBasicMaterial({ map: clockTexture(), transparent: true, alphaTest: 0.5 }));
   lclock.position.set(-1.3, 2.05, -1.08);
   lobby.add(lclock);
   lobby.add(box(1.6, 0.9, 0.06, 0, { x: 1.3, y: 2.2, z: -1.08, mat: L(0x2e1b16) }));
-  const brass = new THREE.MeshLambertMaterial({ color: 0xd2a64a, emissive: 0x3a2a08 });
+  const brass = new MeshLambertMaterial({ color: 0xd2a64a, emissive: 0x3a2a08 });
   for (const x of [0.8, 1.1, 1.7, 2.0]) lobby.add(box(0.06, 0.2, 0.08, 0, { x, y: 2.4, z: -1.0, mat: brass })); // 313's hook (1.4) is empty
-  const bell = new THREE.Group();
+  const bell = new Group();
   bell.position.set(-1.0, 1.08, 0.15);
   bell.add(box(0.3, 0.05, 0.3, 0, { mat: L(0x6a4b22) }), box(0.22, 0.16, 0.22, 0, { y: 0.05, mat: brass }));
   lobby.add(bell);
   const ledgerCanvas = document.createElement('canvas');
   ledgerCanvas.width = 120; ledgerCanvas.height = 70;
-  const ledgerTex = nearest(new THREE.CanvasTexture(ledgerCanvas));
-  ledgerTex.colorSpace = THREE.SRGBColorSpace;
-  const ledger = plane(1.6, 0.93, new THREE.MeshLambertMaterial({ map: ledgerTex }));
+  const ledgerTex = nearest(new CanvasTexture(ledgerCanvas));
+  ledgerTex.colorSpace = SRGBColorSpace;
+  const ledger = plane(1.6, 0.93, new MeshLambertMaterial({ map: ledgerTex }));
   ledger.rotation.x = -Math.PI / 2;
   ledger.position.set(0.35, 1.1, 0.1);
   lobby.add(ledger);
@@ -287,7 +287,7 @@ export function createIntro({ getScale }) {
   const lp = makePumpkin(1.4);
   lp.group.position.set(1.7, 1.08, 0.05);
   lobby.add(lp.group);
-  const lobbyLight = new THREE.PointLight(0xffbf70, 9, 9, 1.3);
+  const lobbyLight = new PointLight(0xffbf70, 9, 9, 1.3);
   lobbyLight.position.set(0, 3, 2);
   lobby.add(lobbyLight);
   scene.add(lobby);
@@ -311,9 +311,9 @@ export function createIntro({ getScale }) {
 
   // ---- 313 corridor (x = 200)
   const CX = 200;
-  const corridor = new THREE.Group();
+  const corridor = new Group();
   corridor.position.x = CX;
-  const carpet = plane(2.6, 16, new THREE.MeshLambertMaterial({ color: 0x4a1c22 }));
+  const carpet = plane(2.6, 16, new MeshLambertMaterial({ color: 0x4a1c22 }));
   carpet.rotation.x = -Math.PI / 2;
   carpet.position.z = 2;
   corridor.add(carpet);
@@ -322,26 +322,26 @@ export function createIntro({ getScale }) {
   corridor.add(box(3, 3, 0.2, 0, { z: -6, mat: L(0x2c2233) }));
   const cdoor = L(0x6a4a3c);
   corridor.add(box(1.2, 2.2, 0.1, 0, { z: -5.88, mat: cdoor }));
-  const plate313 = plane(0.95, 0.37, new THREE.MeshBasicMaterial({ map: doorPlate('313') }));
+  const plate313 = plane(0.95, 0.37, new MeshBasicMaterial({ map: doorPlate('313') }));
   plate313.position.set(0.0, 2.45, -5.82);
   corridor.add(plate313);
   for (const [z, n] of [[2.5, '309'], [-1.5, '311']]) for (const s of [-1, 1]) {
     const d = box(0.1, 2.2, 1.1, 0, { x: s * 1.29, z, mat: cdoor });
     corridor.add(d);
-    const pl = plane(0.42, 0.18, new THREE.MeshBasicMaterial({ map: doorPlate(s < 0 ? n : String(Number(n) - 1)) }));
+    const pl = plane(0.42, 0.18, new MeshBasicMaterial({ map: doorPlate(s < 0 ? n : String(Number(n) - 1)) }));
     pl.rotation.y = -s * Math.PI / 2;
     pl.position.set(s * 1.27, 1.7, z + 0.75);
     corridor.add(pl);
   }
-  const sconce = new THREE.PointLight(0xffb060, 2.2, 6, 1.6);
+  const sconce = new PointLight(0xffb060, 2.2, 6, 1.6);
   sconce.position.set(-1.1, 2.2, 0);
   corridor.add(sconce);
   const strip = plane(1.1, 0.4, basic(HALO, { color: 0xa8dbe8, opacity: 0.6 }));
   strip.rotation.x = -Math.PI / 2;
   strip.position.set(0, 0.02, -5.6);
   corridor.add(strip);
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xdfe8ff, transparent: true, opacity: 0 });
-  const eyes = new THREE.Group();
+  const eyeMat = new MeshBasicMaterial({ color: 0xdfe8ff, transparent: true, opacity: 0 });
+  const eyes = new Group();
   eyes.add(box(0.07, 0.11, 0.02, 0, { x: -0.09, mat: eyeMat }), box(0.07, 0.11, 0.02, 0, { x: 0.09, mat: eyeMat }));
   eyes.position.set(-0.46, 1.55, -5.8);
   corridor.add(eyes);

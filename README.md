@@ -10,7 +10,7 @@ npm run dev        # http://localhost:5173
 npm test           # state machine, rules, collision, pathfinding and world tests
 npm run build      # static site in dist/
 npm run preview    # serve dist/ on http://localhost:4173
-node scripts/shots.mjs   # browser check against the preview server (needs Chrome)
+node scripts/shots.mjs   # browser check against the preview server (needs Chrome); ONLY=<group> runs one group
 ```
 
 `dist/` is plain static files with relative paths. Upload it to any static host.
@@ -18,7 +18,7 @@ node scripts/shots.mjs   # browser check against the preview server (needs Chrom
 ## How to play
 **Start.** The game opens with a content warning. **ENTER HOTEL** turns sound on (you can mute it with Sound at any time) and plays a 26-second Halloween intro: the moon, the hotel in fog, your arrival, the bell that rings by itself, the ledger writing Room 313. **Skip intro** or Esc jumps to the title screen; **New Game** starts in Room 313.
 
-**Moving and looking.** **Q** / **R** (or the ↺ ↻ buttons) turn the view between three angles. WASD or the arrow keys walk (up on the keyboard is up on screen, at any angle), Shift sneaks, click or tap the floor to walk there. When something is in reach it gets a dashed outline and a prompt: press **E** (or Space, or click/tap it) to inspect. Esc closes the card. M mutes. During scripted moments you cannot move.
+**Moving and looking.** **P** (or the II button) pauses, with all the settings, Restart and Quit to title. On a touch screen a joystick sits bottom-left (a light push sneaks). **Q** / **R** (or the ↺ ↻ buttons) turn the view between three angles. WASD or the arrow keys walk (up on the keyboard is up on screen, at any angle), Shift sneaks, click or tap the floor to walk there. When something is in reach it gets a dashed outline and a prompt: press **E** (or Space, or click/tap it) to inspect. Esc closes the card. M mutes. During scripted moments you cannot move.
 
 **Investigating.** Some things show more the second time you look. A black cat waits on every floor: look at it (in the lobby, offer it the candy) and it leads you to something hidden. Everything you find goes into the case file: **Items** (I) and **Notebook** (J). In the notebook, tick two or three pieces of evidence and press **Compare**; the right ones give an insight and answer the open questions. The diary needs a four-digit code, and the evidence tells you which. None of this is needed to finish.
 
@@ -93,6 +93,9 @@ src/audio-mood.js   music and ambience per state, tension layers, sound placemen
 src/anomalies.js    mirror, clock, wall writing, shadows, strangeness, outro card, light failures, figures (pure)
 src/puzzles.js      the three floor puzzles and their gates (pure)
 src/ui/puzzle.js    puzzle dialog: dial, switches, signature grid
+src/ui/pause.js     pause menu
+src/ui/joystick.js  touch joystick
+src/boot.js         loading screen and chunk loading (the page entry)
 src/ui.js           drawer and fullscreen plumbing
 test/               node:test with a fake scheduler (machine only, and machine + world at 60 fps)
 scripts/shots.mjs   browser check: 3 sizes, lease run, movement run, detective, ghosts, audio, anomalies, replay, fullscreen, keyboard, reduced motion

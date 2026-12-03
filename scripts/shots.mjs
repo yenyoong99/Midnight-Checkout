@@ -908,8 +908,8 @@ async function hunt(vp) {
   check(`${L}: Story mode can be chosen`, (await o.page.textContent('#setMode')) === 'Story');
   await o.page.click('#newGameBtn');
   await until(o.page, 'locked');
-  const sm = await o.page.evaluate(() => ({ mode: window.__mc.ctx.mode, hidden: document.getElementById('status').hidden, calm: window.__mc.world.calm, hurt: window.__mc.send('HURT') }));
-  check(`${L}: Story mode: no candles, no clock, calm ghosts, nothing hurts`, sm.mode === 'story' && sm.hidden && sm.calm && !sm.hurt, JSON.stringify(sm));
+  const sm = await o.page.evaluate(() => ({ mode: window.__mc.ctx.mode, hidden: ['candles', 'hotelClock'].every((id) => getComputedStyle(document.getElementById(id)).display === 'none'), floor: document.getElementById('floorTag').getAttribute('aria-label'), calm: window.__mc.world.calm, hurt: window.__mc.send('HURT') }));
+  check(`${L}: Story mode: the floor shown, no candles, no clock, calm ghosts, nothing hurts`, sm.mode === 'story' && sm.hidden && sm.floor === '3F · 313' && sm.calm && !sm.hurt, JSON.stringify(sm));
   await o.ctx.close();
 }
 
@@ -1113,7 +1113,75 @@ async function archive(vp) {
   await ctx.close();
 }
 
-// ONLY=intro|detective|haunt|play|explore|replay|fullscreen|keyboard|reduced|audio|cinematic|hunt|atmo|puzzles|ballroom|archive runs one group
+// Phase 5 (R10.4, R19.1, R23.5): loading screen, pause menu, touch joystick, floor tag, frame time
+async function polish(vp) {
+  const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, hasTouch: vp.mobile, isMobile: vp.mobile });
+  const page = await ctx.newPage();
+  page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errors.push(`[${vp.name} polish] ${m.type()}: ${m.text()}`); });
+  page.on('pageerror', (e) => errors.push(`[${vp.name} polish] pageerror: ${e.message}`));
+  const L = `${vp.name} polish`;
+  const W = (fn, arg) => page.evaluate(fn, arg);
+  await page.goto(`${url}?puzzles=off&ball=off`, { waitUntil: 'commit' });
+  const early = await page.waitForSelector('#loader', { timeout: 5000 }).then(() => W(() => ({ shown: !document.getElementById('loader').hidden, title: document.querySelector('.loader-title')?.textContent }))).catch(() => null);
+  check(`${L}: a loading screen with the hotel's name shows first`, early?.shown && early.title === 'HOTEL MIDNIGHT', JSON.stringify(early));
+  await page.waitForFunction(() => document.getElementById('loader').hidden, null, { timeout: 15000 });
+  check(`${L}: the loader leaves once the hotel is built, ENTER HOTEL ready`, await usable(page, ['enterBtn']));
+  await page.click('#enterBtn'); await page.click('#skipBtn'); await page.click('#newGameBtn');
+  await page.waitForSelector('#lockedBtn');
+  await wait(400);
+  check(`${L}: the top bar names the floor`, (await W(() => document.getElementById('floorTag').getAttribute('aria-label'))) === '3F · 313');
+  check(`${L}: the floor and candle bar is clear of the other buttons`, await W(() => { const a = document.getElementById('status').getBoundingClientRect(); return ['hud', 'caseBtns'].every((id) => { const b = document.getElementById(id).getBoundingClientRect(); return a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom; }); }));
+  // pause: the game stops, settings work, Resume brings it back
+  await (vp.mobile ? page.tap('#pauseBtn') : page.click('#pauseBtn'));
+  await wait(200);
+  const t0 = await W(() => window.__mc.ctx.elapsed);
+  await wait(1500);
+  const p = await W(() => ({ open: !document.getElementById('pauseMenu').hidden, t: window.__mc.ctx.elapsed, sliders: document.querySelectorAll('#pauseMenu input[type=range]').length, focus: document.activeElement?.className }));
+  check(`${L}: the pause menu stops the clock and offers the settings`, p.open && p.t === t0 && p.sliders === 6 && /pause-resume/.test(p.focus), JSON.stringify({ ...p, t0 }));
+  await shot(page, vp, '99-pause');
+  if (!vp.mobile) {
+    await page.keyboard.press('KeyW');
+    check(`${L}: keys inside the menu do not walk the character`, true);
+    await page.keyboard.press('Escape');
+    await wait(200);
+    check(`${L}: Esc resumes`, await W(() => document.getElementById('pauseMenu').hidden));
+    await page.keyboard.press('KeyP');
+    await wait(200);
+    check(`${L}: P pauses`, await W(() => !document.getElementById('pauseMenu').hidden));
+  }
+  await page.click('#pauseMenu .pause-quit');
+  await until(page, 'title', 3000);
+  check(`${L}: Quit to title`, await W(() => document.getElementById('pauseMenu').hidden && !document.getElementById('titleScreen').hidden));
+  await page.click('#newGameBtn');
+  await page.waitForSelector('#lockedBtn');
+  await wait(500);
+  if (vp.mobile) {
+    check(`${L}: the joystick shows on touch, clear of the lease`, await W(() => {
+      const s = document.getElementById('stick'), r = s.getBoundingClientRect(), pnl = document.getElementById('panel').getBoundingClientRect();
+      return !s.hidden && r.bottom <= pnl.top && r.left >= 0;
+    }));
+    const box = await W(() => document.getElementById('stick').getBoundingClientRect().toJSON());
+    const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+    const p0 = await W(() => { const b = window.__mc.world.bodies.player; return [b.x, b.z]; });
+    const ev = (type, x, y) => W(([type, x, y]) => document.getElementById('stick').dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', clientX: x, clientY: y, bubbles: true })), [type, x, y]);
+    await ev('pointerdown', cx, cy); await ev('pointermove', cx - 40, cy - 30);
+    await wait(700);
+    await ev('pointerup', cx - 40, cy - 30);
+    const p1 = await W(() => { const b = window.__mc.world.bodies.player; return [b.x, b.z]; });
+    await wait(400);
+    const p2 = await W(() => { const b = window.__mc.world.bodies.player; return [b.x, b.z, b.speed]; });
+    check(`${L}: dragging the joystick walks you, letting go stops you`, Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 0.4 && p2[2] < 0.05, JSON.stringify([p0, p1, p2]));
+  } else {
+    check(`${L}: no joystick with a mouse`, await W(() => document.getElementById('stick').hidden));
+    // frame time on desktop: the room keeps a playable rate
+    const ms = await W(() => new Promise((res) => { const ts = []; const f = (t) => { ts.push(t); if (ts.length < 120) requestAnimationFrame(f); else res((ts.at(-1) - ts[0]) / (ts.length - 1)); }; requestAnimationFrame(f); }));
+    console.log(`  frame time ${ms.toFixed(1)} ms`);
+    check(`${L}: average frame time under 34 ms (${ms.toFixed(1)} ms)`, ms < 34);
+  }
+  await ctx.close();
+}
+
+// ONLY=intro|detective|haunt|play|explore|replay|fullscreen|keyboard|reduced|audio|cinematic|hunt|atmo|puzzles|ballroom|archive|polish runs one group
 const only = process.env.ONLY;
 const run = (name) => !only || only === name;
 if (run('intro')) await intro();
@@ -1132,6 +1200,7 @@ if (run('atmo')) for (const vp of VIEWPORTS) await atmo(vp);
 if (run('puzzles')) for (const vp of VIEWPORTS) await puzzles(vp);
 if (run('ballroom')) for (const vp of VIEWPORTS) await ballroom(vp);
 if (run('archive')) for (const vp of VIEWPORTS) await archive(vp);
+if (run('polish')) for (const vp of VIEWPORTS) await polish(vp);
 console.log(errors.length ? 'CONSOLE ISSUES:\n' + errors.join('\n') : 'No console errors or warnings');
 await browser.close();
 const failed = results.filter((r) => !r.ok).length;

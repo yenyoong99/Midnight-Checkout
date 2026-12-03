@@ -1,5 +1,5 @@
 // Geometry and textures for Hotel Midnight. Everything is boxes, planes and canvas-drawn pixel textures.
-import * as THREE from 'three';
+import { BoxGeometry, BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, PlaneGeometry, RepeatWrapping, SRGBColorSpace } from 'three';
 import { PLAYER } from './rules.js';
 
 import { WALL_H, floorY, D3, D3_CX, HOLE, D2, DS, DF, DB4, DANCE, tileName, LADDER0, HATCH1 } from './world/layout.js';
@@ -8,10 +8,10 @@ export { WALL_H, FH, floorY, D3, D3_CX, HOLE, D2, DS, DF, DB4, LADDER0 } from '.
 export const RAIL = 0.9;
 
 const COLD = 0xa8dbe8;
-export const L = (c) => new THREE.MeshLambertMaterial({ color: c });
+export const L = (c) => new MeshLambertMaterial({ color: c });
 
 export function box(w, h, d, color, { x = 0, y = 0, z = 0, mat } = {}) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat || new THREE.MeshLambertMaterial({ color }));
+  const m = new Mesh(new BoxGeometry(w, h, d), mat || new MeshLambertMaterial({ color }));
   m.position.set(x, y + h / 2, z); // y is the bottom of the box
   return m;
 }
@@ -21,18 +21,18 @@ export function canvasTexture(w, h, draw) {
   c.width = w;
   c.height = h;
   draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
   return t;
 }
-export const nearest = (t) => { t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; return t; };
+export const nearest = (t) => { t.magFilter = NearestFilter; t.minFilter = NearestFilter; return t; };
 function pixTex(size, draw, rx = 1, ry = 1) {
   const t = nearest(canvasTexture(size, size, draw));
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.wrapS = t.wrapT = RepeatWrapping;
   t.repeat.set(rx, ry);
   return t;
 }
-const texMat = (draw, w, h, tile) => new THREE.MeshLambertMaterial({ map: pixTex(16, draw, w / tile, h / tile) });
+const texMat = (draw, w, h, tile) => new MeshLambertMaterial({ map: pixTex(16, draw, w / tile, h / tile) });
 export const px = (g, color, x, y, w = 1, h = 1) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
 
 // ---- textures
@@ -158,15 +158,15 @@ function makeStripTexture() {
 
 // ---- actors
 export function makeActor(kind, blobTex) {
-  const group = new THREE.Group();
-  const inner = new THREE.Group();
+  const group = new Group();
+  const inner = new Group();
   group.add(inner);
   const mats = [];
   const bodyMats = [];
-  const eyeMat = new THREE.MeshLambertMaterial({ color: 0x050407, emissive: 0xdfe8ff, emissiveIntensity: 0 });
+  const eyeMat = new MeshLambertMaterial({ color: 0x050407, emissive: 0xdfe8ff, emissiveIntensity: 0 });
   mats.push(eyeMat);
   const part = (w, h, d, color, pos, emissive = 0x000000) => {
-    const mat = new THREE.MeshLambertMaterial({ color, emissive });
+    const mat = new MeshLambertMaterial({ color, emissive });
     mats.push(mat);
     if (emissive) bodyMats.push(mat);
     inner.add(box(w, h, d, color, { ...pos, mat }));
@@ -198,7 +198,7 @@ export function makeActor(kind, blobTex) {
     badgeY = 2.08;
   }
   const s = kind === PLAYER ? 1.0 : 1.35;
-  const blob = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false }));
+  const blob = new Mesh(new PlaneGeometry(s, s), new MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false }));
   blob.rotation.x = -Math.PI / 2;
   blob.position.y = 0.045;
   blob.renderOrder = 3;
@@ -214,12 +214,12 @@ function buildShell(g, o) {
   const trimMat = L(0x241d27);
   const railMat = L(o.rail);
   g.add(box(7, 0.6, 7, 0, { x: 3.5, y: -0.6, z: 3.5, mat: L(o.slab) }));
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), texMat(o.floor, 7, 7, o.floorTile));
+  const floor = new Mesh(new PlaneGeometry(7, 7), texMat(o.floor, 7, 7, o.floorTile));
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(3.5, 0.003, 3.5);
   g.add(floor);
 
-  const plane = (w, h, draw, tile) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), texMat(draw, w, h, tile));
+  const plane = (w, h, draw, tile) => new Mesh(new PlaneGeometry(w, h), texMat(draw, w, h, tile));
   // side wall
   g.add(box(0.25, WALL_H, 7, 0, { x: -0.125, z: 3.5, mat: wallMat }));
   g.add(box(0.27, 0.07, 7.27, 0, { x: -0.125, y: WALL_H, z: 3.5, mat: capMat }));
@@ -269,12 +269,12 @@ function buildShell(g, o) {
 }
 
 function makeDoor(g, d, { color = 0x6a4a3c, panel = 0x573b30, glass = false } = {}) {
-  const hinge = new THREE.Group();
+  const hinge = new Group();
   hinge.position.set(d.x0, 0, -0.12);
   const w = d.x1 - d.x0;
   hinge.add(box(w - 0.04, d.h - 0.02, 0.12, 0, { x: w / 2, mat: L(color) }));
   if (glass) {
-    const gm = new THREE.MeshBasicMaterial({ color: 0x5f8494 });
+    const gm = new MeshBasicMaterial({ color: 0x5f8494 });
     hinge.add(box(w * 0.34, d.h * 0.55, 0.14, 0, { x: w * 0.27, y: d.h * 0.33, mat: gm }));
     hinge.add(box(w * 0.34, d.h * 0.55, 0.14, 0, { x: w * 0.73, y: d.h * 0.33, mat: gm }));
   } else {
@@ -285,24 +285,24 @@ function makeDoor(g, d, { color = 0x6a4a3c, panel = 0x573b30, glass = false } = 
       hinge.add(box(w * 0.31, ph, 0.14, 0, { x: w * 0.69, y: py, mat: pm }));
     }
   }
-  hinge.add(box(0.1, 0.1, 0.2, 0, { x: w - 0.15, y: 1.0, mat: new THREE.MeshLambertMaterial({ color: 0xd2a64a, emissive: 0x3a2a08 }) }));
+  hinge.add(box(0.1, 0.1, 0.2, 0, { x: w - 0.15, y: 1.0, mat: new MeshLambertMaterial({ color: 0xd2a64a, emissive: 0x3a2a08 }) }));
   g.add(hinge);
   return hinge;
 }
 
 function makeDoorLight(g, d, { rgb = [168, 219, 232], color = COLD, len = 4.8, porchW = 3.2 } = {}) {
-  const porchMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false });
-  const porch = new THREE.Mesh(new THREE.PlaneGeometry(porchW, 3.0), porchMat);
+  const porchMat = new MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false });
+  const porch = new Mesh(new PlaneGeometry(porchW, 3.0), porchMat);
   porch.rotation.x = -Math.PI / 2;
   porch.position.set((d.x0 + d.x1) / 2 - 0.9, 0.02, -1.5);
   porch.renderOrder = 1;
   g.add(porch);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute([d.x0, 0, 0, d.x1, 0, 0, d.x1 + 1.3, 0, len, d.x0 - 1.3, 0, len], 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute([d.x0, 0, 0, d.x1, 0, 0, d.x1 + 1.3, 0, len, d.x0 - 1.3, 0, len], 3));
+  geo.setAttribute('uv', new Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
   geo.setIndex([0, 2, 1, 0, 3, 2]);
-  const spillMat = new THREE.MeshBasicMaterial({ map: makeSpillTexture(rgb), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
-  const spill = new THREE.Mesh(geo, spillMat);
+  const spillMat = new MeshBasicMaterial({ map: makeSpillTexture(rgb), transparent: true, opacity: 0, depthWrite: false, side: DoubleSide });
+  const spill = new Mesh(geo, spillMat);
   spill.position.y = 0.035;
   spill.renderOrder = 2;
   g.add(spill);
@@ -310,16 +310,16 @@ function makeDoorLight(g, d, { rgb = [168, 219, 232], color = COLD, len = 4.8, p
 }
 
 function addPlate(g, text, x) {
-  const brass = new THREE.MeshLambertMaterial({ color: 0x8a6a22, emissive: 0x2a1c05 });
+  const brass = new MeshLambertMaterial({ color: 0x8a6a22, emissive: 0x2a1c05 });
   g.add(box(1.06, 0.64, 0.03, 0, { x, y: 1.4, z: 0.03, mat: brass }));
-  const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.5625), new THREE.MeshBasicMaterial({ map: makePlateTexture(text), color: 0xe0e0e0 }));
+  const plate = new Mesh(new PlaneGeometry(1.0, 0.5625), new MeshBasicMaterial({ map: makePlateTexture(text), color: 0xe0e0e0 }));
   plate.position.set(x, 1.72, 0.05);
   g.add(plate);
 }
 
 function addWindow(g, z, color) {
   const trim = L(0x241d27);
-  g.add(box(0.06, 1.1, 1.5, 0, { x: 0.05, y: 1.2, z, mat: new THREE.MeshBasicMaterial({ color }) }));
+  g.add(box(0.06, 1.1, 1.5, 0, { x: 0.05, y: 1.2, z, mat: new MeshBasicMaterial({ color }) }));
   g.add(box(0.08, 1.1, 0.08, 0, { x: 0.07, y: 1.2, z, mat: trim }));
   g.add(box(0.08, 0.08, 1.5, 0, { x: 0.07, y: 1.71, z, mat: trim }));
 }
@@ -333,7 +333,7 @@ function buildF3(g) {
   });
   addPlate(g, '313', 6.45);
   addWindow(g, 5.4, 0x1f2a52); // midnight blue
-  g.add(box(0.07, 0.2, 0.2, 0, { x: 0.07, y: 1.95, z: 5.85, mat: new THREE.MeshBasicMaterial({ color: 0x8e9bbb }) }));
+  g.add(box(0.07, 0.2, 0.2, 0, { x: 0.07, y: 1.95, z: 5.85, mat: new MeshBasicMaterial({ color: 0x8e9bbb }) }));
   const light = makeDoorLight(g, D3);
   const hinge = makeDoor(g, D3);
   // rug, bed, low table, lamp
@@ -351,15 +351,15 @@ function buildF3(g) {
   // wardrobe against the back wall
   const wardMat = texMat(panels('#4f362b', '#2f1f19', '#5e4234', '#3a281f'), 1.1, 2.3, 1.1);
   g.add(box(1.1, 2.3, 0.6, 0, { x: 3.15, z: 0.3, mat: L(0x3f2b23) }));
-  const front = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 2.2), wardMat);
+  const front = new Mesh(new PlaneGeometry(1.04, 2.2), wardMat);
   front.position.set(3.15, 1.12, 0.605);
   g.add(front);
   g.add(box(1.16, 0.08, 0.66, 0, { x: 3.15, y: 2.3, z: 0.3, mat: L(0x2f211b) }));
-  g.add(box(0.04, 0.3, 0.04, 0, { x: 3.1, y: 1.0, z: 0.62, mat: new THREE.MeshLambertMaterial({ color: 0xd2a64a, emissive: 0x3a2a08 }) }));
-  g.add(box(0.04, 0.3, 0.04, 0, { x: 3.2, y: 1.0, z: 0.62, mat: new THREE.MeshLambertMaterial({ color: 0xd2a64a, emissive: 0x3a2a08 }) }));
+  g.add(box(0.04, 0.3, 0.04, 0, { x: 3.1, y: 1.0, z: 0.62, mat: new MeshLambertMaterial({ color: 0xd2a64a, emissive: 0x3a2a08 }) }));
+  g.add(box(0.04, 0.3, 0.04, 0, { x: 3.2, y: 1.0, z: 0.62, mat: new MeshLambertMaterial({ color: 0xd2a64a, emissive: 0x3a2a08 }) }));
   // wall clock (side wall): stuck at two minutes past midnight
   g.add(box(0.06, 0.46, 0.46, 0, { x: 0.03, y: 1.72, z: 3.3, mat: L(0x2f211b) }));
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.38), new THREE.MeshBasicMaterial({ map: makeClockTexture(), color: 0xd8d0c0 }));
+  const face = new Mesh(new PlaneGeometry(0.38, 0.38), new MeshBasicMaterial({ map: makeClockTexture(), color: 0xd8d0c0 }));
   face.rotation.y = Math.PI / 2;
   face.position.set(0.065, 1.95, 3.3);
   g.add(face);
@@ -367,26 +367,26 @@ function buildF3(g) {
   g.add(box(1.1, 0.1, 0.8, 0, { x: 3.1, y: 0.4, z: 4.4, mat: tableMat }));
   for (const [dx, dz] of [[-0.45, -0.3], [0.45, -0.3], [-0.45, 0.3], [0.45, 0.3]]) g.add(box(0.1, 0.4, 0.1, 0, { x: 3.1 + dx, z: 4.4 + dz, mat: tableMat }));
   g.add(box(0.2, 0.12, 0.2, 0, { x: 3.1, y: 0.5, z: 4.4, mat: L(0x2a2024) }));
-  const shade = new THREE.MeshBasicMaterial({ color: 0xffd08a });
+  const shade = new MeshBasicMaterial({ color: 0xffd08a });
   g.add(box(0.34, 0.3, 0.34, 0, { x: 3.1, y: 0.62, z: 4.4, mat: shade }));
 
   // barrier (red pulse when the TENANT is stopped)
-  const barrierMat = new THREE.MeshBasicMaterial({ color: 0xc23c32, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
-  const barrier = new THREE.Mesh(new THREE.PlaneGeometry(D3.x1 - D3.x0, D3.h), barrierMat);
+  const barrierMat = new MeshBasicMaterial({ color: 0xc23c32, transparent: true, opacity: 0, depthWrite: false, side: DoubleSide });
+  const barrier = new Mesh(new PlaneGeometry(D3.x1 - D3.x0, D3.h), barrierMat);
   barrier.position.set(D3_CX, D3.h / 2, 0.02);
   barrier.renderOrder = 4;
   g.add(barrier);
 
   // corridor light under the closed door, and the feet passing outside
-  const stripMat = new THREE.MeshBasicMaterial({ map: makeStripTexture(), transparent: true, opacity: 0.75, depthWrite: false });
-  const strip = new THREE.Mesh(new THREE.PlaneGeometry(D3.x1 - D3.x0 - 0.1, 0.5), stripMat);
+  const stripMat = new MeshBasicMaterial({ map: makeStripTexture(), transparent: true, opacity: 0.75, depthWrite: false });
+  const strip = new Mesh(new PlaneGeometry(D3.x1 - D3.x0 - 0.1, 0.5), stripMat);
   strip.rotation.x = -Math.PI / 2;
   strip.position.set(D3_CX, 0.03, 0.25);
   strip.renderOrder = 2;
   g.add(strip);
-  const feetMat = new THREE.MeshBasicMaterial({ color: 0x0c0a0e, transparent: true, opacity: 0.9, depthWrite: false });
+  const feetMat = new MeshBasicMaterial({ color: 0x0c0a0e, transparent: true, opacity: 0.9, depthWrite: false });
   const feet = [0, 1].map(() => {
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.26), feetMat);
+    const f = new Mesh(new PlaneGeometry(0.2, 0.26), feetMat);
     f.rotation.x = -Math.PI / 2;
     f.position.set(D3_CX, 0.034, 0.12);
     f.renderOrder = 3;
@@ -396,13 +396,13 @@ function buildF3(g) {
   });
 
   // crack decal and hole under the player's path
-  const crackMat = new THREE.MeshBasicMaterial({ map: makeCrackTexture(), transparent: true, opacity: 0, depthWrite: false });
-  const crack = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), crackMat);
+  const crackMat = new MeshBasicMaterial({ map: makeCrackTexture(), transparent: true, opacity: 0, depthWrite: false });
+  const crack = new Mesh(new PlaneGeometry(2.2, 2.2), crackMat);
   crack.rotation.x = -Math.PI / 2;
   crack.position.set(HOLE.x, 0.045, HOLE.z);
   crack.renderOrder = 5;
   g.add(crack);
-  const hole = new THREE.Mesh(new THREE.PlaneGeometry(HOLE.s, HOLE.s), new THREE.MeshBasicMaterial({ map: makeHoleTexture(), transparent: true, alphaTest: 0.5 }));
+  const hole = new Mesh(new PlaneGeometry(HOLE.s, HOLE.s), new MeshBasicMaterial({ map: makeHoleTexture(), transparent: true, alphaTest: 0.5 }));
   hole.rotation.x = -Math.PI / 2;
   hole.position.set(HOLE.x, 0.05, HOLE.z);
   hole.renderOrder = 6;
@@ -428,7 +428,7 @@ function buildF2(g) {
   g.add(box(1.0, 0.04, 2.05, 0, { x: 0.8, y: 0.7, z: 5.2, mat: L(0x1f2a2f) }));
   for (const [dx, dz] of [[-0.5, -1.0], [0.5, -1.0], [-0.5, 1.0], [0.5, 1.0]]) g.add(box(0.14, 0.12, 0.14, 0, { x: 0.8 + dx, z: 5.2 + dz, mat: L(0xa8832e) }));
   g.add(box(0.05, 1.0, 0.8, 0, { x: 0.04, y: 1.25, z: 5.2, mat: L(0x8a6a22) }));
-  g.add(box(0.06, 0.86, 0.66, 0, { x: 0.05, y: 1.32, z: 5.2, mat: new THREE.MeshBasicMaterial({ color: 0x27323a }) }));
+  g.add(box(0.06, 0.86, 0.66, 0, { x: 0.05, y: 1.32, z: 5.2, mat: new MeshBasicMaterial({ color: 0x27323a }) }));
   // rug, chair
   g.add(box(2.2, 0.02, 1.6, 0, { x: 3.8, z: 3.8, mat: L(0x2f4247) }), box(1.8, 0.025, 1.2, 0, { x: 3.8, z: 3.8, mat: L(0x3d555b) }));
   const wood = L(0x4a3329);
@@ -438,7 +438,7 @@ function buildF2(g) {
   // floor lamp (the light the lease controls)
   g.add(box(0.5, 0.06, 0.5, 0, { x: 6.2, z: 5.6, mat: L(0x2a2024) }));
   g.add(box(0.07, 1.5, 0.07, 0, { x: 6.2, y: 0.06, z: 5.6, mat: L(0x2a2024) }));
-  const shade = new THREE.MeshBasicMaterial({ color: 0xffcf86 });
+  const shade = new MeshBasicMaterial({ color: 0xffcf86 });
   g.add(box(0.62, 0.44, 0.62, 0, { x: 6.2, y: 1.45, z: 5.6, mat: shade }));
   return { ...shell, hinge, ...light, shade };
 }
@@ -458,16 +458,16 @@ function buildF1(g) {
   g.add(box(0.75, 1.0, 3.2, 0, { x: 1.75, z: 4.0, mat: desk }));
   g.add(box(0.95, 0.06, 3.4, 0, { x: 1.75, y: 1.0, z: 4.0, mat: L(0x7a5340) }));
   g.add(box(0.04, 0.08, 3.2, 0, { x: 2.14, y: 0.7, z: 4.0, mat: L(0xa8832e) }));
-  const bell = new THREE.Group();
+  const bell = new Group();
   bell.position.set(1.8, 1.06, 3.1);
   bell.add(box(0.22, 0.04, 0.22, 0, { mat: L(0x6a4b22) }));
-  bell.add(box(0.16, 0.12, 0.16, 0, { y: 0.04, mat: new THREE.MeshLambertMaterial({ color: 0xd2a64a, emissive: 0x3a2a08 }) }));
+  bell.add(box(0.16, 0.12, 0.16, 0, { y: 0.04, mat: new MeshLambertMaterial({ color: 0xd2a64a, emissive: 0x3a2a08 }) }));
   g.add(bell);
   g.add(box(0.36, 0.02, 0.56, 0, { x: 1.75, y: 1.06, z: 4.4, mat: L(0xe8d6b2) }));
   g.add(box(0.36, 0.022, 0.02, 0, { x: 1.75, y: 1.06, z: 4.4, mat: L(0x28201e) }));
   // key rack on the side wall: one hook is empty (313)
   g.add(box(0.06, 0.8, 1.8, 0, { x: 0.05, y: 1.35, z: 4.0, mat: L(0x2e1b16) }));
-  const brass = new THREE.MeshLambertMaterial({ color: 0xd2a64a, emissive: 0x3a2a08 });
+  const brass = new MeshLambertMaterial({ color: 0xd2a64a, emissive: 0x3a2a08 });
   for (const z of [3.4, 3.8, 4.6]) g.add(box(0.05, 0.18, 0.08, 0, { x: 0.1, y: 1.5, z, mat: brass }));
   // runner to the front door, plant
   g.add(box(1.2, 0.02, 4.2, 0, { x: 5.2, z: 2.2, mat: L(0x6b2228) }), box(2.6, 0.02, 1.1, 0, { x: 3.4, z: 4.0, mat: L(0x6b2228) }));
@@ -476,7 +476,7 @@ function buildF1(g) {
   // chandelier
   g.add(box(0.04, 0.45, 0.04, 0, { x: 3.6, y: 2.55, z: 3.6, mat: L(0x6a4b22) }));
   g.add(box(0.6, 0.08, 0.6, 0, { x: 3.6, y: 2.5, z: 3.6, mat: brass }));
-  const flame = new THREE.MeshBasicMaterial({ color: 0xffd59a });
+  const flame = new MeshBasicMaterial({ color: 0xffd59a });
   for (const [dx, dz] of [[-0.26, -0.26], [0.26, -0.26], [-0.26, 0.26], [0.26, 0.26]]) g.add(box(0.08, 0.14, 0.08, 0, { x: 3.6 + dx, y: 2.58, z: 3.6 + dz, mat: flame }));
   // V5.4b: the hatch in the floor, half under the rug, with an iron padlock
   const [hx0, hz0, hx1, hz1] = HATCH1;
@@ -522,8 +522,8 @@ function buildF4(g) {
   const tileMats = [];
   for (let i = 0; i < DANCE.n * DANCE.n; i++) {
     const r = Math.floor(i / DANCE.n), c = i % DANCE.n;
-    const mat = new THREE.MeshLambertMaterial({ map: nearest(danceTile(tileName(i), (r + c) % 2 === 1)), emissive: 0xffb868, emissiveIntensity: 0 });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(DANCE.size - 0.02, DANCE.size - 0.02), mat);
+    const mat = new MeshLambertMaterial({ map: nearest(danceTile(tileName(i), (r + c) % 2 === 1)), emissive: 0xffb868, emissiveIntensity: 0 });
+    const m = new Mesh(new PlaneGeometry(DANCE.size - 0.02, DANCE.size - 0.02), mat);
     m.rotation.x = -Math.PI / 2;
     m.position.set(DANCE.x0 + (c + 0.5) * DANCE.size, 0.012, DANCE.z0 + (r + 0.5) * DANCE.size);
     g.add(m);
@@ -534,17 +534,17 @@ function buildF4(g) {
   g.add(box(1.6, 0.35, 1.9, 0, { x: 0.9, z: 5.95, mat: wood }));
   for (const [x, z] of [[0.55, 5.5], [1.2, 5.6], [0.6, 6.4], [1.3, 6.4]]) g.add(box(0.3, 0.45, 0.3, 0, { x, y: 0.35, z, mat: L(0x2a1d16) }));
   g.add(box(0.22, 1.25, 0.12, 0, { x: 1.25, y: 0.35, z: 6.1, mat: L(0x8a4a22) }));
-  g.add(box(0.06, 0.5, 2.2, 0, { x: 0.06, y: 2.25, z: 5.9, mat: new THREE.MeshBasicMaterial({ color: 0xa8443c }) }));
+  g.add(box(0.06, 0.5, 2.2, 0, { x: 0.06, y: 2.25, z: 5.9, mat: new MeshBasicMaterial({ color: 0xa8443c }) }));
   // gramophone on its table
   g.add(box(0.6, 0.65, 0.6, 0, { x: 0.6, z: 0.62, mat: wood }));
   g.add(box(0.36, 0.14, 0.36, 0, { x: 0.6, y: 0.65, z: 0.62, mat: L(0x2a1d16) }));
-  const brass = new THREE.MeshLambertMaterial({ color: 0xd2a64a, emissive: 0x3a2a08 });
+  const brass = new MeshLambertMaterial({ color: 0xd2a64a, emissive: 0x3a2a08 });
   g.add(box(0.05, 0.3, 0.05, 0, { x: 0.68, y: 0.79, z: 0.7, mat: brass }));
   g.add(box(0.34, 0.34, 0.3, 0, { x: 0.72, y: 1.02, z: 0.78, mat: brass }));
   // punch table: cloth, bowl, cups
   g.add(box(1.2, 0.75, 0.6, 0, { x: 6.1, z: 0.55, mat: L(0x1c1a24) }));
   g.add(box(1.24, 0.04, 0.64, 0, { x: 6.1, y: 0.75, z: 0.55, mat: L(0xe8d6b2) }));
-  g.add(box(0.34, 0.16, 0.34, 0, { x: 6.1, y: 0.79, z: 0.55, mat: new THREE.MeshLambertMaterial({ color: 0x8a1e22, emissive: 0x2a0606 }) }));
+  g.add(box(0.34, 0.16, 0.34, 0, { x: 6.1, y: 0.79, z: 0.55, mat: new MeshLambertMaterial({ color: 0x8a1e22, emissive: 0x2a0606 }) }));
   for (const dx of [-0.45, -0.32, 0.36, 0.48]) g.add(box(0.07, 0.09, 0.07, 0, { x: 6.1 + dx, y: 0.79, z: 0.5, mat: L(0xcfd6dc) }));
   // the frozen couple: a witch and a skeleton, masks for faces
   const witch = L(0x1a1426), bone = L(0xe6e2d6), mask = L(0xd8cfb8);
@@ -554,7 +554,7 @@ function buildF4(g) {
   // chandelier and streamers
   g.add(box(0.04, 0.5, 0.04, 0, { x: 3.5, y: 2.5, z: 3.4, mat: brass }));
   g.add(box(0.9, 0.08, 0.9, 0, { x: 3.5, y: 2.45, z: 3.4, mat: brass }));
-  const flame = new THREE.MeshBasicMaterial({ color: 0xffd59a });
+  const flame = new MeshBasicMaterial({ color: 0xffd59a });
   for (const [dx, dz] of [[-0.38, -0.38], [0.38, -0.38], [-0.38, 0.38], [0.38, 0.38], [0, -0.45], [0, 0.45]]) g.add(box(0.08, 0.14, 0.08, 0, { x: 3.5 + dx, y: 2.53, z: 3.4 + dz, mat: flame }));
   const streamer = [0xe0782e, 0x6a4c8c, 0xe0782e];
   streamer.forEach((c, i) => g.add(box(5.6, 0.04, 0.04, 0, { x: 3.6, y: 2.7 - i * 0.12, z: 0.12 + i * 0.05, mat: L(c) })));
@@ -577,7 +577,7 @@ function buildF0(g) {
     wall: 0x2e2320, cap: 0x3a2c28, rail: 0x4a4440, slab: 0x252221, floor: drawConcrete, floorTile: 1.6,
     paper: bricks, wains: bricks, doors: [], baseD: 11.2, baseZ: 2.5,
   });
-  const iron = L(0x2a2a2e), rust = L(0x5a3a2a), brass = new THREE.MeshLambertMaterial({ color: 0xd2a64a, emissive: 0x3a2a08 });
+  const iron = L(0x2a2a2e), rust = L(0x5a3a2a), brass = new MeshLambertMaterial({ color: 0xd2a64a, emissive: 0x3a2a08 });
   // the ladder up to the lobby hatch
   for (const x of [LADDER0.x0 + 0.1, LADDER0.x1 - 0.1]) g.add(box(0.07, LADDER0.h + 0.4, 0.07, 0, { x, z: 0.12, mat: rust }));
   for (let y = 0.3; y < LADDER0.h; y += 0.35) g.add(box(LADDER0.x1 - LADDER0.x0 - 0.1, 0.05, 0.05, 0, { x: (LADDER0.x0 + LADDER0.x1) / 2, y, z: 0.12, mat: rust }));
@@ -585,7 +585,7 @@ function buildF0(g) {
   g.add(box(1.9, 0.3, 1.55, 0, { x: 5.75, z: 0.92, mat: L(0x4a2a24) }));
   g.add(box(1.6, 1.7, 1.3, 0, { x: 5.75, y: 0.3, z: 0.9, mat: iron }));
   g.add(box(1.7, 0.1, 1.4, 0, { x: 5.75, y: 2.0, z: 0.9, mat: L(0x1c1c20) }));
-  const fireMat = new THREE.MeshBasicMaterial({ color: 0xff7a2a });
+  const fireMat = new MeshBasicMaterial({ color: 0xff7a2a });
   g.add(box(0.6, 0.45, 0.04, 0, { x: 5.75, y: 0.6, z: 1.56, mat: fireMat }));
   for (let i = 0; i < 4; i++) g.add(box(0.5, 0.03, 0.05, 0, { x: 5.75, y: 0.66 + i * 0.1, z: 1.58, mat: iron }));
   g.add(box(0.14, 1.2, 0.14, 0, { x: 5.2, y: 2.05, z: 0.6, mat: rust }), box(0.14, 1.2, 0.14, 0, { x: 6.3, y: 2.05, z: 0.6, mat: rust }));
@@ -601,7 +601,7 @@ function buildF0(g) {
   // records desk with a lamp and a stack of leases, crates
   g.add(box(1.7, 0.75, 0.7, 0, { x: 3.8, z: 6.1, mat: L(0x3a2a22) }));
   g.add(box(0.5, 0.06, 0.4, 0, { x: 3.4, y: 0.75, z: 6.1, mat: L(0xe8d6b2) }), box(0.48, 0.05, 0.38, 0, { x: 3.42, y: 0.81, z: 6.08, mat: L(0xd8c6a2) }));
-  g.add(box(0.06, 0.45, 0.06, 0, { x: 4.3, y: 0.75, z: 6.2, mat: brass }), box(0.3, 0.18, 0.3, 0, { x: 4.3, y: 1.15, z: 6.2, mat: new THREE.MeshBasicMaterial({ color: 0xffcf86 }) }));
+  g.add(box(0.06, 0.45, 0.06, 0, { x: 4.3, y: 0.75, z: 6.2, mat: brass }), box(0.3, 0.18, 0.3, 0, { x: 4.3, y: 1.15, z: 6.2, mat: new MeshBasicMaterial({ color: 0xffcf86 }) }));
   for (const [x, z, h] of [[6.2, 5.8, 0.7], [6.2, 6.4, 0.55], [5.95, 6.15, 0.5]]) g.add(box(0.55, h, 0.55, 0, { x, y: x === 5.95 ? 0.7 : 0, z, mat: L(0x5a4430) }));
   return { ...shell, fireMat };
 }
@@ -609,7 +609,7 @@ function buildF0(g) {
 export function buildHotel(scene) {
   const floors = {};
   for (const [f, build] of [[4, buildF4], [3, buildF3], [2, buildF2], [1, buildF1], [0, buildF0]]) {
-    const group = new THREE.Group();
+    const group = new Group();
     group.position.y = floorY(f);
     const parts = build(group);
     scene.add(group);

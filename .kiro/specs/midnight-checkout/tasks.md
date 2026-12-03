@@ -112,5 +112,12 @@
 - [x] Boiler roar ambience, release chord; strangeness drops to 0 after the fire
 - [x] Tests: `archive.test.js`; browser group `archive` (three sizes)
 
-## V4 Phase 5 (moved after V5): polish and release
-- [ ] Virtual joystick, pause menu, loading screen, performance (bundle split), compatibility, Replay stress
+## V4 Phase 5 (moved after V5): polish and release (done)
+- [x] R23.5 loading screen: plain HTML styled inline (paints before any script), real progress steps (engine and game chunks, fonts, first frames), animated moon and bat (still with reduced motion), an error line if loading fails; `src/boot.js` is a 3 KB entry
+- [x] R23.4 bundle: named three.js imports (tree-shaken, 743 KB → 543 KB, 133 KB gzip) in their own cached chunk; the game code is a separate 203 KB chunk; no size warning
+- [x] R10.4 touch joystick bottom-left above the lease drawer: analogue, a light push sneaks, pointer capture, stops on lift, cancel or blur; hidden with a mouse
+- [x] R19.1 pause: II button and P; the clock, story timers and movement stop; Resume (Esc / P), all settings (sound, six volumes, reduced motion, film grain, pixel size), Restart the night, Quit to title (`QUIT`); a hidden tab never resumes a paused game
+- [x] R19.1 current floor in the top bar (short names on phones), shown in Story mode too
+- [x] Replay stress: 400 seeded random runs with Replay at random moments always return to a clean ballroom with no timers or ghosts left over; Quit to title leaves nothing running
+- [x] Browser group `polish`: loading screen, pause, joystick drag, floor tag, average frame time (16.7 ms on the test machine)
+- [ ] Browser compatibility beyond Chrome: the checks drive desktop Chrome only (playwright-core with the system browser); Safari and Firefox are untested

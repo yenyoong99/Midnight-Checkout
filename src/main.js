@@ -11,6 +11,8 @@ import { createInspect, createPrompt, foundLine } from './ui/inspect.js';
 import { createCaseFile } from './ui/casefile.js';
 import { createScreens } from './ui/screens.js';
 import { createPuzzle } from './ui/puzzle.js';
+import { createJoystick } from './ui/joystick.js';
+import { createPause } from './ui/pause.js';
 import { sfx, cues, ghostSfx, halloweenSfx, offscreenSfx, ballSfx, archiveSfx, setHeart, setMood, setTension, cutCues, unlockAudio, isMuted, setMuted, getVolumes, setVolume, pauseAudio, audioDebug } from './audio.js';
 import { moodFor, placeSound } from './audio-mood.js';
 import { strangeness, mirrorFrame, clockMode, outroLines, blackoutStarts, blackout, offscreenSound } from './anomalies.js';
@@ -48,6 +50,7 @@ const input = createInput({
   onNotes: () => { inspect.close(); casefile.toggle('Evidence'); },
   onFlash: () => world.toggleFlash(),
   onTurn: (d) => turnView(d),
+  onPause: () => togglePause(),
   onMute: () => soundBtn.click(),
   onPoint: (x, y) => {
     if (inspect.isOpen || casefile.isOpen || puzzle.isOpen) { inspect.close(); casefile.close(); puzzle.close(); return; }
@@ -112,10 +115,16 @@ machine.onCtx(({ event, payload, ctx, before }) => {
   if (event === 'TICK' && left <= CONFIG.hunt.warnAt && was > CONFIG.hunt.warnAt) { sfx.chime(); alert('12:50 AM. The front desk closes at 1:00.'); }
 });
 // ---- V5 Hunt mode: candles and the hotel clock
-const statusEl = $('status'), candlesEl = $('candles'), clockEl = $('hotelClock');
+const statusEl = $('status'), candlesEl = $('candles'), clockEl = $('hotelClock'), floorTag = $('floorTag');
+const FLOOR_NAMES = { 4: ['4F Ballroom', '4F'], 3: ['3F · 313', '313'], 2: ['2F · 213', '213'], 1: ['1F Lobby', '1F'], 0: ['B1 Archive', 'B1'] };
 function paintStatus(ctx) {
+  // R19.1 the current floor is always shown; candles and the clock only in Hunt mode
   const hunt = ctx.mode === 'hunt';
-  statusEl.hidden = !hunt;
+  statusEl.hidden = false;
+  statusEl.classList.toggle('story', !hunt);
+  const fn = FLOOR_NAMES[ctx.floor] ?? ['', ''];
+  floorTag.innerHTML = `<span class="long">${fn[0]}</span><span class="short">${fn[1]}</span>`;
+  floorTag.setAttribute('aria-label', fn[0]);
   if (!hunt) return;
   if (candlesEl.children.length !== CONFIG.hunt.lives) candlesEl.innerHTML = '<span class="candle"></span>'.repeat(CONFIG.hunt.lives);
   [...candlesEl.children].forEach((c, i) => c.classList.toggle('out', i >= ctx.lives));
@@ -203,6 +212,11 @@ function watchMirror() {
   mirrorWas = f;
 }
 const outroCard = $('outroCard');
+// ---- R10.4 touch joystick (bottom-left, above the lease drawer); R19.1 pause menu
+const stickEl = $('stick');
+const joystick = createJoystick({ root: stickEl, knob: $('stickKnob'), onStick: (x, y) => input.setStick(x, y) });
+function togglePause() { if (!PREGAME.has(machine.state)) pauseMenu.toggle(); }
+$('pauseBtn').addEventListener('click', () => togglePause());
 // ---- V5 R33: the lights failing and sounds from outside the view, on the same clock as the scene
 const atmo = { state: null, at: 0, last: 0, side: 1 };
 function atmosphereSounds(now) {
@@ -306,6 +320,7 @@ machine.subscribe((info) => {
   if (fate) { $('fateTitle').textContent = fate[0]; $('fateLine').textContent = fate[1]; say(`${fate[0]}. ${fate[1]}`); }
   fateCard.classList.toggle('on', Boolean(fate));
   if (machine.control !== 'free' || state === 'locked') { inspect.close(); puzzle.close(); }
+  if (PREGAME.has(state)) pauseMenu.show(false);
   if (state === 'locked') casefile.reset();
   else if (!CASE_OK.has(state)) casefile.close();
   casefile.render();
@@ -348,6 +363,10 @@ function loop(now) {
   scene.frame(dt, now);
   const blocked = inspect.isOpen || casefile.isOpen;
   prompt.update(world.focus, scene.focusAnchor?.(), blocked);
+  // R10.4: the joystick shows on touch screens while you can move
+  const showStick = coarse.matches && !PREGAME.has(machine.state) && !pauseMenu.isOpen && !['done', 'trueDone', 'expired', 'caught'].includes(machine.state);
+  if (stickEl.hidden === showStick) { stickEl.hidden = !showStick; if (!showStick) joystick.stop(); }
+  if (showStick) stickEl.style.bottom = `${Math.max(12, game.clientHeight - panel.getBoundingClientRect().top + game.getBoundingClientRect().top + 10)}px`;
   // R10.4: a large Inspect button for touch, bottom-right above the lease drawer
   const showAct = coarse.matches && Boolean(world.focus) && !blocked;
   if (actBtn.hidden === showAct) actBtn.hidden = !showAct;
@@ -361,7 +380,7 @@ requestAnimationFrame(loop);
 
 // A hidden tab pauses story timers and movement, so nothing advances unseen.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { machine.pause(); world.pause(); input.clear(); } else { machine.resume(); world.resume(); last = performance.now(); }
+  if (document.hidden) { machine.pause(); world.pause(); input.clear(); joystick.stop(); } else if (!pauseMenu.isOpen) { machine.resume(); world.resume(); last = performance.now(); }
   pauseAudio(document.hidden);
 });
 
@@ -409,33 +428,44 @@ const PIXELS = [['auto', 'Auto'], [2, 'Fine'], [4, 'Chunky']];
 let pixelIdx = 0;
 try { pixelIdx = Math.max(0, PIXELS.findIndex(([v]) => String(v) === localStorage.getItem('mc-pixel'))); } catch { /* storage blocked */ }
 if (pixelIdx) scene.setPixel?.(PIXELS[pixelIdx][0]);
+const screenSettings = {
+  sound: { get: () => !isMuted(), toggle: toggleSound },
+  grain: {
+    get: () => grain,
+    toggle: () => { grain = !grain; game.dataset.grain = grain ? '1' : '0'; try { localStorage.setItem('mc-grain', grain ? '1' : '0'); } catch { /* storage blocked */ } },
+  },
+  mode: {
+    get: () => mode,
+    toggle: () => { mode = mode === 'hunt' ? 'story' : 'hunt'; try { localStorage.setItem('mc-mode', mode); } catch { /* storage blocked */ } },
+  },
+  volume: { get: getVolumes, set: setVolume },
+  motion: { get: () => reduced, toggle: toggleMotion },
+  pixel: {
+    label: () => PIXELS[pixelIdx][1],
+    cycle: () => {
+      pixelIdx = (pixelIdx + 1) % PIXELS.length;
+      scene.setPixel?.(PIXELS[pixelIdx][0]);
+      try { localStorage.setItem('mc-pixel', String(PIXELS[pixelIdx][0])); } catch { /* storage blocked */ }
+    },
+  },
+};
 const screens = createScreens({
   send,
   onEnter: unlockAudio,
-  settings: {
-    sound: { get: () => !isMuted(), toggle: toggleSound },
-    grain: {
-      get: () => grain,
-      toggle: () => { grain = !grain; game.dataset.grain = grain ? '1' : '0'; try { localStorage.setItem('mc-grain', grain ? '1' : '0'); } catch { /* storage blocked */ } },
-    },
-    mode: {
-      get: () => mode,
-      toggle: () => { mode = mode === 'hunt' ? 'story' : 'hunt'; try { localStorage.setItem('mc-mode', mode); } catch { /* storage blocked */ } },
-    },
-    volume: { get: getVolumes, set: setVolume },
-    motion: { get: () => reduced, toggle: toggleMotion },
-    pixel: {
-      label: () => PIXELS[pixelIdx][1],
-      cycle: () => {
-        pixelIdx = (pixelIdx + 1) % PIXELS.length;
-        scene.setPixel?.(PIXELS[pixelIdx][0]);
-        try { localStorage.setItem('mc-pixel', String(PIXELS[pixelIdx][0])); } catch { /* storage blocked */ }
-      },
-    },
+  settings: screenSettings,
+});
+const pauseMenu = createPause({
+  root: $('pauseMenu'),
+  onOpenChange: (open) => {
+    if (open) { machine.pause(); world.pause(); input.clear(); joystick.stop(); inspect.close(); puzzle.close(); casefile.close(); say('Paused.'); }
+    else if (!document.hidden) { machine.resume(); world.resume(); last = performance.now(); }
   },
+  onRestart: () => send('REPLAY'),
+  onQuit: () => send('QUIT'),
+  settings: { ...screenSettings, modeLabel: () => (machine.ctx.mode === 'hunt' ? 'Hunt mode: candles and the checkout clock.' : 'Story mode.') },
 });
 const paintAll = paintToggles;
-paintToggles = () => { paintAll(); screens.repaint(); };
+paintToggles = () => { paintAll(); screens.repaint(); pauseMenu.repaint(); };
 paintToggles();
 screens.update({ state: machine.state, ctx: machine.ctx });
 

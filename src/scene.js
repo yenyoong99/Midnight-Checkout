@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import { AmbientLight, Box3, BufferAttribute, BufferGeometry, Color, DirectionalLight, Fog, Mesh, MeshBasicMaterial, OrthographicCamera, PlaneGeometry, PointLight, Points, PointsMaterial, Raycaster, Scene, Sprite, SpriteMaterial, Vector2, Vector3, WebGLRenderer } from 'three';
 import { T } from './timing.js';
 import { CONFIG } from './config.js';
 import { PLAYER, GHOST } from './rules.js';
@@ -39,7 +39,7 @@ function setOpacity(actor, o) {
 export function createScene({ container, getScale, getOverlays = () => [], getTop = () => 44, world, config = CONFIG }) {
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'low-power' });
+    renderer = new WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'low-power' });
   } catch {
     return { ok: false, update() {}, resize() {}, frame() {}, pick: () => null, project: () => null, keyRects: () => ({}), turn: () => false, viewIndex: 1, viewYaw: Math.PI / 4 };
   }
@@ -51,14 +51,14 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
   fadeEl.className = 'fade';
   container.appendChild(fadeEl);
 
-  const scene = new THREE.Scene();
-  const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.1, 120);
-  const target = new THREE.Vector3(3.5, 0.8, 3.0);
+  const scene = new Scene();
+  const camera = new OrthographicCamera(-5, 5, 5, -5, 0.1, 120);
+  const target = new Vector3(3.5, 0.8, 3.0);
   // V5 R32: the camera sits at one of three angles around the room (20°, 45°, 70°); 45° is the classic view
   const ANGLES = [20, 45, 70].map((d) => (d * Math.PI) / 180);
   const orbit = { idx: 1, az: ANGLES[1], target: ANGLES[1] };
   function placeCamera(az) {
-    camera.position.copy(target).add(new THREE.Vector3(Math.SQRT2 * Math.cos(az), 0.95, Math.SQRT2 * Math.sin(az)).normalize().multiplyScalar(40));
+    camera.position.copy(target).add(new Vector3(Math.SQRT2 * Math.cos(az), 0.95, Math.SQRT2 * Math.sin(az)).normalize().multiplyScalar(40));
     camera.lookAt(target);
     camera.updateMatrixWorld();
     camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
@@ -72,9 +72,9 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
   const intro = createIntro({ getScale });
 
   // ---- lights live at the root so their count never changes (no shader recompiles)
-  const point = (color, x, y, z, dist, decay = 1.3) => { const l = new THREE.PointLight(color, 0, dist, decay); l.position.set(x, y, z); scene.add(l); return l; };
-  const ambient = new THREE.AmbientLight(0x9a8bab, AMB[3]);
-  const key = new THREE.DirectionalLight(0xd9c7e6, KEY[3]);
+  const point = (color, x, y, z, dist, decay = 1.3) => { const l = new PointLight(color, 0, dist, decay); l.position.set(x, y, z); scene.add(l); return l; };
+  const ambient = new AmbientLight(0x9a8bab, AMB[3]);
+  const key = new DirectionalLight(0xd9c7e6, KEY[3]);
   key.position.set(-2, 8, 9);
   scene.add(ambient, key);
   const y2 = floorY(2), y1 = floorY(1), y4 = floorY(4), y0 = floorY(0);
@@ -100,7 +100,7 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
   const pump = { 3: 1, 2: 1, 1: 1 };
   const PUMP = 2.4;
   const BASE = { lamp3: 9, cold3: 16, lamp2: 7, moon2: 2.4, chand1: 10, cold1: 2.5, chand4: 9, fire0: 9, lamp0: 4 };
-  const SHADE = { on3: new THREE.Color(0xffd08a), on2: new THREE.Color(0xffcf86), off: new THREE.Color(0x3a3028) };
+  const SHADE = { on3: new Color(0xffd08a), on2: new Color(0xffcf86), off: new Color(0x3a3028) };
 
   // ---- actors, debris, focus marker
   const blobTex = makeBlobTexture();
@@ -111,16 +111,16 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
   for (const m of Object.values(spooks)) { m.group.visible = false; scene.add(m.group); }
   const beam = makeBeam(scene);
   // ---- V5 R33 atmosphere: haze with depth, dust in the air, a figure at the edge of the room
-  scene.fog = new THREE.Fog(0x1c2340, 37, 60);
+  scene.fog = new Fog(0x1c2340, 37, 60);
   const dust = (() => {
     const N = 80, pos = new Float32Array(N * 3), seed = [];
     for (let i = 0; i < N; i++) {
       const r = (k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }; // fixed, not random
       seed.push([0.3 + r(1) * 6.4, 0.2 + r(2) * 2.5, 0.3 + r(3) * 6.4, r(4) * Math.PI * 2]);
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffd9a0, size: 1, sizeAttenuation: false, transparent: true, opacity: 0.45, depthWrite: false }));
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new BufferAttribute(pos, 3));
+    const pts = new Points(geo, new PointsMaterial({ color: 0xffd9a0, size: 1, sizeAttenuation: false, transparent: true, opacity: 0.45, depthWrite: false }));
     pts.frustumCulled = false;
     return { pts, seed, pos, geo };
   })();
@@ -133,8 +133,8 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
       g.fillRect(4, 28, 3, 4); g.fillRect(9, 28, 3, 4); // legs
       g.fillStyle = 'rgba(220,230,255,0.9)'; g.fillRect(6, 5, 1, 1); g.fillRect(9, 5, 1, 1); // two pale points
     });
-    const mat = new THREE.SpriteMaterial({ map, transparent: true, opacity: 0, depthWrite: false });
-    const s = new THREE.Sprite(mat);
+    const mat = new SpriteMaterial({ map, transparent: true, opacity: 0, depthWrite: false });
+    const s = new Sprite(mat);
     s.center.set(0.5, 0);
     s.scale.set(0.8, 1.9, 1);
     s.visible = false;
@@ -154,8 +154,8 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
     scene.add(d);
     return d;
   });
-  const markMat = new THREE.MeshBasicMaterial({ map: makeFocusTexture(), transparent: true, opacity: 0, depthWrite: false });
-  const mark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), markMat);
+  const markMat = new MeshBasicMaterial({ map: makeFocusTexture(), transparent: true, opacity: 0, depthWrite: false });
+  const mark = new Mesh(new PlaneGeometry(1, 1), markMat);
   mark.rotation.x = -Math.PI / 2;
   mark.renderOrder = 7;
   scene.add(mark);
@@ -560,7 +560,7 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
   const view = { l: -5, r: 5, t: 5, b: -5 };
   const cam = { floor: 3, zoom: 1, snap: true, dropFrom: 0, base: null };
   let size = { w: 0, h: 0, rw: 1, rh: 1 };
-  const tmp = new THREE.Vector3();
+  const tmp = new Vector3();
   const ROOM_PTS = [
     [0, 3.1, 0], [7, 3.1, 0], [0, 3.1, 7], [7, 0, 7], [0, 0, 7], [7, 0, 0],
     [D3.x0 - 1.8, 0, -2.6], [D3.x1, 0, -2.6], [D3_CX, 3.0, 4.4], [-0.4, -0.7, 8], [7.4, -0.7, 8], [-0.4, -0.7, -1], [7.4, -0.7, -1],
@@ -669,10 +669,10 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
   }
 
   // ---- picking and projection (css px relative to the container)
-  const raycaster = new THREE.Raycaster();
-  const ndc = new THREE.Vector2();
-  const hitBox = new THREE.Box3();
-  const hitPt = new THREE.Vector3();
+  const raycaster = new Raycaster();
+  const ndc = new Vector2();
+  const hitBox = new Box3();
+  const hitPt = new Vector3();
   function pick(clientX, clientY) {
     const r = container.getBoundingClientRect();
     ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);

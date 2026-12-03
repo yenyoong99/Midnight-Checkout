@@ -79,6 +79,27 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
 }
 .hud button:hover { background: #2b2530cc; }
 .hud :focus-visible { outline-color: var(--cold); }
+.hud .pause-btn { min-width: 32px; font-family: var(--pixel); font-size: 10px; }
+.game[data-pregame="1"] .pause-btn { display: none; }
+.floor-tag { font-family: var(--pixel); font-size: 10px; color: #ffb868; letter-spacing: 1px; white-space: nowrap; }
+.floor-tag .short { display: none; }
+@media (max-width: 760px) { .floor-tag .long { display: none; } .floor-tag .short { display: inline; } .hotel-clock { font-size: 10px; } .status { gap: 7px; } }
+.status.story .candles, .status.story .hotel-clock { display: none; }
+/* R10.4 joystick */
+.stick { position: absolute; left: 14px; bottom: 14px; z-index: 6; width: 112px; height: 112px; border-radius: 50%; touch-action: none;
+  background: radial-gradient(circle, #e8d6b222 0%, #e8d6b211 60%, #e8d6b200 72%); border: 2px solid #e8d6b255; }
+.stick[hidden] { display: none; }
+.stick-knob { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%;
+  background: #e8d6b2aa; border: 2px solid #28201e; box-shadow: 0 2px 0 #0008; pointer-events: none; }
+.stick.active .stick-knob { background: #ffb868; }
+/* R19.1 pause menu */
+.pause { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; background: #07080ff0; padding: 16px; }
+.pause[hidden] { display: none; }
+.pause-card { width: min(28rem, 100%); max-height: calc(100% - 24px); overflow: auto; text-align: center; color: var(--paper); }
+.pause-title { margin: 0 0 4px; font-family: var(--pixel); font-weight: 400; font-size: 22px; color: var(--pumpkin); }
+.pause-mode { margin: 0 0 10px; font-style: italic; color: #e8d6b2b3; }
+.pause-settings { text-align: left; }
+.pause-row { display: flex; gap: 8px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
 .hud .turn-btn { min-width: 32px; padding-left: 6px; padding-right: 6px; font-size: 16px; line-height: 1; }
 .hud .turn-btn:disabled { opacity: 0.35; cursor: default; }
 .game[data-pregame="1"] .turn-btn { display: none; }
@@ -493,3 +514,4 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
   .inspect { top: 78px; }
   .alert { top: 112px; }
 }
+
