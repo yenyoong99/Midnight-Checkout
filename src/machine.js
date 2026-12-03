@@ -4,6 +4,7 @@ import { PLAYER, other, blockedActor, stoppedActor } from './rules.js';
 import { OBJECT_BY_ID } from './world/objects.js';
 import { createTimers } from './core/timers.js';
 import { EVIDENCE, ITEMS, NOTES, combine } from './clues.js';
+import { PUZZLES, isRight, gateOpen } from './puzzles.js';
 
 export const initialContext = (run = 1, mode = 'hunt') => ({
   run, // increments on every Replay; timers from older runs never fire
@@ -14,6 +15,8 @@ export const initialContext = (run = 1, mode = 'hunt') => ({
   elapsed: 0, // play time in ms, counts towards the checkout deadline
   checkpoint: null, // { state, after, ctx }: where a lost last candle sends you back to
   lastHit: -Infinity, // elapsed time of the last hit (grace period)
+  solved: {}, // V5 R34 puzzles solved (Hunt mode gates)
+  fails: {}, // wrong answers per puzzle (a hint after three)
   floor: 3,
   // Room 313
   doorOpen: false,
@@ -59,7 +62,7 @@ export const FREE = new Set(['locked', 'unlocking', 'writing', 'ghost', 'lit', '
 const CLOCKED = new Set(['locked', 'unlocking', 'writing', 'scare', 'ghost', 'trying', 'tryBumped', 'swapping', 'escaping', 'bumped', 'revenge', 'falling',
   'landing', 'writing2', 'lit', 'walking', 'stopped', 'sneaking', 'dark', 'creeping', 'relit', 'descending', 'lobby', 'desk', 'toDesk']);
 // what survives being sent back to a checkpoint: everything you found, and the clock
-const KEEP = ['evidence', 'items', 'insights', 'opened', 'batteries', 'inspected', 'cat', 'history', 'sightings', 'observations', 'elapsed', 'mode', 'run'];
+const KEEP = ['evidence', 'items', 'insights', 'opened', 'batteries', 'inspected', 'cat', 'history', 'sightings', 'observations', 'elapsed', 'mode', 'run', 'solved', 'fails'];
 export const hotelTime = (elapsed, deadline = CONFIG.hunt.deadline) => {
   // 12:02 AM when you arrive, 1:00 AM when the front desk closes
   const min = 2 + Math.min(58, Math.floor((Math.max(0, elapsed) / deadline) * 58));
@@ -197,7 +200,8 @@ export const evidenceTitle = (id) => EVIDENCE[id]?.title ?? id;
 
 export const STATES = Object.keys(table);
 
-export function createMachine({ scheduler = globalThis, getScale = () => 1, start = 'locked' } = {}) {
+// puzzles: false switches the Hunt-mode puzzle gates off (unit tests of the original story, browser checks)
+export function createMachine({ scheduler = globalThis, getScale = () => 1, start = 'locked', puzzles = true } = {}) {
   let state = start;
   let ctx = initialContext();
   const timers = createTimers({ scheduler });
@@ -225,6 +229,24 @@ export function createMachine({ scheduler = globalThis, getScale = () => 1, star
       if (lives > 0) { ctxListeners.forEach((fn) => fn({ event, payload, ctx, before })); return true; }
       return go('caught', { ...ctx, deaths: ctx.deaths + 1 }, event, [T.caught, 'RESPAWN']);
     }
+    // R34: an answer to a floor puzzle. Right: solved, with what it gives. Wrong: counted (a hint after three);
+    // the fuse box also lets the ghost see you, which costs a candle.
+    if (event === 'PUZZLE') {
+      const id = payload?.id, pz = PUZZLES[id];
+      if (!pz || !FREE.has(state) || pz.floor !== ctx.floor || ctx.solved[id] || ctx.mode !== 'hunt') return false;
+      const before = ctx;
+      if (isRight(id, payload.answer)) {
+        let next = { ...ctx, solved: { ...ctx.solved, [id]: true } };
+        if (pz.gives?.items) next = { ...next, items: uniq(next.items, pz.gives.items) };
+        ctx = observe(next, `Solved: ${pz.title}.`);
+        ctxListeners.forEach((fn) => fn({ event, payload, ctx, before }));
+        return 'solved';
+      }
+      ctx = { ...ctx, fails: { ...ctx.fails, [id]: (ctx.fails[id] ?? 0) + 1 } };
+      ctxListeners.forEach((fn) => fn({ event, payload, ctx, before }));
+      if (pz.wrongHurts) send('HURT', { by: id });
+      return 'wrong';
+    }
     if (event === 'RESPAWN') {
       const cp = ctx.checkpoint;
       if (state !== 'caught') return false;
@@ -241,6 +263,7 @@ export function createMachine({ scheduler = globalThis, getScale = () => 1, star
     }
     const tr = table[state]?.[event];
     if (!tr) return false;
+    if (!gateOpen(ctx, event, puzzles)) return false; // R34: a Hunt-mode puzzle still closes this
     let next = tr.apply(ctx, payload);
     const to = typeof tr.to === 'function' ? tr.to(next) : tr.to;
     const after = tr.after && (!tr.afterIn || tr.afterIn === to) ? tr.after : null;
@@ -279,6 +302,7 @@ export function createMachine({ scheduler = globalThis, getScale = () => 1, star
     get state() { return state; },
     get ctx() { return ctx; },
     get control() { return controlOf(state); },
+    get puzzles() { return puzzles; },
     get pendingTimers() { return timers.size; },
     pause: () => { paused = true; timers.pause(); },
     resume: () => { paused = false; timers.resume(); },

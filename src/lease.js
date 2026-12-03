@@ -7,7 +7,9 @@ const TITLES = { 3: 'Room 313 · Lease', 2: 'Room 213 · Lease', 1: 'Guest Ledge
 const $ = (id) => document.getElementById(id);
 const bold = (word) => (s) => s.replace(word, `<strong>${word}</strong>`);
 
-export function createLease({ send, getScale, onWrite }) {
+import { PUZZLES, PUZZLE_FOR_GATE, gateOpen } from './puzzles.js';
+
+export function createLease({ send, getScale, onWrite, getCtx = () => null, puzzlesOn = true }) {
   const el = {
     lease: $('lease'), title: $('leaseTitle'), replay: $('replayBtn'), live: $('live'),
     pages: { 3: $('page3'), 2: $('page2'), 1: $('page1') },
@@ -78,7 +80,8 @@ export function createLease({ send, getScale, onWrite }) {
     if (mode === 'plain') el.lightWord.textContent = 'ON';
     if (mode === 'hot') {
       el.lightWord.innerHTML = '<button class="hot" type="button" id="lightsBtn">ON</button>';
-      $('lightsBtn').addEventListener('click', () => send('LIGHTS_OFF'));
+      $('lightsBtn').addEventListener('click', () => gated('LIGHTS_OFF'));
+      paintGates();
     }
     if (mode === 'disabled') { const b = $('lightsBtn'); if (b) b.disabled = true; }
     if (mode === 'off') el.lightWord.innerHTML = '<s class="struck">ON</s> <span class="written">OFF</span>';
@@ -90,7 +93,7 @@ export function createLease({ send, getScale, onWrite }) {
   function resetLedger() {
     el.outCell.innerHTML = '<button class="hot" type="button" id="signBtn" hidden>Sign out</button>';
     el.signBtn = $('signBtn');
-    el.signBtn.addEventListener('click', () => send('SIGN'));
+    el.signBtn.addEventListener('click', () => gated('SIGN'));
     el.rowGhost.classList.add('gone');
     el.rowGhost.classList.remove('appear');
     el.stamp.classList.remove('on');
@@ -120,13 +123,40 @@ export function createLease({ send, getScale, onWrite }) {
   }
 
   el.tryBtn.addEventListener('click', () => send('TRY'));
-  el.swapBtn.addEventListener('click', () => send('SWAP'));
+  el.swapBtn.addEventListener('click', () => gated('SWAP'));
+
+  // ---- V5 R34: in Hunt mode a floor's exit action waits for that floor's puzzle. The button stays focusable and
+  // says why when pressed; a lock note under the clauses tells you where to look.
+  const GATE_BTN = { SWAP: () => el.swapBtn, LIGHTS_OFF: () => $('lightsBtn'), SIGN: () => el.signBtn };
+  const NOTE = { SWAP: 'gate3', LIGHTS_OFF: 'gate2', SIGN: 'gate1' };
+  function gated(event) {
+    const ctx = getCtx();
+    if (ctx && !gateOpen(ctx, event, puzzlesOn)) {
+      const msg = PUZZLES[PUZZLE_FOR_GATE[event]].locked;
+      $(NOTE[event]).textContent = msg;
+      say(msg);
+      return false;
+    }
+    return send(event);
+  }
+  function paintGates() {
+    const ctx = getCtx();
+    if (!ctx) return;
+    for (const [event, btn] of Object.entries(GATE_BTN)) {
+      const open = gateOpen(ctx, event, puzzlesOn);
+      const b = btn();
+      if (b) { b.classList.toggle('gated', !open); if (open) b.removeAttribute('aria-describedby'); else b.setAttribute('aria-describedby', NOTE[event]); }
+      const note = $(NOTE[event]);
+      if (open) note.textContent = '';
+      else if (!note.textContent) note.textContent = PUZZLES[PUZZLE_FOR_GATE[event]].locked;
+    }
+  }
   el.walkBtn.addEventListener('click', () => send('WALK'));
   el.sneakBtn.addEventListener('click', () => send('SNEAK'));
   el.replay.addEventListener('click', () => send('REPLAY'));
 
   return {
-    reset,
+    reset, paintGates,
     update({ state, ctx, prev }) {
       if (PREGAME.has(state)) return;
       el.lease.dataset.state = state;
@@ -235,6 +265,7 @@ export function createLease({ send, getScale, onWrite }) {
         case 'expired': focusIf(el.replay); break;
         default: break;
       }
+      paintGates();
     },
   };
 }

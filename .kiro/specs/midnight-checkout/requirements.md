@@ -2206,7 +2206,7 @@ The owner approved V5 on 2026-12-03 after play feedback: the game was too easy, 
 4. Still one full-screen scare per run; smaller scares MAY happen elsewhere but never fill the screen.
 
 ## R34 — A puzzle on every floor (V5.3)
-1. Each floor SHALL have one puzzle that gates its exit in Hunt mode: 313 a combination lock (clues from the pumpkin carving and the clock), 213 a fuse box (a wrong wire turns the light on and the ghost sees you), lobby a signature to trace from the 1987 ledger.
+1. Each floor SHALL have one puzzle that gates its exit in Hunt mode: 313 a four-digit lock on the nightstand drawer that holds the pen you need to swap signatures (the clock: 12:02), 213 a fuse box the lamp is wired to (the maintenance tag names circuit C; a wrong switch flares the lamp, the ghost sees you and a candle goes out), lobby the 1987 signature to trace on a 3 x 3 grid (pressed into the ledger page, seen on a second look).
 2. Every puzzle SHALL be solvable from clues on its own floor, be fair to keyboard, mouse and touch, and give a hint after repeated failure.
 3. Puzzle state lives in the machine ctx, changes through validated events, and resets on Replay.
 4. Story mode SHALL keep the original lease-only path through R1–R9.

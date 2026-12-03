@@ -8,6 +8,10 @@ import { D3, D2, DS, DF, HIDES, FALSE_NOTE } from './layout.js';
 const hideAction = (spot) => [{ label: HIDES[spot].label, world: 'hide', spot }];
 import { PLAYER } from '../rules.js';
 import { SCRAWL, scrawlShown, clockMode } from '../anomalies.js';
+import { PUZZLES } from '../puzzles.js';
+
+// V5 R34: a puzzle action on its object's card, in Hunt mode until it is solved
+const puzzleAction = (id) => ({ ctx }) => (ctx.mode === 'hunt' && !ctx.solved?.[id] ? [{ label: PUZZLES[id].label, world: 'puzzle', puzzle: id }] : []);
 
 const doorRect = (d) => [d.x0, -0.12, d.x1, 0.1];
 const after313 = (s) => !['locked', 'unlocking', 'writing'].includes(s);
@@ -55,7 +59,8 @@ export const OBJECTS = [
     id: 'phone313', floor: 3, name: 'Telephone', rect: [1.95, 0.1, 2.45, 0.55], y: [0, 0.85], range: 0.7,
     text: ({ n }) => (n > 1
       ? 'The line clicks. A recorded voice: "Front desk. Please remain in your room until checkout."'
-      : 'A rotary phone on the nightstand. You lift the receiver. Someone is breathing on the line.'),
+      : 'A rotary phone on the nightstand. You lift the receiver. Someone is breathing on the line. The drawer under it has a brass lock.'),
+    actions: puzzleAction('drawer313'),
   },
   {
     id: 'wardrobe', floor: 3, name: 'Wardrobe', rect: [2.6, 0, 3.7, 0.6], y: [0, 2.3], range: 0.7,
@@ -112,7 +117,7 @@ export const OBJECTS = [
   {
     id: 'lamp213', floor: 2, name: 'Floor lamp', rect: [5.95, 5.35, 6.45, 5.85], y: [0, 1.9], range: 0.8,
     text: ({ ctx, n }) => {
-      if (n > 1) return 'A paper tag is tied to the cord: a maintenance note, dated Oct 31, 1987.';
+      if (n > 1) return 'A paper tag is tied to the cord: a maintenance note, dated Oct 31, 1987. "Lamp 213 rewired to circuit C, on its own."';
       return ctx.lights === 'ON' ? 'The only light in the room, and it has no switch. Only the lease can turn it off.' : 'Off. The bulb ticks as it cools.';
     },
     finds: ({ n }) => (n > 1 ? { evidence: 'maintenance213' } : null),
@@ -147,6 +152,14 @@ export const OBJECTS = [
     },
   },
   {
+    // V5 R34: the fuse box on the back wall of 213, right of the door
+    id: 'fuse213', floor: 2, name: 'Fuse box', rect: [5.75, 0, 6.25, 0.1], y: [1.0, 1.55], range: 1.0, priority: 2,
+    text: ({ ctx }) => (ctx.solved?.fuse213
+      ? 'Circuit C is down. The lamp runs on the lease alone now.'
+      : 'A grey fuse box, warm to the touch. Four switches, A to D, the labels worn away.'),
+    actions: puzzleAction('fuse213'),
+  },
+  {
     // R18.4 writing on the wall: it appears when the lights go out (drawn by the scene from anomalies.js)
     id: 'scrawl213', floor: 2, name: 'Writing on the wall', rect: [SCRAWL.x - SCRAWL.w / 2, 0, SCRAWL.x + SCRAWL.w / 2, 0.1], y: [SCRAWL.y - 0.3, SCRAWL.y + 0.3], range: 1.3, priority: 3,
     hidden: (ctx, state) => !scrawlShown(state),
@@ -178,9 +191,12 @@ export const OBJECTS = [
   // ---- Lobby
   {
     id: 'ledger', floor: 1, name: 'Guest Ledger', rect: [1.55, 4.1, 1.95, 4.7], y: [1.0, 1.15], range: 1.15, priority: 2,
-    text: ({ ctx }) => (ctx.signed
+    // R34 lobby: the 1987 signature is pressed into the page; you notice it on a second look
+    text: ({ ctx, n }) => (ctx.signed
       ? 'Below your signature, in red ink: 313 · Ghost · tonight · never.'
-      : 'Open at Room 313. The last entry is yours: Guest, checked in Oct 31, 1987. The OUT column is empty.'),
+      : 'Open at Room 313. The last entry is yours: Guest, checked in Oct 31, 1987. The OUT column is empty.'
+        + (n > 1 ? ' Under the light, your 1987 signature is pressed deep into the paper: one stroke, like a G.' : '')),
+    actions: puzzleAction('sign1'),
   },
   {
     id: 'bell', floor: 1, name: 'Service bell', rect: [1.65, 2.95, 1.95, 3.25], y: [1.0, 1.25], range: 1.15, priority: 2,

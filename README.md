@@ -24,6 +24,8 @@ node scripts/shots.mjs   # browser check against the preview server (needs Chrom
 
 **Hunt or Story.** Settings on the title screen sets the difficulty. **Hunt** (default): you carry three candles. A ghost that reaches you puts one out; lose the last and the hotel sends you back to where you arrived on that floor (you keep what you found). The hotel clock in the top bar runs from 12:02 AM; the front desk closes at 1:00 AM, about twelve minutes of play. **Story**: no candles, no clock, no wandering ghosts.
 
+**Puzzles (Hunt mode).** Each floor's way out waits for a puzzle. In 313 you need a pen to swap signatures, and it is in the locked nightstand drawer. In 213 the lamp is wired to a fuse box: find its circuit before the lease can turn it off (the wrong switch lets the ghost see you). In the lobby the ledger only takes the signature you checked in with in 1987. Everything you need is in the room; three misses bring a hint. Story mode skips the puzzles.
+
 **Ghosts.** The Rulekeeper is not alone. In 313 a double of you appears after the scare and copies your steps. In 213 a sheet ghost drifts through the walls and dives at fast movement: hold **Shift** to sneak, or turn on the flashlight (**F**, from the wardrobe) and it flees. In the lobby a tall figure only moves while you look away: keep your eyes on it and it goes. You can hide in the wardrobe, the bath and under the front desk. A touch pushes you away, goes in your notebook and, in Hunt mode, puts out a candle.
 
 You can play the whole story from the lease alone, or by walking: walking into the open door while you hold TENANT is the same as **Try the door**, walking up to the ghost in Room 213 is the same as **Walk to the door**, and in the dark you can walk out yourself.
@@ -83,7 +85,9 @@ src/scene-ghosts.js ghost models, flashlight beam
 src/scare.js        full-screen pixel ghost face
 src/audio.js        WebAudio: five channels, score and ambience, effects, heartbeat
 src/audio-mood.js   music and ambience per state, tension layers, sound placement (pure)
-src/anomalies.js    mirror, clock, wall writing, shadows, strangeness, outro card (pure)
+src/anomalies.js    mirror, clock, wall writing, shadows, strangeness, outro card, light failures, figures (pure)
+src/puzzles.js      the three floor puzzles and their gates (pure)
+src/ui/puzzle.js    puzzle dialog: dial, switches, signature grid
 src/ui.js           drawer and fullscreen plumbing
 test/               node:test with a fake scheduler (machine only, and machine + world at 60 fps)
 scripts/shots.mjs   browser check: 3 sizes, lease run, movement run, detective, ghosts, audio, anomalies, replay, fullscreen, keyboard, reduced motion

@@ -29,16 +29,16 @@ export function fakeScheduler() {
 // Machine only (no world): walk-driven steps advance on their fallback timers.
 export const run = (opts = {}) => {
   const s = fakeScheduler();
-  const m = createMachine({ scheduler: s, ...opts });
+  const m = createMachine({ scheduler: s, puzzles: false, ...opts }); // the original story; puzzle tests pass puzzles: true
   const seen = [];
   m.subscribe(({ state }) => seen.push(state));
   return { s, m, seen };
 };
 
 // Machine + world stepped together at 60 fps. `keys` is a mutable screen-space direction.
-export function sim({ getScale } = {}) {
+export function sim({ getScale, puzzles = false } = {}) {
   const s = fakeScheduler();
-  const m = createMachine({ scheduler: s, getScale });
+  const m = createMachine({ scheduler: s, getScale, puzzles });
   const keys = { x: 0, y: 0, sneak: false };
   const input = { dir: () => ({ x: keys.x, y: keys.y }), sneak: () => keys.sneak };
   const w = createWorld({ machine: m, input, getScale });

@@ -81,6 +81,7 @@
               <li class="clause pending ghost-ink" id="clause3"><span class="no">3.</span><p id="c3text"></p></li>
             </ol>
             <p class="ruling" id="ruling"></p>
+            <p class="gate-note" id="gate3" aria-live="polite"></p>
             <div class="action-row">
               <button class="hot alt" id="tryBtn" type="button" hidden>Try the door</button>
               <button class="hot" id="swapBtn" type="button" hidden>Swap signatures</button>
@@ -97,6 +98,7 @@
               <li class="clause latest pending ghost-ink" id="l2"><span class="no">2.</span><p id="l2text"></p></li>
             </ol>
             <p class="ruling" id="ruling2"></p>
+            <p class="gate-note" id="gate2" aria-live="polite"></p>
             <div class="action-row">
               <button class="hot alt" id="walkBtn" type="button" hidden>Walk to the door</button>
               <button class="hot" id="sneakBtn" type="button" hidden>Sneak to the door</button>
@@ -111,6 +113,7 @@
                 <tr id="rowGhost" class="ghost-ink gone"><td>313</td><td>Ghost</td><td>tonight</td><td>never</td></tr>
               </tbody>
             </table>
+            <p class="gate-note" id="gate1" aria-live="polite"></p>
             <div class="ledger-foot"><div class="stamp" id="stamp" aria-hidden="true">CHECKED OUT</div></div>
           </section>
         </div>
@@ -143,6 +146,15 @@
       <div class="pane" id="paneLease" role="tabpanel" aria-labelledby="tabLease" hidden></div>
     </section>
     <button class="act-btn" id="actBtn" type="button" hidden>Inspect</button>
+    <!-- V5 R34: the floor puzzle (dial, fuse box, signature) -->
+    <section class="inspect puzzle" id="puzzle" role="dialog" aria-labelledby="puzzleTitle" aria-describedby="puzzleText" hidden>
+      <h2 class="inspect-title" id="puzzleTitle"></h2>
+      <p class="inspect-text" id="puzzleText"></p>
+      <div class="puzzle-body" id="puzzleBody"></div>
+      <p class="puzzle-msg" id="puzzleMsg" role="status" aria-live="polite"></p>
+      <p class="puzzle-hint" id="puzzleHint" hidden></p>
+      <button class="inspect-close" id="puzzleClose" type="button">Close <kbd>Esc</kbd></button>
+    </section>
     <section class="inspect" id="inspect" role="dialog" aria-labelledby="inspectTitle" aria-describedby="inspectText" hidden>
       <h2 class="inspect-title" id="inspectTitle"></h2>
       <p class="inspect-text" id="inspectText"></p>

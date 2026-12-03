@@ -83,6 +83,10 @@ export const ITEMS = {
     name: 'Spare battery', text: 'A fresh battery from under the chair in Room 213.', use: 'Put it in the flashlight',
     icon: ['...kk...', '..rrrr..', '..rwwr..', '..rrrr..', '..rrrr..', '..rrrr..', '..rrrr..', '........'],
   },
+  pen: {
+    name: 'Fountain pen', text: 'From the locked nightstand drawer in 313. The ink is still wet, and the same dark red as the ghost\'s clauses.',
+    icon: ['......k.', '.....kg.', '....kg..', '...kg...', '..kg....', '.kr.....', 'kr......', 'r.......'],
+  },
   diary: {
     name: 'Staff diary', text: "A night porter's diary. A four-digit dial lock holds it shut.", code: '1031',
     textOpen: 'Open at Oct 31, 1987. The last entries are in your notebook.',

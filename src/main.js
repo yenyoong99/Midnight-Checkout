@@ -10,6 +10,7 @@ import { createInput } from './core/input.js';
 import { createInspect, createPrompt, foundLine } from './ui/inspect.js';
 import { createCaseFile } from './ui/casefile.js';
 import { createScreens } from './ui/screens.js';
+import { createPuzzle } from './ui/puzzle.js';
 import { sfx, cues, ghostSfx, halloweenSfx, offscreenSfx, setHeart, setMood, setTension, cutCues, unlockAudio, isMuted, setMuted, getVolumes, setVolume, pauseAudio, audioDebug } from './audio.js';
 import { moodFor, placeSound } from './audio-mood.js';
 import { strangeness, mirrorFrame, clockMode, outroLines, blackoutStarts, blackout, offscreenSound } from './anomalies.js';
@@ -24,7 +25,9 @@ const reduceMq = matchMedia('(prefers-reduced-motion: reduce)');
 let reduced = reduceMq.matches;
 const getScale = () => (reduced ? 0.001 : 1);
 
-const machine = createMachine({ getScale, start: 'warning' });
+// ?puzzles=off switches the Hunt-mode puzzle gates off (browser checks of the original story)
+const puzzlesOn = new URLSearchParams(location.search).get('puzzles') !== 'off';
+const machine = createMachine({ getScale, start: 'warning', puzzles: puzzlesOn });
 const send = (e, p) => machine.send(e, p);
 const say = (t) => { $('live').textContent = t; };
 
@@ -33,6 +36,7 @@ const input = createInput({
   surface: $('room'),
   onInteract: () => { if (inspect.isOpen) inspect.close(); else world.interact(); },
   onEscape: () => {
+    if (puzzle.close()) return;
     if (world.hidden) { world.unhide(); return; }
     if (PREGAME.has(machine.state) && machine.state !== 'warning' && machine.state !== 'title') send('SKIP');
     else if (machine.state === 'title') screens.closePanel();
@@ -44,7 +48,7 @@ const input = createInput({
   onTurn: (d) => turnView(d),
   onMute: () => soundBtn.click(),
   onPoint: (x, y) => {
-    if (inspect.isOpen || casefile.isOpen) { inspect.close(); casefile.close(); return; }
+    if (inspect.isOpen || casefile.isOpen || puzzle.isOpen) { inspect.close(); casefile.close(); puzzle.close(); return; }
     game.classList.add('moved');
     const hit = scene.pick(x, y);
     if (hit) world.clickAt(hit.x, hit.z, hit.id);
@@ -65,7 +69,7 @@ function getOverlays() {
   return [{ left: r.left - root.left, right: r.right - root.left, top: stable.top, bottom: r.bottom - root.top }];
 }
 
-const lease = createLease({ send, getScale, onWrite: () => sfx.write() });
+const lease = createLease({ send, getScale, onWrite: () => sfx.write(), getCtx: () => machine.ctx, puzzlesOn });
 // the top rows (HUD, and on phones the case-file row under it) are kept free of the room
 const getTop = () => {
   const root = game.getBoundingClientRect();
@@ -75,21 +79,25 @@ const scene = createScene({ container: $('room'), getScale, getOverlays, getTop,
 const scare = createScare({ root: $('scare'), canvas: $('scareFace'), getScale });
 if (!scene.ok) $('nogl').hidden = false;
 // Movement holds while a card or the case file is open (R11.5.1).
-const syncHold = () => world.setHold(inspect.isOpen || casefile.isOpen);
+const syncHold = () => world.setHold(inspect.isOpen || casefile.isOpen || puzzle.isOpen);
 const inspect = createInspect({
   root: $('inspect'), title: $('inspectTitle'), text: $('inspectText'), closeBtn: $('inspectClose'),
   found: $('inspectFound'), actions: $('inspectActions'),
   onAction: (a) => {
     if (a.world === 'hide') { inspect.close(); world.hide(a.spot); return false; }
+    if (a.world === 'puzzle') { inspect.close(); puzzle.open(a.puzzle); return false; }
     return send(a.event, a.payload) ? { state: machine.state, ctx: machine.ctx } : false;
   },
   onOpenChange: () => syncHold(),
 });
+const puzzle = createPuzzle({ send, getCtx: () => machine.ctx, onOpenChange: () => syncHold(), say });
 const casefile = createCaseFile({ send, getCtx: () => machine.ctx, canOpen: () => CASE_OK.has(machine.state), onOpenChange: () => syncHold(), say });
-machine.onCtx(({ event, ctx, before }) => {
+machine.onCtx(({ event, payload, ctx, before }) => {
   if (event !== 'TICK') casefile.render();
   scene.setCtx?.(ctx);
   paintStatus(ctx);
+  lease.paintGates();
+  if (event === 'PUZZLE') (ctx.solved[payload?.id] ? halloweenSfx.clockBack : sfx.thud)();
   if (event === 'HURT') { sfx.snuff(); alert(ctx.lives === 1 ? 'One candle left.' : `A candle goes out. ${ctx.lives} left.`); }
   // the hotel clock: a warning when the front desk is about to close
   const left = CONFIG.hunt.deadline - ctx.elapsed, was = CONFIG.hunt.deadline - before.elapsed;
@@ -285,7 +293,7 @@ machine.subscribe((info) => {
   const fate = FATE[state];
   if (fate) { $('fateTitle').textContent = fate[0]; $('fateLine').textContent = fate[1]; say(`${fate[0]}. ${fate[1]}`); }
   fateCard.classList.toggle('on', Boolean(fate));
-  if (machine.control !== 'free' || state === 'locked') inspect.close();
+  if (machine.control !== 'free' || state === 'locked') { inspect.close(); puzzle.close(); }
   if (state === 'locked') casefile.reset();
   else if (!CASE_OK.has(state)) casefile.close();
   casefile.render();

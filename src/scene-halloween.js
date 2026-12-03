@@ -253,6 +253,12 @@ const SHADOW_TEX = canvasTexture(32, 64, (g) => {
 
 export function addAnomalies(floors) {
   const f3 = floors[3].group, f2 = floors[2].group;
+  // V5 R34 props: the brass lock on the 313 nightstand drawer, the fuse box on the 213 back wall
+  f3.add(box(0.1, 0.08, 0.02, 0, { x: 2.2, y: 0.32, z: 0.56, mat: new THREE.MeshLambertMaterial({ color: 0xd2a64a, emissive: 0x3a2a08 }) }));
+  f2.add(box(0.46, 0.56, 0.12, 0, { x: 6.0, y: 1.0, z: 0.06, mat: L(0x5a6066) }));
+  f2.add(box(0.4, 0.5, 0.02, 0, { x: 6.0, y: 1.03, z: 0.13, mat: L(0x6e757c) }));
+  for (let i = 0; i < 4; i++) f2.add(box(0.05, 0.1, 0.03, 0, { x: 5.88 + i * 0.08, y: 1.25, z: 0.15, mat: L(i === 2 ? 0xa8443c : 0x2a2d30) }));
+  f2.add(box(0.12, 0.04, 0.02, 0, { x: 6.0, y: 1.42, z: 0.15, mat: new THREE.MeshBasicMaterial({ color: 0xffcc55 }) })); // warning label
   // 313 clock: the second hand turns about the middle of the face (which faces into the room, +x)
   const clockHand = new THREE.Group();
   clockHand.position.set(0.072, 1.95, 3.3);

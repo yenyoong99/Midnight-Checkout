@@ -24,12 +24,13 @@ const VIEWPORTS = [
 ];
 
 async function open(vp, extra = {}) {
-  const { keepIntro, ...opts } = extra;
+  // the original story checks run with the Hunt-mode puzzle gates off; the puzzle group turns them on
+  const { keepIntro, puzzles = false, ...opts } = extra;
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, hasTouch: vp.mobile, isMobile: vp.mobile, ...opts });
   const page = await ctx.newPage();
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errors.push(`[${vp.name}] ${m.type()}: ${m.text()}`); });
   page.on('pageerror', (e) => errors.push(`[${vp.name}] pageerror: ${e.message}`));
-  await page.goto(url);
+  await page.goto(puzzles ? url : `${url}${url.includes('?') ? '&' : '?'}puzzles=off`);
   if (keepIntro) await page.waitForSelector('#enterBtn');
   if (!keepIntro) {
     // through the R16 warning, a skipped R28 intro and the title screen
@@ -961,7 +962,68 @@ async function atmo(vp) {
   await ctx.close();
 }
 
-// ONLY=intro|detective|haunt|play|explore|replay|fullscreen|keyboard|reduced|audio|cinematic|hunt|atmo runs one group
+// V5.3 (R34): each floor's exit waits for its puzzle in Hunt mode, solved through the real UI
+async function puzzles(vp) {
+  const { ctx, page } = await open(vp, { puzzles: true });
+  const L = `${vp.name} puzzles`;
+  const W = (fn, arg) => page.evaluate(fn, arg);
+  const tapEl = (sel) => (vp.mobile ? page.tap(sel) : page.click(sel));
+  await W(() => { window.__mc.world.calm = true; });
+  const openCard = async (x, z, id) => { await W(([x, z, id]) => window.__mc.world.clickAt(x, z, id), [x, z, id]); await page.waitForSelector('#inspect:not([hidden])', { timeout: 9000 }); };
+  const action = async (label) => { await page.click(`#inspectActions button:has-text("${label}")`); await page.waitForSelector('#puzzle:not([hidden])'); };
+  await page.click('#lockedBtn'); await until(page, 'ghost', 20000);
+  await tapEl('#swapBtn');
+  await wait(200);
+  check(`${L}: 313 Swap is locked until you have a pen, and says so`, (await state(page)) === 'ghost' && /need a pen/.test(await page.textContent('#gate3')));
+  await openCard(2.2, 0.3, 'phone313');
+  await action('Try the drawer lock');
+  await shot(page, vp, '80-drawer');
+  for (const code of ['1111', '2222', '3333']) { await page.fill('#puzzleCode', code); await page.press('#puzzleCode', 'Enter'); await wait(100); }
+  check(`${L}: three wrong codes bring a hint`, await W(() => !document.getElementById('puzzleHint').hidden));
+  const p0 = await W(() => { const p = window.__mc.world.bodies.player; return [p.x, p.z]; });
+  await page.fill('#puzzleCode', '1202'); await page.press('#puzzleCode', 'Enter'); await wait(200);
+  check(`${L}: 1202 opens the drawer: the pen; typing did not move you`, (await W(() => window.__mc.ctx.items.includes('pen')))
+    && p0.join() === (await W(() => { const p = window.__mc.world.bodies.player; return [p.x, p.z]; })).join());
+  await tapEl('#puzzleClose');
+  check(`${L}: Swap is unlocked`, !(await W(() => document.getElementById('swapBtn').classList.contains('gated'))));
+  await tapEl('#swapBtn'); await until(page, 'lit', 25000);
+  await wait(300);
+  await W(() => document.getElementById('lightsBtn').click());
+  await wait(200);
+  check(`${L}: 213 the lights clause is locked by the fuse box`, (await state(page)) === 'lit' && /fuse box/.test(await page.textContent('#gate2')));
+  await openCard(6.0, 0.3, 'fuse213');
+  await action('Open the fuse box');
+  await page.click('.switch:has-text("A")');
+  await wait(300);
+  check(`${L}: a wrong switch: the ghost sees you, a candle goes out`, (await W(() => window.__mc.ctx.lives)) === 2 && /ghost turns its head/.test(await page.textContent('#puzzleMsg')));
+  await shot(page, vp, '81-fuse');
+  await page.click('.switch:has-text("C")');
+  await wait(200);
+  check(`${L}: circuit C: solved`, await W(() => window.__mc.ctx.solved.fuse213 === true));
+  await tapEl('#puzzleClose');
+  await W(() => document.getElementById('lightsBtn').click());
+  await until(page, 'dark', 20000);
+  await tapEl('#sneakBtn'); await until(page, 'desk', 25000);
+  await wait(300);
+  check(`${L}: lobby Sign out waits for the signature`, await W(() => document.getElementById('signBtn').classList.contains('gated')));
+  await openCard(1.75, 4.4, 'ledger'); await tapEl('#inspectClose'); await wait(200);
+  await openCard(1.75, 4.4, 'ledger');
+  check(`${L}: the second look shows the pressed signature`, /pressed deep into the paper/.test(await page.textContent('#inspectText')));
+  await action('Practise your signature');
+  check(`${L}: the old signature shows as a guide`, (await page.locator('#puzzle .guide').count()) === 1);
+  for (const i of [2, 1, 0, 3, 6, 7, 8, 5, 4]) await page.locator('#puzzle .dot').nth(i).click();
+  await shot(page, vp, '82-signature');
+  await page.click('#puzzle .pattern-row .hot');
+  await wait(200);
+  check(`${L}: the G signature is accepted`, await W(() => window.__mc.ctx.solved.sign1 === true));
+  await tapEl('#puzzleClose');
+  await tapEl('#signBtn');
+  await until(page, 'done', 25000);
+  check(`${L}: checked out after three puzzles`, true);
+  await ctx.close();
+}
+
+// ONLY=intro|detective|haunt|play|explore|replay|fullscreen|keyboard|reduced|audio|cinematic|hunt|atmo|puzzles runs one group
 const only = process.env.ONLY;
 const run = (name) => !only || only === name;
 if (run('intro')) await intro();
@@ -977,6 +1039,7 @@ if (run('audio')) await audio();
 if (run('cinematic')) for (const vp of VIEWPORTS) await cinematic(vp);
 if (run('hunt')) for (const vp of VIEWPORTS) await hunt(vp);
 if (run('atmo')) for (const vp of VIEWPORTS) await atmo(vp);
+if (run('puzzles')) for (const vp of VIEWPORTS) await puzzles(vp);
 console.log(errors.length ? 'CONSOLE ISSUES:\n' + errors.join('\n') : 'No console errors or warnings');
 await browser.close();
 const failed = results.filter((r) => !r.ok).length;

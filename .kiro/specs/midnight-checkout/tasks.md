@@ -89,8 +89,12 @@
 - [x] Depth haze (fog), drifting dust, film grain (Settings toggle, still with reduced motion); alerts for the sounds (R20.2)
 - [x] Browser group `atmo` on three sizes
 
-## V5.3 A puzzle on every floor
-- [ ] R34: 313 combination lock, 213 fuse box, lobby signature; hints; Story mode keeps the lease-only path
+## V5.3 A puzzle on every floor (done)
+- [x] `puzzles.js` (pure): drawer313 (dial, 1202 or 0002, gives the pen, gates SWAP), fuse213 (circuit C, a wrong switch costs a candle, gates LIGHTS_OFF), sign1 (a G on a 3 x 3 grid, guide after reading the ledger twice or finding the registration form, gates SIGN)
+- [x] Machine: `PUZZLE` event (solved / wrong / refused), `solved` and `fails` in ctx, kept by checkpoints, reset by Replay; gates apply in Hunt mode only (`createMachine({ puzzles })`, `?puzzles=off` for checks of the original story)
+- [x] Clues in the room: the drawer's scratched note and the wall clock; the maintenance tag names circuit C; the ledger shows the pressed signature on a second look; a hint after three misses
+- [x] UI: puzzle dialog (digits, switches, dot grid with Clear / Sign) for keyboard, mouse and touch; gated lease buttons stay pressable and explain themselves (lock mark, note under the clauses, `aria-describedby`); fuse box and drawer lock drawn in the rooms
+- [x] Tests: `puzzles.test.js`; browser group `puzzles` (three sizes, solved through the real UI)
 
 ## V5.4 More floors and endings
 - [ ] R35/R36: Roof, 4F Ballroom, B1 Archive, true ending
