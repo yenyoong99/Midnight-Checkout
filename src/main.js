@@ -1,6 +1,7 @@
 import '@fontsource/press-start-2p/400.css';
 import './style.css';
 import { createMachine, PREGAME, CASE_OK, hotelTime } from './machine.js';
+import { t, getLang, setLang, onLang, translatePage, LANGS } from './i18n.js';
 import { CONFIG } from './config.js';
 import { createWorld } from './world/world.js';
 import { createLease } from './lease.js';
@@ -35,7 +36,7 @@ const puzzlesOn = new URLSearchParams(location.search).get('puzzles') !== 'off';
 const prologue = new URLSearchParams(location.search).get('ball') !== 'off';
 const machine = createMachine({ getScale, start: 'warning', puzzles: puzzlesOn, prologue });
 const send = (e, p) => machine.send(e, p);
-const say = (t) => { $('live').textContent = t; };
+const say = (x) => { $('live').textContent = t(x); };
 
 // Input first (the world reads it), then the world: it must hear every state change before the scene draws it.
 const input = createInput({
@@ -111,7 +112,7 @@ machine.onCtx(({ event, payload, ctx, before }) => {
     else if (ctx.dance.progress < before.dance.progress) { sfx.thud(); alert('Wrong tile. The dance starts again.'); }
   }
   if (event === 'PUZZLE') (ctx.solved[payload?.id] ? halloweenSfx.clockBack : sfx.thud)();
-  if (event === 'HURT') { sfx.snuff(); alert(ctx.lives === 1 ? 'One candle left.' : `A candle goes out. ${ctx.lives} left.`); }
+  if (event === 'HURT') { sfx.snuff(); alert(ctx.lives === 1 ? 'One candle left.' : t('A candle goes out. {n} left.', { n: ctx.lives })); }
   // the hotel clock: a warning when the front desk is about to close
   const left = CONFIG.hunt.deadline - ctx.elapsed, was = CONFIG.hunt.deadline - before.elapsed;
   if (event === 'TICK' && left <= CONFIG.hunt.warnAt && was > CONFIG.hunt.warnAt) { sfx.chime(); alert('12:50 AM. The front desk closes at 1:00.'); }
@@ -125,13 +126,13 @@ function paintStatus(ctx) {
   statusEl.hidden = false;
   statusEl.classList.toggle('story', !hunt);
   const fn = FLOOR_NAMES[ctx.floor] ?? ['', ''];
-  floorTag.innerHTML = `<span class="long">${fn[0]}</span><span class="short">${fn[1]}</span>`;
-  floorTag.setAttribute('aria-label', fn[0]);
+  floorTag.innerHTML = `<span class="long">${t(fn[0])}</span><span class="short">${t(fn[1])}</span>`;
+  floorTag.setAttribute('aria-label', t(fn[0]));
   if (!hunt) return;
   if (candlesEl.children.length !== CONFIG.hunt.lives) candlesEl.innerHTML = '<span class="candle"></span>'.repeat(CONFIG.hunt.lives);
   [...candlesEl.children].forEach((c, i) => c.classList.toggle('out', i >= ctx.lives));
-  candlesEl.setAttribute('aria-label', `${ctx.lives} of ${CONFIG.hunt.lives} candles`);
-  clockEl.textContent = hotelTime(ctx.elapsed);
+  candlesEl.setAttribute('aria-label', t('{n} of {all} candles', { n: ctx.lives, all: CONFIG.hunt.lives }));
+  clockEl.textContent = t(hotelTime(ctx.elapsed));
   statusEl.classList.toggle('late', CONFIG.hunt.deadline - ctx.elapsed <= CONFIG.hunt.warnAt);
 }
 const fateCard = $('fateCard');
@@ -162,6 +163,7 @@ const lightBtn = $('lightBtn'), lightMeter = $('lightMeter'), alertEl = $('alert
 lightBtn.addEventListener('click', () => world.toggleFlash());
 let alertTimer = 0, chillTimer = 0;
 function alert(text) {
+  text = t(text);
   alertEl.textContent = text;
   alertEl.classList.add('on');
   say(text);
@@ -230,7 +232,7 @@ function endOfNight(state, ctx) {
   lastReport = { r, fresh };
   if (fresh.length) {
     const names = fresh.map((id) => ACHIEVEMENTS.find((a) => a.id === id).title);
-    setTimeout(() => alert(fresh.length === 1 ? `Achievement: ${names[0]}` : `${fresh.length} new achievements: ${names.join(', ')}`), 1600);
+    setTimeout(() => alert(fresh.length === 1 ? t('Achievement: {name}', { name: names[0] }) : t('{n} new achievements: {names}', { n: fresh.length, names: names.map((x) => t(x)).join(t(', ')) })), 1600);
   }
   paintAchievements();
 }
@@ -239,7 +241,7 @@ function paintAchievements() {
   achievementList(achList, earned);
   const head = document.createElement('p');
   head.className = 'ach-head';
-  head.textContent = `${earned.length} of ${ACHIEVEMENTS.length} earned. They are kept on this device.`;
+  head.textContent = t('{n} of {all} earned. They are kept on this device.', { n: earned.length, all: ACHIEVEMENTS.length });
   achList.before(head);
   $('achPanel').querySelectorAll('.ach-head').forEach((h, i, all) => { if (i < all.length - 1) h.remove(); });
 }
@@ -343,15 +345,15 @@ machine.subscribe((info) => {
   // R30.6: the last card over the whole tower
   if (state === 'done' || state === 'trueDone') {
     const [a, b, c] = outroLines(ctx);
-    outroCard.querySelector('.oc-title').textContent = a;
-    outroCard.querySelector('.oc-date').textContent = b;
-    outroCard.querySelector('.oc-line').textContent = c;
-    say(`${a}. ${b}. ${c}`);
+    outroCard.querySelector('.oc-title').textContent = t(a);
+    outroCard.querySelector('.oc-date').textContent = t(b);
+    outroCard.querySelector('.oc-line').textContent = t(c);
+    say(`${t(a)}. ${t(b)}. ${t(c)}`);
   }
   outroCard.classList.toggle('on', state === 'done' || state === 'trueDone');
   paintStatus(ctx);
   const fate = FATE[state];
-  if (fate) { $('fateTitle').textContent = fate[0]; $('fateLine').textContent = fate[1]; say(`${fate[0]}. ${fate[1]}`); }
+  if (fate) { $('fateTitle').textContent = t(fate[0]); $('fateLine').textContent = t(fate[1]); say(`${t(fate[0])}. ${t(fate[1])}`); }
   fateCard.classList.toggle('on', Boolean(fate));
   endOfNight(state, ctx);
   if (machine.control !== 'free' || state === 'locked') { inspect.close(); puzzle.close(); }
@@ -391,7 +393,7 @@ function loop(now) {
   if (lightBtn.hidden === hasLight) lightBtn.hidden = !hasLight;
   if (hasLight) {
     lightBtn.setAttribute('aria-pressed', String(fl.on));
-    lightBtn.setAttribute('aria-label', `Flashlight ${fl.on ? 'on' : 'off'}, battery ${Math.round(fl.charge * 100)} percent`);
+    lightBtn.setAttribute('aria-label', t(fl.on ? 'Flashlight on, battery {n} percent' : 'Flashlight off, battery {n} percent', { n: Math.round(fl.charge * 100) }));
     lightMeter.style.width = `${Math.round(fl.charge * 100)}%`;
     lightBtn.classList.toggle('low', fl.charge < 0.25);
   }
@@ -406,7 +408,7 @@ function loop(now) {
   const showAct = coarse.matches && Boolean(world.focus) && !blocked;
   if (actBtn.hidden === showAct) actBtn.hidden = !showAct;
   if (showAct) {
-    actBtn.textContent = world.focus.leave ? 'Leave hiding' : `Inspect ${world.focus.name}`;
+    actBtn.textContent = world.focus.leave ? t('Leave hiding') : t('Inspect {name}', { name: world.focus.name });
     actBtn.style.bottom = `${Math.max(12, game.clientHeight - panel.getBoundingClientRect().top + game.getBoundingClientRect().top + 10)}px`;
   }
   requestAnimationFrame(loop);
@@ -427,9 +429,9 @@ initFullscreen({ target: game, btn: $('fsBtn'), say, onChange: () => requestAnim
 const soundBtn = $('soundBtn');
 const motionBtn = $('motionBtn');
 let paintToggles = () => {
-  soundBtn.textContent = isMuted() ? 'Sound off' : 'Sound on';
+  soundBtn.textContent = t(isMuted() ? 'Sound off' : 'Sound on');
   soundBtn.setAttribute('aria-pressed', String(isMuted()));
-  motionBtn.textContent = reduced ? 'Motion off' : 'Motion on';
+  motionBtn.textContent = t(reduced ? 'Motion off' : 'Motion on');
   motionBtn.setAttribute('aria-pressed', String(reduced));
   document.documentElement.classList.toggle('reduced', reduced);
 };
@@ -464,6 +466,11 @@ let pixelIdx = 0;
 try { pixelIdx = Math.max(0, PIXELS.findIndex(([v]) => String(v) === localStorage.getItem('mc-pixel'))); } catch { /* storage blocked */ }
 if (pixelIdx) scene.setPixel?.(PIXELS[pixelIdx][0]);
 const screenSettings = {
+  // language: switch on the title screen; the page's own text is re-translated at once
+  lang: {
+    label: () => LANGS[getLang()],
+    toggle: () => setLang(getLang() === 'zh' ? 'en' : 'zh'),
+  },
   sound: { get: () => !isMuted(), toggle: toggleSound },
   grain: {
     get: () => grain,
@@ -501,6 +508,8 @@ const pauseMenu = createPause({
 });
 const paintAll = paintToggles;
 paintToggles = () => { paintAll(); screens.repaint(); pauseMenu.repaint(); };
+onLang(() => { translatePage(document.body); paintToggles(); paintAchievements(); paintStatus(machine.ctx); });
+setLang(getLang()); // sets <html lang> and translates the page for a saved choice
 paintToggles();
 paintAchievements();
 screens.update({ state: machine.state, ctx: machine.ctx });

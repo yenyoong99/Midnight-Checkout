@@ -52,6 +52,8 @@ You can play the whole story from the lease alone, or by walking: walking into t
 
 **The true ending.** Signing out is one ending: you leave, and the ghost keeps Room 313. There is another. The night porter's diary in the lobby (find it with the cat, open it with the code the clues give you) holds a key to a hatch in the lobby floor. Below is the B1 Archive, the boiler room, and in a filing cabinet the original 1987 lease of Room 313. Burn it.
 
+**中文.** Settings on the title screen switches the whole game to Chinese (Simplified), and back.
+
 **Night report and achievements.** Every ending has a **Report**: your time, candles lost, evidence, insights and puzzles. Ten achievements, kept on your device and listed on the title screen, ask for different nights: no candle lost, out before 12:30, every piece of evidence, every insight, the true ending, and more.
 
 **Replay** resets everything at any time. Keyboard: Tab and Enter or Space; focus moves to the next action by itself. **Sound** mutes. **Motion** turns reduced motion on or off (the scare becomes a still face, floor changes skip the black fade). **Fullscreen** keeps your progress. On phones the lease is a bottom drawer.
@@ -95,6 +97,7 @@ src/audio-mood.js   music and ambience per state, tension layers, sound placemen
 src/anomalies.js    mirror, clock, wall writing, shadows, strangeness, outro card, light failures, figures (pure)
 src/puzzles.js      the floor puzzles and their gates (pure)
 src/report.js       night report and achievements (pure)
+src/i18n.js         language switch and t(); src/i18n-zh.js holds the Chinese
 src/ui/report.js    report dialog, achievements list
 src/ui/puzzle.js    puzzle dialog: dial, switches, signature grid
 src/ui/pause.js     pause menu

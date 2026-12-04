@@ -9,6 +9,7 @@ import { DECOR } from './world/layout.js';
 import { addHalloween, addAnomalies, makeCat } from './scene-halloween.js';
 import { clockMode, mirrorFrame, scrawlShown, shadowFloor, shadowAt, SHADOW_PATHS, blackout, figureWindow, FIGURE_SPOTS } from './anomalies.js';
 import { createIntro } from './scene-intro.js';
+import { t } from './i18n.js';
 import { makeFloater, makeWatcher, makeMimic, makeDancer, makeBeam, makeNote } from './scene-ghosts.js';
 import { FALSE_NOTE } from './world/layout.js';
 
@@ -177,7 +178,7 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
   function applyBadges(ctx) {
     for (const k of [PLAYER, GHOST]) {
       const role = ctx.tenant === k ? 'tenant' : 'landlord';
-      badges[k].textContent = role.toUpperCase();
+      badges[k].textContent = t(role.toUpperCase());
       badges[k].classList.toggle('tenant', role === 'tenant');
       badges[k].classList.toggle('landlord', role === 'landlord');
     }

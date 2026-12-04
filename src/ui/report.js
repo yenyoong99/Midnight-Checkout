@@ -1,5 +1,6 @@
 // The night report dialog and the achievements list (title screen). UI only.
 import { ACHIEVEMENTS } from '../report.js';
+import { t } from '../i18n.js';
 
 export function achievementList(ul, earned, fresh = []) {
   ul.replaceChildren(...ACHIEVEMENTS.map((a) => {
@@ -7,8 +8,8 @@ export function achievementList(ul, earned, fresh = []) {
     const got = earned.includes(a.id);
     li.className = `${got ? 'got' : 'locked'}${fresh.includes(a.id) ? ' fresh' : ''}`;
     li.innerHTML = `<span class="ach-mark" aria-hidden="true">${got ? '★' : '☆'}</span><span><b></b><br><small></small></span>`;
-    li.querySelector('b').textContent = got ? a.title : `${a.title} (locked)`;
-    li.querySelector('small').textContent = a.text + (fresh.includes(a.id) ? ' New tonight.' : '');
+    li.querySelector('b').textContent = got ? t(a.title) : t('{title} (locked)', { title: a.title });
+    li.querySelector('small').textContent = t(a.text) + (fresh.includes(a.id) ? ` ${t('New tonight.')}` : '');
     return li;
   }));
 }
@@ -17,11 +18,11 @@ export function createReport({ root, onReplay, onOpenChange = () => {} }) {
   const $ = (id) => document.getElementById(id);
   let returnFocus = null;
   function show(report, earned, fresh) {
-    $('reportEnding').textContent = `${report.ending.title}. ${report.ending.line}`;
+    $('reportEnding').textContent = `${t(report.ending.title)}. ${t(report.ending.line)}`;
     $('reportRows').replaceChildren(...report.rows.map(([k, v]) => {
       const tr = document.createElement('tr');
       tr.innerHTML = '<th scope="row"></th><td></td>';
-      tr.firstChild.textContent = k; tr.lastChild.textContent = v;
+      tr.firstChild.textContent = t(k); tr.lastChild.textContent = t(v);
       return tr;
     }));
     $('reportCount').textContent = `${earned.length} / ${ACHIEVEMENTS.length}`;

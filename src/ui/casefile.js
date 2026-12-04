@@ -1,6 +1,7 @@
 // Case file (R12): Items, Evidence (compare to combine), Notes, Lease history. UI only: it reads ctx and sends
 // COMBINE / CODE to the machine; nothing here changes story state directly.
 import { EVIDENCE, ITEMS, iconPalette, combine, notebook } from '../clues.js';
+import { t } from '../i18n.js';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const TABS = ['Items', 'Evidence', 'Notes', 'Lease'];
@@ -34,7 +35,7 @@ export function createCaseFile({ send, getCtx, canOpen, onOpenChange = () => {},
 
   function renderItems(c) {
     const pane = el.panes.Items;
-    if (!c.items.length) { pane.innerHTML = '<p class="empty">Nothing yet. Look at things twice: some of them hide more.</p>'; return; }
+    if (!c.items.length) { pane.innerHTML = `<p class="empty">${esc(t('Nothing yet. Look at things twice: some of them hide more.'))}</p>`; return; }
     pane.innerHTML = '<ul class="item-grid"></ul><div class="item-detail" id="itemDetail"></div>';
     const grid = pane.querySelector('.item-grid');
     for (const id of c.items) {
@@ -44,7 +45,7 @@ export function createCaseFile({ send, getCtx, canOpen, onOpenChange = () => {},
       b.type = 'button';
       b.className = 'item';
       b.setAttribute('aria-pressed', String(itemOpen === id));
-      b.append(iconCanvas(it.icon), Object.assign(document.createElement('span'), { textContent: it.name }));
+      b.append(iconCanvas(it.icon), Object.assign(document.createElement('span'), { textContent: t(it.name) }));
       b.addEventListener('click', () => { itemOpen = itemOpen === id ? null : id; message = ''; render(); });
       li.append(b);
       grid.append(li);
@@ -53,15 +54,15 @@ export function createCaseFile({ send, getCtx, canOpen, onOpenChange = () => {},
     if (!itemOpen || !c.items.includes(itemOpen)) return;
     const it = ITEMS[itemOpen];
     const opened = c.opened[itemOpen];
-    det.innerHTML = `<h3>${esc(it.name)}</h3><p>${esc(opened ? it.textOpen : it.text)}</p>`;
+    det.innerHTML = `<h3>${esc(t(it.name))}</h3><p>${esc(t(opened ? it.textOpen : it.text))}</p>`;
     if (it.use) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'menu-btn';
-      b.textContent = it.use;
+      b.textContent = t(it.use);
       b.addEventListener('click', () => {
         const id = itemOpen;
-        message = send('USE', { item: id }) ? 'Done. The flashlight is full again.' : 'You need the flashlight for that.';
+        message = send('USE', { item: id }) ? t('Done. The flashlight is full again.') : t('You need the flashlight for that.');
         if (!getCtx().items.includes(id)) itemOpen = null;
         render();
         say(message);
@@ -71,12 +72,12 @@ export function createCaseFile({ send, getCtx, canOpen, onOpenChange = () => {},
     if (it.code && !opened) {
       const form = document.createElement('form');
       form.className = 'code-form';
-      form.innerHTML = '<label for="codeInput">Dial code</label><input id="codeInput" inputmode="numeric" maxlength="4" autocomplete="off" pattern="[0-9]*" size="5"><button class="menu-btn" type="submit">Try</button>';
+      form.innerHTML = `<label for="codeInput">${esc(t('Dial code'))}</label><input id="codeInput" inputmode="numeric" maxlength="4" autocomplete="off" pattern="[0-9]*" size="5"><button class="menu-btn" type="submit">${esc(t('Try'))}</button>`;
       form.addEventListener('submit', (e) => {
         e.preventDefault();
         const code = form.querySelector('input').value.trim();
-        if (send('CODE', { item: itemOpen, code })) { message = 'The dial clicks round and the diary falls open. New page in your notebook.'; }
-        else message = 'The dial will not turn.';
+        if (send('CODE', { item: itemOpen, code })) { message = t('The dial clicks round and the diary falls open. New page in your notebook.'); }
+        else message = t('The dial will not turn.');
         render();
         say(message);
       });
@@ -87,20 +88,20 @@ export function createCaseFile({ send, getCtx, canOpen, onOpenChange = () => {},
 
   function renderEvidence(c, nb) {
     const pane = el.panes.Evidence;
-    if (!nb.evidence.length) { pane.innerHTML = '<p class="empty">No evidence yet.</p>'; return; }
+    if (!nb.evidence.length) { pane.innerHTML = `<p class="empty">${esc(t('No evidence yet.'))}</p>`; return; }
     const cards = nb.evidence.map((e) => `
       <li class="card ${selected.has(e.id) ? 'sel' : ''}">
         <label><input type="checkbox" data-id="${e.id}" ${selected.has(e.id) ? 'checked' : ''}>
-        <span class="ev-title">${esc(e.title)}</span>${e.date ? `<span class="ev-date">${esc(e.date)}</span>` : ''}</label>
-        <p>${esc(e.text)}</p>
+        <span class="ev-title">${esc(t(e.title))}</span>${e.date ? `<span class="ev-date">${esc(t(e.date))}</span>` : ''}</label>
+        <p>${esc(t(e.text))}</p>
       </li>`).join('');
-    const insights = nb.insights.map((i) => `<li class="insight ${i.kind === 'contradiction' ? 'contra' : ''}"><strong>${esc(i.title)}</strong><p>${esc(i.text)}</p></li>`).join('');
+    const insights = nb.insights.map((i) => `<li class="insight ${i.kind === 'contradiction' ? 'contra' : ''}"><strong>${esc(t(i.title))}</strong><p>${esc(t(i.text))}</p></li>`).join('');
     pane.innerHTML = `
-      <p class="hint-line">Tick two or three pieces that belong together, then compare them.</p>
+      <p class="hint-line">${esc(t('Tick two or three pieces that belong together, then compare them.'))}</p>
       <ul class="cards">${cards}</ul>
-      <div class="compare"><button class="menu-btn" id="compareBtn" type="button" ${selected.size >= 2 ? '' : 'disabled'}>Compare ${selected.size || ''}</button>
+      <div class="compare"><button class="menu-btn" id="compareBtn" type="button" ${selected.size >= 2 ? '' : 'disabled'}>${esc(t('Compare'))} ${selected.size || ''}</button>
       <span class="compare-msg" role="status">${esc(message)}</span></div>
-      ${insights ? `<h3>Insights</h3><ul class="insights">${insights}</ul>` : ''}`;
+      ${insights ? `<h3>${esc(t('Insights'))}</h3><ul class="insights">${insights}</ul>` : ''}`;
     pane.querySelectorAll('input[type=checkbox]').forEach((box) => box.addEventListener('change', () => {
       if (box.checked) selected.add(box.dataset.id); else selected.delete(box.dataset.id);
       message = '';
@@ -110,8 +111,8 @@ export function createCaseFile({ send, getCtx, canOpen, onOpenChange = () => {},
     pane.querySelector('#compareBtn').addEventListener('click', () => {
       const ids = [...selected];
       const hit = combine(ids);
-      if (send('COMBINE', { ids })) { message = `New insight: ${hit.title}.`; selected = new Set(); }
-      else message = hit && getCtx().insights.includes(hit.id) ? 'You already worked that out.' : 'These do not fit together.';
+      if (send('COMBINE', { ids })) { message = t('New insight: {title}.', { title: hit.title }); selected = new Set(); }
+      else message = hit && getCtx().insights.includes(hit.id) ? t('You already worked that out.') : t('These do not fit together.');
       render();
       say(message);
       el.panes.Evidence.querySelector('#compareBtn')?.focus();
@@ -119,22 +120,22 @@ export function createCaseFile({ send, getCtx, canOpen, onOpenChange = () => {},
   }
 
   function list(title, items, empty) {
-    return `<h3>${esc(title)}</h3>${items.length ? `<ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul>` : `<p class="empty">${esc(empty)}</p>`}`;
+    return `<h3>${esc(t(title))}</h3>${items.length ? `<ul>${items.map((x) => `<li>${x}</li>`).join('')}</ul>` : `<p class="empty">${esc(t(empty))}</p>`}`;
   }
   function renderNotes(nb) {
     el.panes.Notes.innerHTML = [
-      list('Questions', nb.questions.map((q) => `${q.answered ? '<span class="tick" aria-label="answered">✓</span> ' : ''}${esc(q.text)}`), ''),
-      list('Important dates', nb.dates.map(esc), 'None yet.'),
-      list('People', nb.identities.map(esc), ''),
-      list('Ghost sightings', nb.sightings.map(esc), 'None yet.'),
-      list('Observations', nb.observations.map(esc), 'None yet.'),
+      list('Questions', nb.questions.map((q) => `${q.answered ? `<span class="tick" aria-label="${esc(t('answered'))}">✓</span> ` : ''}${esc(t(q.text))}`), ''),
+      list('Important dates', nb.dates.map((x) => esc(t(x))), 'None yet.'),
+      list('People', nb.identities.map((x) => esc(t(x))), ''),
+      list('Ghost sightings', nb.sightings.map((x) => esc(t(x))), 'None yet.'),
+      list('Observations', nb.observations.map((x) => esc(t(x))), 'None yet.'),
     ].join('');
   }
   function renderLease(nb) {
-    const FLOOR = { 3: 'Room 313', 2: 'Room 213', 1: 'Lobby' };
+    const FLOOR = { 4: '4F Ballroom', 3: 'Room 313', 2: 'Room 213', 1: 'Lobby', 0: 'B1 Archive' };
     el.panes.Lease.innerHTML = nb.history.length
-      ? `<ol class="history">${nb.history.map((h) => `<li class="${h.who}"><span class="who">${h.who === 'ghost' ? 'Ghost' : 'Guest'} · ${FLOOR[h.floor]}</span> ${esc(h.text)}</li>`).join('')}</ol>`
-      : '<p class="empty">No edits yet.</p>';
+      ? `<ol class="history">${nb.history.map((h) => `<li class="${h.who}"><span class="who">${esc(t(h.who === 'ghost' ? 'Ghost' : 'Guest'))} · ${esc(t(FLOOR[h.floor] ?? ''))}</span> ${esc(t(h.text))}</li>`).join('')}</ol>`
+      : `<p class="empty">${esc(t('No edits yet.'))}</p>`;
   }
 
   function counts(c) {

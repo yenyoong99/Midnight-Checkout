@@ -24,6 +24,7 @@ inclusion: always
 - Ghost AI lives in `src/ai/` (state machines, senses, ghost types). Extra ghosts must never collide, never act during story beats, never hurt during a beat or a grace period, and always give up a chase; only the Rulekeeper touches story rules.
 - Rules live in `src/rules.js` with tests: `blocksActor` (door blocks the TENANT) and `ghostSees` (the ghost stops guests it can see: Room 213, lights ON, clear line of sight, within range).
 - Ink colours: player writes in blue, ghost writes in dark red, system rulings in black italic, stamp in red pixel font.
+- Every player-facing sentence is written in English in the code and shown through `t()` (`src/i18n.js`); add its Chinese to `src/i18n-zh.js` (the i18n test lists anything missing).
 - Body text uses a readable font. The pixel font is for titles, the stamp, role badges and key caps only.
 - No full-screen flashes: light, fade and vignette changes ramp over at least 300 ms. Support mute, reduced motion, keyboard and touch.
 - Palette: bg #151319, paper #E8D6B2, ink #28201E, cold #A8DBE8, plus the Halloween five: midnight blue #1C2340, dark purple #382E3B (wall), pumpkin orange #E0782E, muted blood red #A8443C (stamp), candle gold #FFB868 (lamp).

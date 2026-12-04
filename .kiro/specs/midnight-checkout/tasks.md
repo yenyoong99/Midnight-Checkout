@@ -128,3 +128,10 @@
 - [x] Night report at every ending (Report button by Replay): ending, hotel time, candles lost, times sent back, evidence, insights, puzzles
 - [x] Ten achievements (`report.js`, pure): Checked out, The lease is ash, Permanent guest, The last dance, Not a hair out of place, Early checkout, Case closed, Every scrap, Friend of the cat, Bedtime story; kept on the device; announced when earned; listed on the title screen
 - [x] Tests: `report.test.js` plays a complete night that finds every piece of evidence and every insight, and shows every achievement can be earned; browser group `report`
+
+## V5.6 Chinese interface (done)
+- [x] `i18n.js`: English or 中文 (Settings on the title screen, kept on the device); every sentence goes through `t()` when shown, keyed by its English text, so story state stays in one language and anything missing falls back to English; `{placeholders}` for numbers and names
+- [x] `i18n-zh.js`: about 560 sentences (objects in every state, clues, insights, questions, notebook, lease and ledger, alerts, puzzles, report, achievements, menus, the static page); glossary: Guest 客人, Ghost 鬼魂, TENANT 租客, LANDLORD 房东, lease 租约, ledger 住客登记簿
+- [x] Static page text and aria labels translated in place; Chinese fonts fall back from the pixel font to a system Chinese sans (PingFang, Noto Sans SC, Microsoft YaHei), sized up in the pixel slots
+- [x] Tests: `i18n.test.js` collects every player-facing sentence (`test/i18n-keys.js`: t() literals, alerts, story records, all data across states, index.html) and fails on any missing translation or placeholder mismatch; browser group `i18n`
+- [ ] A Chinese pixel font (the pixel look is English-only for now)

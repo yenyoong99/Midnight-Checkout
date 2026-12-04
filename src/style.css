@@ -2,8 +2,9 @@
   --bg: #151319; --wall: #382e3b; --paper: #e8d6b2; --ink: #28201e; --cold: #a8dbe8; --stamp: #a8443c; --amber: #ffb868;
   /* Halloween Night (R26.3): midnight blue, dark purple (--wall), pumpkin orange, muted blood red (--stamp), candle gold (--amber) */
   --midnight: #1c2340; --pumpkin: #e0782e;
-  --pixel: "Press Start 2P", "Courier New", ui-monospace, monospace;
-  --body: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  /* the pixel font has no Chinese glyphs: the browser falls back to a Chinese sans for them */
+  --pixel: "Press Start 2P", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", "Source Han Sans SC", "Courier New", ui-monospace, monospace;
+  --body: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", "Songti SC", "Noto Serif SC", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", "Source Han Sans SC", serif;
   --hand: "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive;
   --gap: clamp(10px, 1.8vw, 26px);
 }
@@ -35,8 +36,8 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
   text-align: center; pointer-events: none; opacity: 0; transition: opacity 1.6s ease 0.8s; text-shadow: 0 2px 0 #000, 0 0 12px #000; }
 .outro-card.on { opacity: 1; }
 .outro-card p { margin: 0; }
-.oc-title { font-family: "Press Start 2P", monospace; font-size: 16px; color: #ffb868; letter-spacing: 1px; }
-.oc-date { font-family: "Press Start 2P", monospace; font-size: 11px; color: #e0782e; margin-top: 8px !important; }
+.oc-title { font-family: var(--pixel); font-size: 16px; color: #ffb868; letter-spacing: 1px; }
+.oc-date { font-family: var(--pixel); font-size: 11px; color: #e0782e; margin-top: 8px !important; }
 .oc-line { font-size: 15px; color: #e8d6b2; margin-top: 8px !important; line-height: 1.4; }
 .reduced .outro-card { transition-duration: 0.4s; transition-delay: 0s; }
 /* V5 Hunt mode: candles and the hotel clock, top centre (second row on phones) */
@@ -49,7 +50,7 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
   box-shadow: 0 0 6px #ffb868; transition: opacity 0.6s ease; }
 .candle.out { background: #6b6170; }
 .candle.out::before { opacity: 0; }
-.hotel-clock { font-family: "Press Start 2P", monospace; font-size: 11px; color: #e8d6b2; letter-spacing: 1px; transition: color 0.8s ease; }
+.hotel-clock { font-family: var(--pixel); font-size: 11px; color: #e8d6b2; letter-spacing: 1px; transition: color 0.8s ease; }
 .status.late .hotel-clock { color: #e0604f; }
 .game[data-pregame="1"] .status { display: none; }
 .game[data-state="done"] .status, .game[data-state="outro"] .status, .game[data-state="leaving"] .status, .game[data-state="burning"] .status, .game[data-state="trueOutro"] .status, .game[data-state="trueDone"] .status { opacity: 0; transition: opacity 0.6s ease; }
@@ -531,3 +532,16 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
 .ach-list small { color: #e8d6b2b3; }
 .ach-panel { max-height: min(50vh, 22rem); overflow: auto; }
 .ach-head { margin: 0 0 8px !important; font-style: italic; color: #e8d6b2b3; }
+
+/* Chinese: pixel titles fall back to a sans; give them a little more weight and no letter spacing; ruled text a little larger */
+:lang(zh-Hans) .game-title, :lang(zh-Hans) .oc-title, :lang(zh-Hans) .pause-title, :lang(zh-Hans) .card-title { letter-spacing: 0; font-weight: 700; }
+:lang(zh-Hans) .lease-title, :lang(zh-Hans) .inspect-title, :lang(zh-Hans) .badge { letter-spacing: 0; font-weight: 700; }
+/* Chinese in the pixel-font slots: the fallback sans needs about 1.4x the pixel size to read the same */
+:lang(zh-Hans) .lease-title { font-size: clamp(13px, 1.3vw, 16px); }
+:lang(zh-Hans) .inspect-title, :lang(zh-Hans) .case-title, :lang(zh-Hans) .screen-kicker, :lang(zh-Hans) .report-sub { font-size: 15px; }
+:lang(zh-Hans) .floor-tag, :lang(zh-Hans) .oc-date { font-size: 14px; }
+:lang(zh-Hans) .game-sub { font-size: clamp(13px, 1.8vw, 17px); letter-spacing: 0.3em; }
+:lang(zh-Hans) .card-date { font-size: clamp(14px, 2.2vw, 20px); }
+:lang(zh-Hans) .badge { font-size: 13px; }
+:lang(zh-Hans) .dance-steps { font-size: 13px; }
+:lang(zh-Hans) .stamp { letter-spacing: 0.2em; }

@@ -1217,7 +1217,47 @@ async function report(vp) {
   await ctx.close();
 }
 
-// ONLY=intro|detective|haunt|play|explore|replay|fullscreen|keyboard|reduced|audio|cinematic|hunt|atmo|puzzles|ballroom|archive|polish|report runs one group
+// Chinese interface: switch on the title screen, the whole game reads in Chinese, and back
+async function i18n(vp) {
+  const { ctx, page } = await open(vp, { keepIntro: true, ball: true, puzzles: true });
+  const L = `${vp.name} i18n`;
+  const W = (fn, arg) => page.evaluate(fn, arg);
+  await page.click('#enterBtn'); await page.click('#skipBtn');
+  await page.click('#settingsBtn');
+  await page.click('#setLang');
+  await wait(200);
+  const r = await W(() => ({ lang: document.documentElement.lang, btn: document.getElementById('setLang').textContent, title: document.getElementById('gameTitle').textContent, ng: document.getElementById('newGameBtn').textContent, mode: document.getElementById('setMode').textContent }));
+  check(`${L}: the title screen switches to Chinese`, r.lang === 'zh-Hans' && r.btn === '中文' && r.title === '午夜退房' && r.ng === '新游戏' && r.mode === '猎杀', JSON.stringify(r));
+  await shot(page, vp, 'b0-zh-title');
+  await page.click('#settingsBtn');
+  await page.click('#newGameBtn');
+  await page.waitForSelector('#leaveBallBtn');
+  await W(() => { window.__mc.world.calm = true; });
+  await wait(600);
+  const g = await W(() => ({ lease: document.getElementById('leaseTitle').textContent, leave: document.getElementById('leaveBallBtn').textContent, floor: document.getElementById('floorTag').getAttribute('aria-label'), sound: document.getElementById('soundBtn').textContent }));
+  check(`${L}: in play: lease, buttons and the floor read in Chinese`, g.lease === '4F 宴会厅 · 舞会卡'.replace('4F ', '4 楼') && g.leave === '离开舞会' && g.floor === '4 楼宴会厅' && /声音/.test(g.sound), JSON.stringify(g));
+  await W(() => window.__mc.world.clickAt(0.6, 0.6, 'gramophone'));
+  await page.waitForSelector('#inspect:not([hidden])', { timeout: 9000 });
+  const c = await W(() => ({ title: document.getElementById('inspectTitle').textContent, text: document.getElementById('inspectText').textContent }));
+  check(`${L}: the inspection card is in Chinese`, c.title === '留声机' && /华尔兹/.test(c.text) && /D2、C2、C3、B3、A3/.test(c.text), JSON.stringify(c));
+  await shot(page, vp, 'b1-zh-card');
+  await (vp.mobile ? page.tap('#inspectClose') : page.click('#inspectClose'));
+  await (vp.mobile ? page.tap('#notesBtn') : page.click('#notesBtn'));
+  await wait(200);
+  const n = await W(() => document.getElementById('casePanel').textContent);
+  check(`${L}: the case file is in Chinese`, /勾选两三条相关的证据/.test(n) || /还没有证据/.test(n), n.slice(0, 120));
+  await shot(page, vp, 'b2-zh-casefile');
+  await page.keyboard.press('Escape');
+  await W(() => window.__mc.send('QUIT'));
+  await until(page, 'title', 3000);
+  await page.click('#settingsBtn');
+  await page.click('#setLang');
+  await wait(200);
+  check(`${L}: and back to English`, await W(() => document.getElementById('gameTitle').textContent === 'MIDNIGHT CHECKOUT' && document.documentElement.lang === 'en'));
+  await ctx.close();
+}
+
+// ONLY=intro|detective|haunt|play|explore|replay|fullscreen|keyboard|reduced|audio|cinematic|hunt|atmo|puzzles|ballroom|archive|polish|report|i18n runs one group
 const only = process.env.ONLY;
 const run = (name) => !only || only === name;
 if (run('intro')) await intro();
@@ -1238,6 +1278,7 @@ if (run('ballroom')) for (const vp of VIEWPORTS) await ballroom(vp);
 if (run('archive')) for (const vp of VIEWPORTS) await archive(vp);
 if (run('polish')) for (const vp of VIEWPORTS) await polish(vp);
 if (run('report')) for (const vp of VIEWPORTS) await report(vp);
+if (run('i18n')) for (const vp of VIEWPORTS) await i18n(vp);
 console.log(errors.length ? 'CONSOLE ISSUES:\n' + errors.join('\n') : 'No console errors or warnings');
 await browser.close();
 const failed = results.filter((r) => !r.ok).length;

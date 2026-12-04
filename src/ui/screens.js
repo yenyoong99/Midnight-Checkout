@@ -1,6 +1,7 @@
 // Screens before play (R16, R28): horror warning, intro captions and title card, title menu with Settings and Credits.
 // UI only: buttons send machine events; main.js passes the settings it owns.
 import { PREGAME } from '../machine.js';
+import { t } from '../i18n.js';
 
 const CAPTIONS = {
   introMoon: 'Some places never let their guests leave.',
@@ -15,7 +16,7 @@ export function createScreens({ send, onEnter, settings }) {
     caption: $('introCaption'), card: $('introCard'), live: $('live'),
     enter: $('enterBtn'), skip: $('skipBtn'), newGame: $('newGameBtn'),
     settingsBtn: $('settingsBtn'), creditsBtn: $('creditsBtn'), settings: $('settingsPanel'), credits: $('creditsPanel'), achBtn: $('achBtn'), ach: $('achPanel'),
-    sound: $('setSound'), motion: $('setMotion'), pixel: $('setPixel'), mode: $('setMode'), modeNote: $('modeNote'), grain: $('setGrain'),
+    sound: $('setSound'), motion: $('setMotion'), pixel: $('setPixel'), mode: $('setMode'), modeNote: $('modeNote'), grain: $('setGrain'), lang: $('setLang'),
   };
   let shown = null;
 
@@ -24,6 +25,7 @@ export function createScreens({ send, onEnter, settings }) {
   el.newGame.addEventListener('click', () => send('NEW_GAME', { mode: settings.mode.get() }));
   el.mode.addEventListener('click', () => { settings.mode.toggle(); repaint(); });
   el.grain.addEventListener('click', () => { settings.grain.toggle(); repaint(); });
+  el.lang.addEventListener('click', () => { settings.lang.toggle(); repaint(); });
   // Settings, Achievements and Credits: one panel open at a time
   const PANELS = [[el.settingsBtn, el.settings], [el.achBtn, el.ach], [el.creditsBtn, el.credits]];
   for (const [btn, node] of PANELS) {
@@ -42,9 +44,9 @@ export function createScreens({ send, onEnter, settings }) {
   for (const [k, label] of Object.entries(VOL_LABELS)) {
     const row = document.createElement('label');
     row.className = 'setting vol';
-    row.innerHTML = `<span>${label}</span><input type="range" min="0" max="100" step="5" id="vol-${k}">`;
+    row.innerHTML = `<span>${t(label)}</span><input type="range" min="0" max="100" step="5" id="vol-${k}">`;
     const input = row.querySelector('input');
-    input.addEventListener('input', () => { settings.volume.set(k, input.value / 100); input.setAttribute('aria-valuetext', `${input.value} percent`); });
+    input.addEventListener('input', () => { settings.volume.set(k, input.value / 100); input.setAttribute('aria-valuetext', t('{n} percent', { n: input.value })); });
     sliders[k] = input;
     volBox?.append(row);
   }
@@ -53,23 +55,24 @@ export function createScreens({ send, onEnter, settings }) {
 
   function repaint() {
     const on = settings.sound.get();
-    el.sound.textContent = on ? 'On' : 'Off';
+    el.sound.textContent = t(on ? 'On' : 'Off');
     el.sound.setAttribute('aria-pressed', String(on));
     const rm = settings.motion.get();
-    el.motion.textContent = rm ? 'On' : 'Off';
+    el.motion.textContent = t(rm ? 'On' : 'Off');
     el.motion.setAttribute('aria-pressed', String(rm));
-    el.pixel.textContent = settings.pixel.label();
-    el.grain.textContent = settings.grain.get() ? 'On' : 'Off';
+    el.pixel.textContent = t(settings.pixel.label());
+    el.grain.textContent = t(settings.grain.get() ? 'On' : 'Off');
+    el.lang.textContent = settings.lang.label();
     el.grain.setAttribute('aria-pressed', String(settings.grain.get()));
     const hunt = settings.mode.get() === 'hunt';
-    el.mode.textContent = hunt ? 'Hunt' : 'Story';
-    el.modeNote.textContent = hunt
+    el.mode.textContent = t(hunt ? 'Hunt' : 'Story');
+    el.modeNote.textContent = t(hunt
       ? 'Three candles. A ghost that reaches you puts one out; lose all three and the hotel sends you back to the start of the floor. The front desk closes at 1:00 AM.'
-      : 'No candles, no clock, no wandering ghosts. Just the story and the clues.';
+      : 'No candles, no clock, no wandering ghosts. Just the story and the clues.');
     const v = settings.volume.get();
     for (const [k, input] of Object.entries(sliders)) {
       input.value = String(Math.round(v[k] * 100));
-      input.setAttribute('aria-valuetext', `${input.value} percent`);
+      input.setAttribute('aria-valuetext', t('{n} percent', { n: input.value }));
       input.disabled = !on;
     }
   }
@@ -77,10 +80,10 @@ export function createScreens({ send, onEnter, settings }) {
   function caption(text) {
     el.caption.classList.remove('on');
     if (!text) return;
-    el.caption.textContent = text;
+    el.caption.textContent = t(text);
     void el.caption.offsetWidth;
     el.caption.classList.add('on');
-    el.live.textContent = text;
+    el.live.textContent = t(text);
   }
 
   function update({ state }) {
@@ -95,14 +98,14 @@ export function createScreens({ send, onEnter, settings }) {
       if (screen === 'title') {
         el.settings.hidden = el.credits.hidden = el.ach.hidden = true;
         el.newGame.focus({ preventScroll: true });
-        el.live.textContent = 'Midnight Checkout. The hotel remembers. New Game, Settings, Achievements, Credits.';
+        el.live.textContent = t('Midnight Checkout. The hotel remembers. New Game, Settings, Achievements, Credits.');
       }
       shown = screen;
     }
     if (screen === 'intro') {
       caption(CAPTIONS[state] ?? '');
       el.card.classList.toggle('on', state === 'introTitle');
-      if (state === 'introTitle') el.live.textContent = 'Hotel Midnight. October 31, 1987.';
+      if (state === 'introTitle') el.live.textContent = t('Hotel Midnight. October 31, 1987.');
     } else {
       el.caption.classList.remove('on');
       el.card.classList.remove('on');

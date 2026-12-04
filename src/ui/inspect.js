@@ -1,15 +1,16 @@
 // Inspection card and the "E · Object" prompt. UI only: the machine records the inspection, the world decides what is in reach.
 import { OBJECT_BY_ID, describe, actionsFor } from '../world/objects.js';
 import { EVIDENCE, ITEMS } from '../clues.js';
+import { t } from '../i18n.js';
 
 // what an inspection added, as one readable line (R12.2: new evidence is added automatically)
 export function foundLine(before, after) {
-  const ev = after.evidence.filter((e) => !before.evidence.includes(e)).map((e) => EVIDENCE[e].title);
-  const it = after.items.filter((i) => !before.items.includes(i)).map((i) => ITEMS[i].name);
+  const ev = after.evidence.filter((e) => !before.evidence.includes(e)).map((e) => t(EVIDENCE[e].title));
+  const it = after.items.filter((i) => !before.items.includes(i)).map((i) => t(ITEMS[i].name));
   const parts = [];
-  if (ev.length) parts.push(`Notebook: ${ev.join(', ')}`);
-  if (it.length) parts.push(`Items: ${it.join(', ')}`);
-  return parts.length ? `Added to your case file. ${parts.join('. ')}.` : '';
+  if (ev.length) parts.push(t('Notebook: {list}', { list: ev.join(t(', ')) }));
+  if (it.length) parts.push(t('Items: {list}', { list: it.join(t(', ')) }));
+  return parts.length ? t('Added to your case file. {parts}.', { parts: parts.join(t('. ')) }) : '';
 }
 
 export function createInspect({ root, title, text, closeBtn, found, actions, onAction = () => false, onOpenChange = () => {} }) {
@@ -25,19 +26,19 @@ export function createInspect({ root, title, text, closeBtn, found, actions, onA
     returnFocus = null;
   }
   function fill(id, state, ctx, line) {
-    title.textContent = OBJECT_BY_ID[id].name;
-    text.textContent = describe(id, state, ctx);
+    title.textContent = t(OBJECT_BY_ID[id].name);
+    text.textContent = t(describe(id, state, ctx));
     found.textContent = line || '';
     found.hidden = !line;
     actions.replaceChildren(...actionsFor(id, state, ctx).map((a) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'hot';
-      b.textContent = a.label;
+      b.textContent = t(a.label);
       b.addEventListener('click', () => {
         const res = onAction(a);
         if (!res) return;
-        fill(id, res.state, res.ctx, a.done);
+        fill(id, res.state, res.ctx, t(a.done));
         closeBtn.focus({ preventScroll: true });
       });
       return b;
@@ -71,11 +72,12 @@ export function createPrompt({ el, onPress }) {
         if (shown !== null) { el.hidden = true; shown = null; }
         return;
       }
-      const label = `${coarse.matches ? 'Tap' : 'E'} · ${obj.name}`;
+      const key = coarse.matches ? t('Tap') : 'E', name = t(obj.name);
+      const label = `${key} · ${name}`;
       if (shown !== obj.id) {
         el.hidden = false;
-        el.innerHTML = `<kbd>${coarse.matches ? 'Tap' : 'E'}</kbd> ${obj.name}`;
-        el.setAttribute('aria-label', `Inspect ${obj.name}`);
+        el.innerHTML = `<kbd>${key}</kbd> ${name}`;
+        el.setAttribute('aria-label', t('Inspect {name}', { name }));
         el.title = label;
         shown = obj.id;
       }
