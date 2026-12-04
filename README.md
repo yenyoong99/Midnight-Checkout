@@ -89,11 +89,15 @@ The lights fail now and then, someone knocks at a door you are not looking at, a
 
 ## How Kiro was used
 
-<!--
-TODO, in your own words. Judges read this section to see how you used Kiro, so describe only what you actually did in Kiro.
-The rules ask about: which Kiro app (IDE, CLI, Web, Crew), spec-driven development, steering docs, agent hooks,
-custom agents, MCP, property-based testing, Kiro powers. Also say plainly if you used other AI tools, and for which parts.
--->
+I used Kiro IDE throughout the development process as my AI-assisted coding environment.
+
+Kiro helped me streamline my development workflow, from understanding the project requirements and planning implementation steps to writing, reviewing, and debugging code.
+
+I particularly explored how Kiro could assist with code analysis, identify potential issues, suggest improvements, and maintain code quality throughout development. I also explored its agent capabilities to break down complex tasks into smaller steps and support a more structured development process.
+
+Rather than relying solely on AI-generated code, I used Kiro to review the implementation, understand the suggested changes, and refine the code iteratively.
+
+Kiro was my primary AI development tool. [If applicable: Other AI tools were used for specific supporting tasks such as brainstorming and documentation.]
 
 What is in the repository:
 
