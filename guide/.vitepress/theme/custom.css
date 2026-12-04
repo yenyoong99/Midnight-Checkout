@@ -1,0 +1,21 @@
+/* Hotel Midnight palette: pumpkin, candle gold, midnight blue, paper */
+:root {
+  --vp-c-brand-1: #e0782e;
+  --vp-c-brand-2: #ffb868;
+  --vp-c-brand-3: #a8443c;
+  --vp-c-brand-soft: rgba(224, 120, 46, 0.16);
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #ffb868 20%, #e0782e 60%, #a8443c);
+  --vp-home-hero-image-background-image: radial-gradient(circle, #f1ecd2 0%, #f1ecd244 35%, transparent 65%);
+  --vp-home-hero-image-filter: blur(36px);
+}
+.dark {
+  --vp-c-bg: #151319;
+  --vp-c-bg-alt: #110f16;
+  --vp-c-bg-soft: #1c2340;
+  --vp-c-text-1: #e8d6b2;
+}
+.VPHero .image-src { border-radius: 8px; max-width: 520px; box-shadow: 0 12px 40px #000a; }
+.vp-doc img { border-radius: 6px; border: 1px solid #e8d6b222; }
+.vp-doc details.details summary { cursor: pointer; }
+.vp-doc kbd { font-family: ui-monospace, monospace; font-size: 0.85em; padding: 1px 6px; border: 1px solid #e8d6b255; border-bottom-width: 2px; border-radius: 4px; }

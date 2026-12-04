@@ -13,6 +13,8 @@ Made for **Kiroween** (category: Costume Contest).
 
 More in [`docs/screenshots/`](docs/screenshots/).
 
+**Player's guide** (how to play, walkthrough, graded hints, the case file, endings; English and 中文): <https://yenyoong99.github.io/Midnight-Checkout/guide/>, source in [`guide/`](guide/).
+
 ## Run
 
 ```bash
@@ -21,6 +23,8 @@ npm run dev        # http://localhost:5173
 npm test           # unit tests (node:test)
 npm run lint       # ESLint: syntax errors and likely bugs
 npm run check      # lint + tests + build, the same as the git pre-commit hook and CI
+npm run guide:dev  # the player's guide (VitePress) on http://localhost:5173/guide/
+npm run build:all  # game + guide into dist/ (guide in dist/guide/)
 npm run build      # static site in dist/
 npm run preview    # serve dist/ on http://localhost:4173
 node scripts/shots.mjs   # browser check against the preview server (needs Chrome; see Testing)

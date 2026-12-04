@@ -4,7 +4,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 export default [
-  { ignores: ['dist/**', 'node_modules/**', 'shots-out/**'] },
+  { ignores: ['dist/**', 'node_modules/**', 'shots-out/**', 'guide/.vitepress/cache/**', 'guide/.vitepress/dist/**'] },
   js.configs.recommended,
   {
     files: ['src/**/*.js', 'eslint.config.js', 'vite.config.js'],
@@ -12,7 +12,7 @@ export default [
     rules: { 'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'none' }] },
   },
   {
-    files: ['test/**/*.js', 'scripts/**/*.mjs'],
+    files: ['test/**/*.js', 'scripts/**/*.mjs', 'guide/.vitepress/**/*.mjs'],
     languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: { ...globals.node, ...globals.browser } },
     rules: { 'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'none' }] },
   },

@@ -527,7 +527,10 @@ const pauseMenu = createPause({
 });
 const paintAll = paintToggles;
 paintToggles = () => { paintAll(); screens.repaint(); pauseMenu.repaint(); };
-onLang(() => { translatePage(document.body); paintToggles(); paintAchievements(); paintStatus(machine.ctx); });
+// the player's guide (built next to the game in guide/): the Chinese pages when the game is in Chinese
+const paintGuideLink = () => { $('guideLink').href = getLang() === 'zh' ? './guide/zh/' : './guide/'; };
+onLang(() => { paintGuideLink(); translatePage(document.body); paintToggles(); paintAchievements(); paintStatus(machine.ctx); });
+paintGuideLink();
 setLang(getLang()); // sets <html lang> and translates the page for a saved choice
 paintToggles();
 paintAchievements();

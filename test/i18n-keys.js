@@ -19,7 +19,7 @@ export function collectKeys() {
   // player-facing text only: not identifiers (lowercase words), colours, CSS or code
   const add = (s) => {
     if (typeof s !== 'string' || !/[A-Za-z]{2,}/.test(s)) return;
-    if (/^[a-z][\w-]*$/.test(s) || /^(step )?danced$|^step danced$/.test(s) || /^\d{1,2}:\d{2} AM$/.test(s) || /^\s|&#|^#|calc\(|\dpx|=>|\$\{|^[A-Z][a-z]+[A-Z]\w*$/.test(s)) return;
+    if (/^[a-z][\w-]*$/.test(s) || /^(step )?danced$|^step danced$/.test(s) || /^\d{1,2}:\d{2} AM$/.test(s) || /^\s|^\.{0,2}\/|&#|^#|calc\(|\dpx|=>|\$\{|^[A-Z][a-z]+[A-Z]\w*$/.test(s)) return;
     keys.add(s);
   };
   for (const f of files) {

@@ -503,6 +503,7 @@ export const ZH = {
   "Achievements": "成就",
   "Credits": "制作名单",
   "Language": "语言",
+  "How to play": "玩法指南",
   "Fullscreen on start": "启动时全屏",
   "Turn your phone sideways for a wider view of the hotel.": "把手机横过来，酒店的画面会更宽。",
   "Keep portrait": "保持竖屏",

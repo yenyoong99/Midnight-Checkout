@@ -342,6 +342,7 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
 .game-date { margin: 0 0 22px; color: #e8d6b2b3; font-style: italic; }
 .menu { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
 .menu .screen-btn { margin-top: 0; }
+.menu .guide-link { text-decoration: none; display: inline-flex; align-items: center; }
 .menu-panel { margin: 16px auto 0; max-width: 26rem; text-align: left; background: #0b0f22e6; border: 1px solid #e8d6b244; border-radius: 4px; padding: 12px 16px; }
 .menu-panel[hidden] { display: none; }
 .menu-panel p { margin: 0 0 8px; line-height: 1.45; }
