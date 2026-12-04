@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Keep the Chinese translation complete",
+  "description": "When game text may have changed, check that every player-facing sentence still has a Chinese translation.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["src/world/objects.js", "src/clues.js", "src/puzzles.js", "src/report.js", "src/lease.js", "src/main.js", "src/ui/**/*.js", "index.html"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Game text may have changed. Run `node --test test/i18n.test.js`. If it lists English sentences without a translation, add a natural Simplified Chinese translation for each to src/i18n-zh.js (keyed by the exact English text, keeping any {placeholders}; glossary: Guest 客人, Ghost 鬼魂, TENANT 租客, LANDLORD 房东, lease 租约, ledger 住客登记簿), then run the test again until it passes. If it already passes, reply with one short line."
+  }
+}

@@ -1,6 +1,6 @@
 // Case file (R12): Items, Evidence (compare to combine), Notes, Lease history. UI only: it reads ctx and sends
 // COMBINE / CODE to the machine; nothing here changes story state directly.
-import { EVIDENCE, ITEMS, iconPalette, combine, notebook } from '../clues.js';
+import { ITEMS, iconPalette, combine, notebook } from '../clues.js';
 import { t } from '../i18n.js';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

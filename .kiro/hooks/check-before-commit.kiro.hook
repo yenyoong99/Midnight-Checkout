@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "name": "Check before commit",
+  "description": "Run by hand before committing: lint, unit tests and the production build must pass; then suggest a short commit message.",
+  "version": "1",
+  "when": {
+    "type": "userTriggered"
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Get the project ready to commit. 1) Run `npm run check` (ESLint, the unit tests and `vite build`). 2) If anything fails, explain the cause in one or two sentences and fix it, keeping the rules in .kiro/steering/project.md, then run `npm run check` again until it passes. 3) Run `git status` and `git diff --staged`, and suggest one short commit message (one line, under 72 characters) that says what changed. Do not commit or push yourself. The git pre-commit hook in .githooks/ runs the same lint and tests on every commit."
+  }
+}

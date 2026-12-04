@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs before every git commit (enabled by `npm install`, which sets core.hooksPath to .githooks).
+# Lint (syntax and likely bugs) and the unit tests must pass; skip once with `git commit --no-verify`.
+echo "pre-commit: lint"
+npx --no-install eslint . || { echo "pre-commit: lint failed. Fix the errors above (npm run lint)."; exit 1; }
+echo "pre-commit: unit tests"
+npm test --silent > /tmp/midnight-checkout-test.log 2>&1 || { tail -40 /tmp/midnight-checkout-test.log; echo "pre-commit: tests failed (npm test)."; exit 1; }
+echo "pre-commit: ok"

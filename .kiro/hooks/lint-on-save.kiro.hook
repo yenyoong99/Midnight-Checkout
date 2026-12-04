@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Lint on save",
+  "description": "When a JavaScript file is saved, run ESLint on it and fix any syntax error or likely bug without changing behaviour.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["src/**/*.js", "test/**/*.js", "scripts/**/*.mjs"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A JavaScript file was just saved. Run `npx eslint` on the saved file. If it reports errors (syntax errors, undefined names, unused variables, unreachable code), fix them in that file without changing what the code does, then run ESLint again until it is clean. If there are no errors, reply with one short line and change nothing."
+  }
+}

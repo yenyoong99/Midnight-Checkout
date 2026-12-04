@@ -301,7 +301,7 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
 
   // ---- V5.4b B1 Archive and the true ending
   const ghostFade = { v: 1 };
-  function enterArchive(prev) {
+  function enterArchive() {
     anims = [];
     ghostFade.v = 1;
     const g = actors[GHOST];
@@ -529,7 +529,7 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
       case 'ballExit': leaveBall(); break;
       case 'toArchive': case 'toLobby': fadeTo(1, 500, 500); break;
       case 'desk': if (prev === 'toLobby') { anims = []; switchFloor(1); fade.v = reducedNow() ? 0 : 1; fadeTo(0, 600, 150); } break;
-      case 'archive': enterArchive(prev); break;
+      case 'archive': enterArchive(); break;
       case 'burning': burnLease(); break;
       case 'trueOutro': trueOutro(); break;
       case 'unlocking': openDoor3(); break;

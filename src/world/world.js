@@ -91,7 +91,6 @@ export function createWorld({ machine, config = CONFIG, getScale = () => 1, inpu
   const walkTo = (kind, to, opts = {}) => walk(kind, plan(kind, to, opts), opts);
   const push = (kind, to, ms, delay = 0) => jobs[kind].push({ type: 'push', to, dur: ms / 1000, t: 0, from: null, delay });
   const call = (kind, fn) => jobs[kind].push({ type: 'call', fn });
-  const wait = (kind, ms) => jobs[kind].push({ type: 'wait', delay: ms });
   const awaitJobs = (event, actors, min = 0) => { pending = { state, event, actors, min: min / 1000, t: 0 }; };
   const idle = (kind) => jobs[kind].length === 0;
 

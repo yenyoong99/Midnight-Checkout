@@ -40,7 +40,7 @@ const HALO = canvasTexture(64, 64, (g, s) => {
   grad.addColorStop(0, 'rgba(255,240,200,0.55)'); grad.addColorStop(0.35, 'rgba(255,214,150,0.18)'); grad.addColorStop(1, 'rgba(255,200,140,0)');
   g.fillStyle = grad; g.fillRect(0, 0, s, s);
 });
-const FOG = canvasTexture(64, 16, (g, w, h) => {
+const FOG = canvasTexture(64, 16, (g, w) => {
   for (let i = 0; i < 22; i++) {
     const x = (i * 37) % w, y = 6 + ((i * 13) % 6), r = 5 + (i % 4) * 2;
     const grad = g.createRadialGradient(x, y, 0, x, y, r);
@@ -180,7 +180,6 @@ export function createIntro({ getScale }) {
   hotel.add(roof);
   const lit = new MeshBasicMaterial({ color: 0xffb868 });
   const dim = new MeshBasicMaterial({ color: 0x1c2340 });
-  const cold = new MeshBasicMaterial({ color: 0xa8dbe8 });
   const windows = [];
   for (const [row, y] of [[1, 1.7], [2, 4.6], [3, 7.6]]) {
     for (let c = 0; c < 6; c++) {
@@ -350,7 +349,6 @@ export function createIntro({ getScale }) {
   // ---- shot poses: p is progress through the shot (0..1); with reduced motion each shot is one still
   const STILL = { warning: 0, introMoon: 0.5, introHotel: 1, introArrive: 0.82, introLobby: 1, introCorridor: 0.65, introTitle: 0.5, title: 1 };
   const HOTEL_AT = v3(0, 5.2, 0);
-  const look = v3();
   // tall screens: back the camera off along its view line so the subject still fits
   function place(pos, tgt) {
     const k = camera.aspect < 1.3 ? (1.3 / camera.aspect) ** 0.75 : 1;

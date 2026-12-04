@@ -18,7 +18,9 @@ More in [`docs/screenshots/`](docs/screenshots/).
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # state machine, rules, collision, pathfinding and world tests
+npm test           # unit tests (node:test)
+npm run lint       # ESLint: syntax errors and likely bugs
+npm run check      # lint + tests + build, the same as the git pre-commit hook and CI
 npm run build      # static site in dist/
 npm run preview    # serve dist/ on http://localhost:4173
 node scripts/shots.mjs   # browser check against the preview server (needs Chrome; see Testing)
@@ -93,7 +95,7 @@ What is in the repository:
 
 - **Spec** (`.kiro/specs/midnight-checkout/`): `requirements.md` (V4: R1–R30 with acceptance tests; V5 in section 20: R31–R36), `design.md` (state machine, world layer, camera, AI, audio, anomalies, puzzles), `tasks.md` (every phase as checked tasks).
 - **Steering** (`.kiro/steering/project.md`, always included): stack, floors, state ownership, controls, the one-scare and no-flash rules, palette, translation rule.
-- **Hooks:** <!-- TODO: none yet; add only hooks you really use in Kiro (for example: run `npm test` when a file in src/ is saved) -->
+- **Hooks** (`.kiro/hooks/`): *Lint on save* (ESLint on every saved JavaScript file, fix without changing behaviour), *Check before commit* (run by hand: lint, tests and build must pass, then a short commit message is suggested), *Keep the Chinese translation complete* (when game text changes, run the translation test and add what is missing). A plain git hook (`.githooks/pre-commit`, enabled by `npm install`) runs lint and the unit tests on every commit.
 
 ## Structure
 
