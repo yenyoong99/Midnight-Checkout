@@ -590,6 +590,7 @@ export function createScene({ container, getScale, getOverlays = () => [], getTo
     for (const o of overlays) {
       cands.push({ x: 0, y: TOP, w: W, h: o.top - GAP - TOP });
       cands.push({ x: o.right + GAP, y: TOP, w: W - o.right - GAP, h: H - TOP - BOT });
+      cands.push({ x: 0, y: TOP, w: o.left - GAP, h: H - TOP - BOT }); // a lease card on the right (phones on their side)
     }
     let best = null;
     for (const c of cands) {

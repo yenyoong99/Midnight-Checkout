@@ -36,7 +36,7 @@ jobs:
       - run: npm run guide:build
         env:
           GUIDE_BASE: ${{ steps.pages.outputs.base_path }}/guide/
-          GAME_URL: ${{ steps.pages.outputs.base_url }}/
+          GAME_URL: ${{ steps.pages.outputs.base_url }}/play/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

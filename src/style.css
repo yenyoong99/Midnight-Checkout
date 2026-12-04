@@ -558,3 +558,44 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
 @keyframes turn { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
 .reduced .rotate-phone { animation: none; transform: rotate(-90deg); }
 @media (prefers-reduced-motion: reduce) { .rotate-phone { animation: none; transform: rotate(-90deg); } }
+
+/* PWA: the iPhone / iPad note on the warning screen */
+.install-tip { margin: 12px 0 0; padding: 10px 12px; border: 1px solid #ffb86855; border-radius: 4px; background: #1c2340cc; text-align: left; font-size: 0.92em; }
+.install-tip[hidden] { display: none; }
+.install-tip p { margin: 0 0 8px !important; line-height: 1.45; }
+.share-icon { display: inline-block; width: 14px; height: 16px; margin: 0 2px -2px; border: 2px solid #ffb868; border-top: none; border-radius: 0 0 2px 2px; position: relative; }
+.share-icon::before { content: ""; position: absolute; left: 50%; top: -6px; width: 2px; height: 12px; margin-left: -1px; background: #ffb868; }
+.share-icon::after { content: ""; position: absolute; left: 50%; top: -7px; width: 6px; height: 6px; margin-left: -4px; border-left: 2px solid #ffb868; border-top: 2px solid #ffb868; transform: rotate(45deg); }
+
+/* ---- notches and rounded corners (iPhone, Android cutouts): keep every overlay inside the safe area.
+   Margins add to an absolute element's offsets, and env() is 0 where there is nothing to avoid. */
+.hud { margin-top: env(safe-area-inset-top); margin-right: env(safe-area-inset-right); }
+.case-btns, .hint { margin-top: env(safe-area-inset-top); margin-left: env(safe-area-inset-left); }
+.status { margin-top: env(safe-area-inset-top); }
+.stick { margin-left: env(safe-area-inset-left); margin-bottom: env(safe-area-inset-bottom); }
+.act-btn { margin-right: env(safe-area-inset-right); }
+.alert, .outro-card { margin-top: env(safe-area-inset-top); }
+
+/* ---- phones on their side: joystick bottom-left for the left thumb; lease card and Inspect bottom-right for the right;
+   the top bar keeps only pause and the view buttons (sound and motion are in the pause menu); status bottom, beside the joystick */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .hud #soundBtn, .hud #motionBtn { display: none; }
+  .panel { left: auto; right: 10px; bottom: 8px; width: 272px; max-height: calc(100% - 58px); overflow: auto;
+    margin-right: env(safe-area-inset-right); margin-bottom: env(safe-area-inset-bottom); }
+  .lease { transform: none; }
+  .status { top: auto; bottom: 8px; left: 136px; right: auto; transform: none; margin-top: 0; margin-bottom: env(safe-area-inset-bottom); margin-left: env(safe-area-inset-left); }
+  /* small phones on their side (under 760 px wide) also match the portrait rules: put the top row back */
+  .case-btns { top: 8px; left: 8px; }
+  .hint { top: 44px; }
+  .hud { top: 8px; right: 8px; }
+  /* a compact lease card: no reserved empty lines */
+  .action-row { min-height: 0; padding-top: 6px; }
+  .ruling { min-height: 0; }
+  .lease { padding: 8px 12px; font-size: 14px; }
+  .inspect { top: 46px; bottom: auto; right: auto; left: 50%; transform: translateX(-50%); width: min(420px, 54vw);
+    max-height: calc(100% - 56px); overflow: auto; margin-top: env(safe-area-inset-top); }
+  .case { left: 8px; margin-left: env(safe-area-inset-left); width: min(400px, 52vw); }
+  .hint { max-width: 40vw; }
+  .alert { top: 46px; }
+  .outro-card { top: 44px; }
+}

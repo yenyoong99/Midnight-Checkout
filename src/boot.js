@@ -28,3 +28,8 @@ async function boot() {
   }
 }
 boot();
+
+// PWA: offline support for the installed app (production builds only; the dev server is left alone)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+}

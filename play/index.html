@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Midnight Checkout</title>
+  <meta name="description" content="Explore Hotel Midnight and escape by rewriting your lease. A pixel horror puzzle." />
+  <!-- PWA: installable, fullscreen and landscape from the home screen; icons drawn by scripts/make-icons.mjs -->
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <meta name="theme-color" content="#151319" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Midnight" />
+  <!-- the loading screen is styled here so it shows before any script or stylesheet has arrived -->
+  <style>
+    html, body { margin: 0; height: 100%; background: #07080f; }
+    /* R23.5 loading screen: branding, real progress steps, a moon and bats drifting slowly (still with reduced motion) */
+    .loader { position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+      background: radial-gradient(ellipse at 50% 40%, #1c2340 0%, #0b0f22 60%, #07080f 100%); color: #e8d6b2; transition: opacity 0.6s ease; }
+    .loader.done { opacity: 0; pointer-events: none; }
+    .loader[hidden] { display: none; }
+    .loader-moon { width: 72px; height: 72px; border-radius: 50%; background: #f1ecd2; box-shadow: 0 0 40px #f1ecd255; margin-bottom: 8px; position: relative; animation: moon 6s ease-in-out infinite; }
+    .loader-moon::after { content: ""; position: absolute; left: -26px; top: 28px; width: 18px; height: 6px; background: #07080f;
+      clip-path: polygon(0 50%, 30% 0, 50% 60%, 70% 0, 100% 50%, 50% 100%); animation: bat 4.5s linear infinite; }
+    @keyframes moon { 50% { transform: translateY(-4px); } }
+    @keyframes bat { 0% { transform: translateX(0); } 100% { transform: translateX(130px); } }
+    .loader-title { margin: 0; font-family: "Press Start 2P", monospace; font-size: clamp(16px, 3vw, 28px); color: #e0782e; text-shadow: 0 4px 0 #3a1418; }
+    .loader-date { margin: 0; font-family: "Press Start 2P", monospace; font-size: 10px; letter-spacing: 1px; color: #e8d6b2b3; }
+    .loader-track { width: min(260px, 70vw); height: 8px; margin-top: 14px; background: #e8d6b222; border: 1px solid #e8d6b244; border-radius: 2px; overflow: hidden; }
+    .loader-bar { width: 0; height: 100%; background: #ffb868; transition: width 0.35s ease; }
+    .loader-status { margin: 0; font-style: italic; font-size: 14px; color: #e8d6b2cc; }
+    .loader.failed .loader-status { color: #e0604f; }
+    .reduced .loader-moon, .reduced .loader-moon::after { animation: none; }
+    @media (prefers-reduced-motion: reduce) { .loader-moon, .loader-moon::after { animation: none; } }
+  </style>
+</head>
+<body>
+  <div class="game" id="game" data-state="warning" data-floor="3" data-pregame="1">
+    <div class="room" id="room"></div>
+    <!-- R23.5 loading screen: plain HTML, shown before any script has loaded -->
+    <div class="loader" id="loader" role="status" aria-live="polite">
+      <div class="loader-moon" aria-hidden="true"></div>
+      <p class="loader-title">HOTEL MIDNIGHT</p>
+      <p class="loader-date">OCTOBER 31, 1987</p>
+      <div class="loader-track" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="loader-bar" id="loadBar"></div></div>
+      <p class="loader-status" id="loadStatus">Loading…</p>
+    </div>
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="grain" id="grain" aria-hidden="true"></div>
+    <div class="outro-card" id="outroCard" aria-hidden="true"><p class="oc-title"></p><p class="oc-date"></p><p class="oc-line"></p></div>
+    <!-- V5 Hunt mode: candles (lives) and the hotel clock; the card shown when the hotel takes you back or closes -->
+    <div class="status" id="status" aria-label="Candles and checkout clock" hidden>
+      <span class="floor-tag" id="floorTag"></span>
+      <span class="candles" id="candles" role="img" aria-label="3 candles"></span>
+      <span class="hotel-clock" id="hotelClock">12:02 AM</span>
+    </div>
+    <div class="fate-card" id="fateCard" aria-hidden="true"><p class="oc-title" id="fateTitle"></p><p class="oc-line" id="fateLine"></p></div>
+    <p class="nogl" id="nogl" hidden>This room needs WebGL. The lease still works.</p>
+
+    <!-- phones held upright: a suggestion to turn sideways (iOS cannot be turned by the page); never blocks play -->
+    <div class="rotate-tip" id="rotateTip" role="status" hidden>
+      <div class="rotate-phone" aria-hidden="true"></div>
+      <p>Turn your phone sideways for a wider view of the hotel.</p>
+      <button class="menu-btn" id="rotateKeep" type="button">Keep portrait</button>
+    </div>
+    <!-- R16.3 horror warning: the first screen; ENTER HOTEL is the gesture that unlocks audio -->
+    <section class="screen warning" id="warningScreen" aria-labelledby="warnHead">
+      <div class="screen-card">
+        <h2 class="screen-kicker" id="warnHead">Before you check in</h2>
+        <p>This experience contains horror elements, unsettling imagery, sudden sounds and jump scares.</p>
+        <p>For the best experience, turn on your sound and adjust your volume to a comfortable level.</p>
+        <p>If you are easily frightened, you may choose not to continue.</p>
+        <p class="dim">Headphones recommended. Play at your own comfort.</p>
+        <button class="screen-btn" id="enterBtn" type="button">ENTER HOTEL</button>
+        <p class="dim small">Sound is optional. The Sound button at the top turns it off at any time.</p>
+        <p class="dim small">ENTER HOTEL also switches to fullscreen. Esc leaves it.</p>
+        <div class="install-tip" id="installTip" hidden>
+          <p><strong>Play fullscreen on iPhone or iPad:</strong> tap <span class="share-icon" aria-label="Share" role="img"></span> Share, then <strong>Add to Home Screen</strong>. Open the game from its icon.</p>
+          <button class="menu-btn" id="installTipClose" type="button">Got it</button>
+        </div>
+      </div>
+    </section>
+    <!-- R28 intro: captions, title card and Skip -->
+    <div class="screen intro" id="introScreen" hidden>
+      <p class="intro-caption" id="introCaption"></p>
+      <div class="intro-card" id="introCard" aria-hidden="true"><p class="card-title">HOTEL MIDNIGHT</p><p class="card-date">OCTOBER 31, 1987</p></div>
+      <button class="skip-btn" id="skipBtn" type="button">Skip intro <kbd>Esc</kbd></button>
+    </div>
+    <!-- R16.2 title screen -->
+    <section class="screen title" id="titleScreen" aria-labelledby="gameTitle" hidden>
+      <div class="title-block">
+        <h1 class="game-title" id="gameTitle">MIDNIGHT CHECKOUT</h1>
+        <p class="game-sub">THE HOTEL REMEMBERS</p>
+        <p class="game-date">Hotel Midnight · October 31, 1987</p>
+        <div class="menu" role="group" aria-label="Main menu">
+          <button class="screen-btn" id="newGameBtn" type="button">New Game</button>
+          <button class="menu-btn" id="settingsBtn" type="button" aria-expanded="false" aria-controls="settingsPanel">Settings</button>
+          <button class="menu-btn" id="achBtn" type="button" aria-expanded="false" aria-controls="achPanel">Achievements</button>
+          <button class="menu-btn" id="creditsBtn" type="button" aria-expanded="false" aria-controls="creditsPanel">Credits</button>
+          <button class="menu-btn" id="installBtn" type="button" hidden>Install app</button>
+          <a class="menu-btn guide-link" id="guideLink" href="../guide/" target="_blank" rel="noopener">How to play</a>
+        </div>
+        <div class="menu-panel" id="settingsPanel" hidden>
+          <div class="setting"><span>Language</span><button class="menu-btn" id="setLang" type="button" data-i18n-skip>English</button></div>
+          <div class="setting"><span>Difficulty</span><button class="menu-btn" id="setMode" type="button">Hunt</button></div>
+          <p class="setting-note" id="modeNote"></p>
+          <div class="setting"><span>Sound</span><button class="menu-btn" id="setSound" type="button" aria-pressed="false">On</button></div>
+          <div class="setting"><span>Reduced motion</span><button class="menu-btn" id="setMotion" type="button" aria-pressed="false">Off</button></div>
+          <div class="setting"><span>Fullscreen on start</span><button class="menu-btn" id="setAutoFs" type="button" aria-pressed="true">On</button></div>
+          <div class="setting"><span>Film grain</span><button class="menu-btn" id="setGrain" type="button" aria-pressed="true">On</button></div>
+          <div class="setting"><span>Pixel size</span><button class="menu-btn" id="setPixel" type="button">Auto</button></div>
+          <div class="volumes" id="setVolumes" role="group" aria-label="Volume"></div>
+        </div>
+        <div class="menu-panel ach-panel" id="achPanel" hidden></div>
+        <div class="menu-panel" id="creditsPanel" hidden>
+          <p>Midnight Checkout: The Hotel Remembers. Made with Kiro for Kiroween.</p>
+          <p>Every model, texture, face and sound is generated in code. Pixel font: Press Start 2P (OFL). 3D: three.js (MIT). Build: Vite.</p>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel" id="panel" data-open="true" aria-label="Lease">
+      <article class="lease" id="lease" data-state="locked">
+        <header class="lease-head">
+          <h2 class="lease-title" id="leaseTitle">Room 313 · Lease</h2>
+          <button class="drawer-btn report-btn" id="reportBtn" type="button" hidden>Report</button>
+          <button class="replay" id="replayBtn" type="button">Replay</button>
+          <button class="drawer-btn" id="drawerBtn" type="button" aria-expanded="true" aria-controls="leaseBody">Hide</button>
+        </header>
+        <div id="leaseBody">
+          <!-- V5 R35 4F Ballroom: the dance card -->
+          <section class="page" id="page4" data-page="4" hidden>
+            <ol class="clauses">
+              <li class="clause latest ghost-ink" id="b1"><span class="no">1.</span><p>No guest leaves the ball before the <strong>last dance</strong>.</p></li>
+            </ol>
+            <p class="dance-steps" id="danceSteps" hidden></p>
+            <div class="dance-map-wrap" id="danceMapWrap" hidden><div class="dance-map" id="danceMap" role="img"></div><p class="dance-map-note">Turned like the room: the doors are along the top right edge.</p></div>
+            <p class="gate-note" id="gate4" aria-live="polite"></p>
+            <div class="action-row">
+              <button class="hot" id="leaveBallBtn" type="button">Leave the ball</button>
+            </div>
+          </section>
+
+          <!-- V5.4b B1 Archive: the 1987 lease -->
+          <section class="page" id="page0" data-page="0" hidden>
+            <ol class="clauses">
+              <li class="clause latest" id="a1"><span class="no">1.</span><p><em>Lease of Room 313, Oct 31, 1987.</em> The TENANT may not leave. <span class="no-end">No end date.</span></p></li>
+              <li class="clause latest ghost-ink" id="a2"><span class="no">2.</span><p>Find another guest. Then you may go.</p></li>
+            </ol>
+            <p class="ruling" id="ruling0"></p>
+            <div class="action-row">
+              <button class="hot" id="burnBtn" type="button" disabled>Burn the 1987 lease</button>
+              <button class="hot alt" id="climbBtn" type="button">Climb back up</button>
+            </div>
+          </section>
+
+          <section class="page" id="page3" data-page="3">
+            <ol class="clauses">
+              <li class="clause latest" id="clause1"><span class="no">1.</span><p>After midnight, the door must remain <span class="nowrap"><span id="c1word"></span>.</span></p></li>
+              <li class="clause pending ghost-ink" id="clause2"><span class="no">2.</span><p id="c2text"></p></li>
+              <li class="clause pending ghost-ink" id="clause3"><span class="no">3.</span><p id="c3text"></p></li>
+            </ol>
+            <p class="ruling" id="ruling"></p>
+            <p class="gate-note" id="gate3" aria-live="polite"></p>
+            <div class="action-row">
+              <button class="hot alt" id="tryBtn" type="button" hidden>Try the door</button>
+              <button class="hot" id="swapBtn" type="button" hidden>Swap signatures</button>
+            </div>
+            <div class="sigs" id="sigs">
+              <div class="sig" data-slot="tenant"><span class="role">TENANT</span><span class="name" id="sigTenant"></span></div>
+              <div class="sig" data-slot="landlord"><span class="role">LANDLORD</span><span class="name" id="sigLandlord"></span></div>
+            </div>
+          </section>
+
+          <section class="page" id="page2" data-page="2" hidden>
+            <ol class="clauses">
+              <li class="clause latest" id="l1"><span class="no">1.</span><p>After midnight, the lights must stay <span class="nowrap"><span id="lightWord">ON</span>.</span></p></li>
+              <li class="clause latest pending ghost-ink" id="l2"><span class="no">2.</span><p id="l2text"></p></li>
+            </ol>
+            <p class="ruling" id="ruling2"></p>
+            <p class="gate-note" id="gate2" aria-live="polite"></p>
+            <div class="action-row">
+              <button class="hot alt" id="walkBtn" type="button" hidden>Walk to the door</button>
+              <button class="hot" id="sneakBtn" type="button" hidden>Sneak to the door</button>
+            </div>
+          </section>
+
+          <section class="page" id="page1" data-page="1" hidden>
+            <table class="ledger">
+              <thead><tr><th>Room</th><th>Guest</th><th>In</th><th>Out</th></tr></thead>
+              <tbody>
+                <tr id="rowYou"><td>313</td><td class="ink">Guest</td><td>Oct 31, 1987</td><td id="outCell"><button class="hot" id="signBtn" type="button" hidden>Sign out</button></td></tr>
+                <tr id="rowGhost" class="ghost-ink gone"><td>313</td><td>Ghost</td><td>tonight</td><td>never</td></tr>
+              </tbody>
+            </table>
+            <p class="gate-note" id="gate1" aria-live="polite"></p>
+            <div class="ledger-foot"><div class="stamp" id="stamp" aria-hidden="true">CHECKED OUT</div></div>
+          </section>
+        </div>
+      </article>
+    </aside>
+
+    <button class="prompt" id="prompt" type="button" tabindex="-1" hidden></button>
+    <!-- R12 case file: inventory and notebook (I / J) -->
+    <div class="case-btns" id="caseBtns">
+      <button class="case-btn" id="itemsBtn" type="button" aria-controls="casePanel" aria-expanded="false">Items <span class="count" id="itemsCount">0</span></button>
+      <button class="case-btn" id="notesBtn" type="button" aria-controls="casePanel" aria-expanded="false"><span class="long">Notebook</span><span class="short">Notes</span> <span class="count" id="notesCount">0</span></button>
+      <button class="case-btn light-btn" id="lightBtn" type="button" aria-pressed="false" hidden><span class="long">Flashlight</span><span class="short">Light</span> <span class="meter" aria-hidden="true"><span id="lightMeter"></span></span></button>
+    </div>
+    <p class="alert" id="alert" role="status" aria-live="polite"></p>
+    <div class="chill" id="chill" aria-hidden="true"></div>
+    <section class="case" id="casePanel" role="dialog" aria-labelledby="caseTitle" hidden>
+      <header class="case-head">
+        <h2 class="case-title" id="caseTitle">Case file</h2>
+        <button class="inspect-close" id="caseClose" type="button">Close <kbd>Esc</kbd></button>
+      </header>
+      <div class="tabs" role="tablist" aria-label="Case file">
+        <button class="tab" role="tab" id="tabItems" type="button" aria-controls="paneItems" aria-selected="true">Items</button>
+        <button class="tab" role="tab" id="tabEvidence" type="button" aria-controls="paneEvidence" aria-selected="false">Evidence</button>
+        <button class="tab" role="tab" id="tabNotes" type="button" aria-controls="paneNotes" aria-selected="false">Notes</button>
+        <button class="tab" role="tab" id="tabLease" type="button" aria-controls="paneLease" aria-selected="false">Lease history</button>
+      </div>
+      <div class="pane" id="paneItems" role="tabpanel" aria-labelledby="tabItems"></div>
+      <div class="pane" id="paneEvidence" role="tabpanel" aria-labelledby="tabEvidence" hidden></div>
+      <div class="pane" id="paneNotes" role="tabpanel" aria-labelledby="tabNotes" hidden></div>
+      <div class="pane" id="paneLease" role="tabpanel" aria-labelledby="tabLease" hidden></div>
+    </section>
+    <button class="act-btn" id="actBtn" type="button" hidden>Inspect</button>
+    <!-- R10.4 touch joystick, bottom-left above the lease drawer -->
+    <div class="stick" id="stick" aria-hidden="true" hidden><div class="stick-knob" id="stickKnob"></div></div>
+    <!-- the night report at every ending -->
+    <section class="pause report" id="reportDialog" role="dialog" aria-modal="true" aria-labelledby="reportTitle" hidden>
+      <div class="pause-card">
+        <h2 class="pause-title" id="reportTitle">NIGHT REPORT</h2>
+        <p class="pause-mode" id="reportEnding"></p>
+        <table class="report-rows" id="reportRows"></table>
+        <h3 class="report-sub">Achievements <span id="reportCount"></span></h3>
+        <ul class="ach-list" id="reportAch"></ul>
+        <div class="pause-row">
+          <button class="screen-btn" id="reportReplay" type="button">Replay</button>
+          <button class="menu-btn" id="reportClose" type="button">Close</button>
+        </div>
+      </div>
+    </section>
+    <!-- R19.1 pause menu -->
+    <section class="pause" id="pauseMenu" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
+      <div class="pause-card">
+        <h2 class="pause-title" id="pauseTitle">PAUSED</h2>
+        <p class="pause-mode"></p>
+        <button class="screen-btn pause-resume" type="button">Resume</button>
+        <div class="pause-settings menu-panel" role="group" aria-label="Settings"></div>
+        <div class="pause-row">
+          <button class="menu-btn pause-restart" type="button">Restart the night</button>
+          <button class="menu-btn pause-quit" type="button">Quit to title</button>
+        </div>
+      </div>
+    </section>
+    <!-- V5 R34: the floor puzzle (dial, fuse box, signature) -->
+    <section class="inspect puzzle" id="puzzle" role="dialog" aria-labelledby="puzzleTitle" aria-describedby="puzzleText" hidden>
+      <h2 class="inspect-title" id="puzzleTitle"></h2>
+      <p class="inspect-text" id="puzzleText"></p>
+      <div class="puzzle-body" id="puzzleBody"></div>
+      <p class="puzzle-msg" id="puzzleMsg" role="status" aria-live="polite"></p>
+      <p class="puzzle-hint" id="puzzleHint" hidden></p>
+      <button class="inspect-close" id="puzzleClose" type="button">Close <kbd>Esc</kbd></button>
+    </section>
+    <section class="inspect" id="inspect" role="dialog" aria-labelledby="inspectTitle" aria-describedby="inspectText" hidden>
+      <h2 class="inspect-title" id="inspectTitle"></h2>
+      <p class="inspect-text" id="inspectText"></p>
+      <p class="inspect-found" id="inspectFound" hidden></p>
+      <div class="inspect-actions" id="inspectActions"></div>
+      <button class="inspect-close" id="inspectClose" type="button">Close <kbd>Esc</kbd></button>
+    </section>
+    <p class="hint" id="hint"><span class="hint-keys">WASD or click to move · E inspect · Shift sneak · F light · I items · J notebook</span><span class="hint-touch">Tap the floor to walk. Tap things to look.</span></p>
+
+    <div class="hud" id="hud">
+      <button type="button" class="pause-btn" id="pauseBtn" aria-label="Pause (P)" title="Pause (P)">II</button>
+      <button type="button" class="turn-btn" id="turnL" aria-label="Turn the view left (Q)" title="Turn left (Q)">&#x21BA;</button>
+      <button type="button" class="turn-btn" id="turnR" aria-label="Turn the view right (R)" title="Turn right (R)">&#x21BB;</button>
+      <button type="button" id="soundBtn" aria-pressed="false">Sound on</button>
+      <button type="button" id="motionBtn" aria-pressed="false">Motion on</button>
+      <button type="button" id="fsBtn" aria-pressed="false" hidden>Fullscreen</button>
+    </div>
+    <div class="scare" id="scare" aria-hidden="true"><canvas id="scareFace"></canvas></div>
+    <p class="sr" id="live" role="status" aria-live="polite"></p>
+  </div>
+  <script type="module" src="/src/boot.js"></script>
+</body>
+</html>

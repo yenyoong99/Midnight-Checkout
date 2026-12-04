@@ -2,7 +2,7 @@
 // English at /, Chinese at /zh/. Built into dist/guide/ next to the game (see .github/workflows/pages.yml).
 import { defineConfig } from 'vitepress';
 
-const GAME = process.env.GAME_URL || 'https://yenyoong99.github.io/Midnight-Checkout/';
+const GAME = process.env.GAME_URL || 'https://midnight-checkout.yenyoong.my/play/';
 
 const en = [
   { text: 'Start here', items: [{ text: 'How to play', link: '/getting-started' }, { text: 'Controls', link: '/controls' }] },

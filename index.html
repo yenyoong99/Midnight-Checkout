@@ -3,277 +3,265 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Midnight Checkout</title>
-  <meta name="description" content="Explore Hotel Midnight and escape by rewriting your lease. A pixel horror puzzle." />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23151319'/%3E%3Crect x='4' y='2' width='8' height='12' fill='%23A8DBE8'/%3E%3C/svg%3E" />
-  <!-- the loading screen is styled here so it shows before any script or stylesheet has arrived -->
-  <style>
-    html, body { margin: 0; height: 100%; background: #07080f; }
-    /* R23.5 loading screen: branding, real progress steps, a moon and bats drifting slowly (still with reduced motion) */
-    .loader { position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-      background: radial-gradient(ellipse at 50% 40%, #1c2340 0%, #0b0f22 60%, #07080f 100%); color: #e8d6b2; transition: opacity 0.6s ease; }
-    .loader.done { opacity: 0; pointer-events: none; }
-    .loader[hidden] { display: none; }
-    .loader-moon { width: 72px; height: 72px; border-radius: 50%; background: #f1ecd2; box-shadow: 0 0 40px #f1ecd255; margin-bottom: 8px; position: relative; animation: moon 6s ease-in-out infinite; }
-    .loader-moon::after { content: ""; position: absolute; left: -26px; top: 28px; width: 18px; height: 6px; background: #07080f;
-      clip-path: polygon(0 50%, 30% 0, 50% 60%, 70% 0, 100% 50%, 50% 100%); animation: bat 4.5s linear infinite; }
-    @keyframes moon { 50% { transform: translateY(-4px); } }
-    @keyframes bat { 0% { transform: translateX(0); } 100% { transform: translateX(130px); } }
-    .loader-title { margin: 0; font-family: "Press Start 2P", monospace; font-size: clamp(16px, 3vw, 28px); color: #e0782e; text-shadow: 0 4px 0 #3a1418; }
-    .loader-date { margin: 0; font-family: "Press Start 2P", monospace; font-size: 10px; letter-spacing: 1px; color: #e8d6b2b3; }
-    .loader-track { width: min(260px, 70vw); height: 8px; margin-top: 14px; background: #e8d6b222; border: 1px solid #e8d6b244; border-radius: 2px; overflow: hidden; }
-    .loader-bar { width: 0; height: 100%; background: #ffb868; transition: width 0.35s ease; }
-    .loader-status { margin: 0; font-style: italic; font-size: 14px; color: #e8d6b2cc; }
-    .loader.failed .loader-status { color: #e0604f; }
-    .reduced .loader-moon, .reduced .loader-moon::after { animation: none; }
-    @media (prefers-reduced-motion: reduce) { .loader-moon, .loader-moon::after { animation: none; } }
-  </style>
+  <title>Midnight Checkout · A pixel horror puzzle</title>
+  <meta name="description" content="Hotel Midnight, Halloween night 1987. You and a ghost trap each other with the same lease. A free pixel horror puzzle that plays in your browser, in English and 中文." />
+  <meta name="theme-color" content="#07080f" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Midnight Checkout" />
+  <meta property="og:description" content="You and a ghost trap each other with the same lease. A free pixel horror puzzle in your browser." />
+  <meta property="og:image" content="https://midnight-checkout.yenyoong.my/og.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <!-- painted before any script arrives, so the first frame is already night -->
+  <style>html, body { background: #07080f; color: #e8d6b2; }</style>
+  <link rel="stylesheet" href="/src/landing/landing.css" />
 </head>
 <body>
-  <div class="game" id="game" data-state="warning" data-floor="3" data-pregame="1">
-    <div class="room" id="room"></div>
-    <!-- R23.5 loading screen: plain HTML, shown before any script has loaded -->
-    <div class="loader" id="loader" role="status" aria-live="polite">
-      <div class="loader-moon" aria-hidden="true"></div>
-      <p class="loader-title">HOTEL MIDNIGHT</p>
-      <p class="loader-date">OCTOBER 31, 1987</p>
-      <div class="loader-track" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="loader-bar" id="loadBar"></div></div>
-      <p class="loader-status" id="loadStatus">Loading…</p>
-    </div>
-    <div class="vignette" aria-hidden="true"></div>
-    <div class="grain" id="grain" aria-hidden="true"></div>
-    <div class="outro-card" id="outroCard" aria-hidden="true"><p class="oc-title"></p><p class="oc-date"></p><p class="oc-line"></p></div>
-    <!-- V5 Hunt mode: candles (lives) and the hotel clock; the card shown when the hotel takes you back or closes -->
-    <div class="status" id="status" aria-label="Candles and checkout clock" hidden>
-      <span class="floor-tag" id="floorTag"></span>
-      <span class="candles" id="candles" role="img" aria-label="3 candles"></span>
-      <span class="hotel-clock" id="hotelClock">12:02 AM</span>
-    </div>
-    <div class="fate-card" id="fateCard" aria-hidden="true"><p class="oc-title" id="fateTitle"></p><p class="oc-line" id="fateLine"></p></div>
-    <p class="nogl" id="nogl" hidden>This room needs WebGL. The lease still works.</p>
+  <a class="skip" href="#main" data-zh="跳到正文">Skip to content</a>
 
-    <!-- phones held upright: a suggestion to turn sideways (iOS cannot be turned by the page); never blocks play -->
-    <div class="rotate-tip" id="rotateTip" role="status" hidden>
-      <div class="rotate-phone" aria-hidden="true"></div>
-      <p>Turn your phone sideways for a wider view of the hotel.</p>
-      <button class="menu-btn" id="rotateKeep" type="button">Keep portrait</button>
+  <header class="top" id="top">
+    <a class="brand" href="#hero" aria-label="Midnight Checkout, back to top" data-zh-aria="午夜退房，回到顶部">
+      <span class="brand-key" aria-hidden="true"></span><span class="brand-name">MIDNIGHT</span>
+    </a>
+    <nav class="top-nav" aria-label="Site" data-zh-aria="网站">
+      <a href="#lease" data-zh="玩法">The lease</a>
+      <a href="#floors" data-zh="楼层">Floors</a>
+      <a href="#ghosts" data-zh="鬼魂">Ghosts</a>
+      <a href="./guide/" class="guide-href" data-zh="指南">Guide</a>
+    </nav>
+    <div class="top-actions">
+      <button class="lang" id="langBtn" type="button" aria-label="Switch to Chinese" data-zh-aria="切换到英文"><span data-zh="EN">中文</span></button>
+      <a class="btn btn-sm" href="./play/" data-zh="开始游戏">Play</a>
     </div>
-    <!-- R16.3 horror warning: the first screen; ENTER HOTEL is the gesture that unlocks audio -->
-    <section class="screen warning" id="warningScreen" aria-labelledby="warnHead">
-      <div class="screen-card">
-        <h2 class="screen-kicker" id="warnHead">Before you check in</h2>
-        <p>This experience contains horror elements, unsettling imagery, sudden sounds and jump scares.</p>
-        <p>For the best experience, turn on your sound and adjust your volume to a comfortable level.</p>
-        <p>If you are easily frightened, you may choose not to continue.</p>
-        <p class="dim">Headphones recommended. Play at your own comfort.</p>
-        <button class="screen-btn" id="enterBtn" type="button">ENTER HOTEL</button>
-        <p class="dim small">Sound is optional. The Sound button at the top turns it off at any time.</p>
-        <p class="dim small">ENTER HOTEL also switches to fullscreen. Esc leaves it.</p>
+  </header>
+
+  <main id="main">
+    <!-- 1. HERO: the hotel at night. A candle follows the pointer; in its light the wall says STAY. -->
+    <section class="hero" id="hero" aria-labelledby="heroTitle">
+      <div class="sky" aria-hidden="true">
+        <div class="stars"></div>
+        <div class="moon"></div>
+        <div class="bat bat-1"></div><div class="bat bat-2"></div><div class="bat bat-3"></div>
       </div>
-    </section>
-    <!-- R28 intro: captions, title card and Skip -->
-    <div class="screen intro" id="introScreen" hidden>
-      <p class="intro-caption" id="introCaption"></p>
-      <div class="intro-card" id="introCard" aria-hidden="true"><p class="card-title">HOTEL MIDNIGHT</p><p class="card-date">OCTOBER 31, 1987</p></div>
-      <button class="skip-btn" id="skipBtn" type="button">Skip intro <kbd>Esc</kbd></button>
-    </div>
-    <!-- R16.2 title screen -->
-    <section class="screen title" id="titleScreen" aria-labelledby="gameTitle" hidden>
-      <div class="title-block">
-        <h1 class="game-title" id="gameTitle">MIDNIGHT CHECKOUT</h1>
-        <p class="game-sub">THE HOTEL REMEMBERS</p>
-        <p class="game-date">Hotel Midnight · October 31, 1987</p>
-        <div class="menu" role="group" aria-label="Main menu">
-          <button class="screen-btn" id="newGameBtn" type="button">New Game</button>
-          <button class="menu-btn" id="settingsBtn" type="button" aria-expanded="false" aria-controls="settingsPanel">Settings</button>
-          <button class="menu-btn" id="achBtn" type="button" aria-expanded="false" aria-controls="achPanel">Achievements</button>
-          <button class="menu-btn" id="creditsBtn" type="button" aria-expanded="false" aria-controls="creditsPanel">Credits</button>
-          <a class="menu-btn guide-link" id="guideLink" href="./guide/" target="_blank" rel="noopener">How to play</a>
-        </div>
-        <div class="menu-panel" id="settingsPanel" hidden>
-          <div class="setting"><span>Language</span><button class="menu-btn" id="setLang" type="button" data-i18n-skip>English</button></div>
-          <div class="setting"><span>Difficulty</span><button class="menu-btn" id="setMode" type="button">Hunt</button></div>
-          <p class="setting-note" id="modeNote"></p>
-          <div class="setting"><span>Sound</span><button class="menu-btn" id="setSound" type="button" aria-pressed="false">On</button></div>
-          <div class="setting"><span>Reduced motion</span><button class="menu-btn" id="setMotion" type="button" aria-pressed="false">Off</button></div>
-          <div class="setting"><span>Fullscreen on start</span><button class="menu-btn" id="setAutoFs" type="button" aria-pressed="true">On</button></div>
-          <div class="setting"><span>Film grain</span><button class="menu-btn" id="setGrain" type="button" aria-pressed="true">On</button></div>
-          <div class="setting"><span>Pixel size</span><button class="menu-btn" id="setPixel" type="button">Auto</button></div>
-          <div class="volumes" id="setVolumes" role="group" aria-label="Volume"></div>
-        </div>
-        <div class="menu-panel ach-panel" id="achPanel" hidden></div>
-        <div class="menu-panel" id="creditsPanel" hidden>
-          <p>Midnight Checkout: The Hotel Remembers. Made with Kiro for Kiroween.</p>
-          <p>Every model, texture, face and sound is generated in code. Pixel font: Press Start 2P (OFL). 3D: three.js (MIT). Build: Vite.</p>
-        </div>
+      <div class="hotel" aria-hidden="true">
+        <img src="./src/landing/img/hotel.jpg" alt="" width="1536" height="704" fetchpriority="high" />
+        <span class="eyes"><i></i><i></i></span>
+        <span class="flicker f1"></span><span class="flicker f2"></span>
       </div>
+      <div class="fog fog-a" aria-hidden="true"></div>
+      <div class="fog fog-b" aria-hidden="true"></div>
+      <div class="dark" aria-hidden="true"></div>
+      <div class="scrawl" aria-hidden="true"><span>STAY</span><span>STAY</span><span>STAY</span></div>
+
+      <div class="hero-copy">
+        <p class="kicker" data-zh="午夜酒店 · 1987 年 10 月 31 日">Hotel Midnight · October 31, 1987</p>
+        <h1 id="heroTitle" class="title"><span>MIDNIGHT</span> <span>CHECKOUT</span></h1>
+        <p class="zh-title" lang="zh-Hans">午夜退房</p>
+        <p class="lede" data-zh="你和一个鬼魂，被同一份租约困住。改写条款，房间就照办；鬼魂用红墨水回敬。在凌晨 1:00 前台关门之前，离开这家酒店。">You and a ghost trap each other with the same lease. Rewrite a clause and the room obeys; the ghost answers in red ink. Get out before the front desk closes at 1:00&nbsp;AM.</p>
+        <div class="ctas">
+          <a class="btn btn-primary" href="./play/"><span class="btn-flame" aria-hidden="true"></span><span data-zh="进入酒店">Enter the hotel</span></a>
+          <a class="btn btn-ghost guide-href" href="./guide/" data-zh="玩家指南">Player's guide</a>
+        </div>
+        <p class="meta" data-zh="免费 · 浏览器直接玩，无需安装 · 电脑、平板、手机 · English / 中文">Free · plays in your browser, no install · desktop, tablet, phone · English / 中文</p>
+        <p class="warn"><span aria-hidden="true">⚠</span> <span data-zh="含恐怖画面、突然的声响和 jump scare。建议戴耳机。">Contains unsettling imagery, sudden sounds and jump scares. Headphones recommended.</span></p>
+      </div>
+      <a class="scroll-cue" href="#lease" aria-label="Read the lease" data-zh-aria="阅读租约"><span></span></a>
     </section>
 
-    <aside class="panel" id="panel" data-open="true" aria-label="Lease">
-      <article class="lease" id="lease" data-state="locked">
-        <header class="lease-head">
-          <h2 class="lease-title" id="leaseTitle">Room 313 · Lease</h2>
-          <button class="drawer-btn report-btn" id="reportBtn" type="button" hidden>Report</button>
-          <button class="replay" id="replayBtn" type="button">Replay</button>
-          <button class="drawer-btn" id="drawerBtn" type="button" aria-expanded="true" aria-controls="leaseBody">Hide</button>
-        </header>
-        <div id="leaseBody">
-          <!-- V5 R35 4F Ballroom: the dance card -->
-          <section class="page" id="page4" data-page="4" hidden>
-            <ol class="clauses">
-              <li class="clause latest ghost-ink" id="b1"><span class="no">1.</span><p>No guest leaves the ball before the <strong>last dance</strong>.</p></li>
-            </ol>
-            <p class="dance-steps" id="danceSteps" hidden></p>
-            <div class="dance-map-wrap" id="danceMapWrap" hidden><div class="dance-map" id="danceMap" role="img"></div><p class="dance-map-note">Turned like the room: the doors are along the top right edge.</p></div>
-            <p class="gate-note" id="gate4" aria-live="polite"></p>
-            <div class="action-row">
-              <button class="hot" id="leaveBallBtn" type="button">Leave the ball</button>
-            </div>
-          </section>
-
-          <!-- V5.4b B1 Archive: the 1987 lease -->
-          <section class="page" id="page0" data-page="0" hidden>
-            <ol class="clauses">
-              <li class="clause latest" id="a1"><span class="no">1.</span><p><em>Lease of Room 313, Oct 31, 1987.</em> The TENANT may not leave. <span class="no-end">No end date.</span></p></li>
-              <li class="clause latest ghost-ink" id="a2"><span class="no">2.</span><p>Find another guest. Then you may go.</p></li>
-            </ol>
-            <p class="ruling" id="ruling0"></p>
-            <div class="action-row">
-              <button class="hot" id="burnBtn" type="button" disabled>Burn the 1987 lease</button>
-              <button class="hot alt" id="climbBtn" type="button">Climb back up</button>
-            </div>
-          </section>
-
-          <section class="page" id="page3" data-page="3">
-            <ol class="clauses">
-              <li class="clause latest" id="clause1"><span class="no">1.</span><p>After midnight, the door must remain <span class="nowrap"><span id="c1word"></span>.</span></p></li>
-              <li class="clause pending ghost-ink" id="clause2"><span class="no">2.</span><p id="c2text"></p></li>
-              <li class="clause pending ghost-ink" id="clause3"><span class="no">3.</span><p id="c3text"></p></li>
-            </ol>
-            <p class="ruling" id="ruling"></p>
-            <p class="gate-note" id="gate3" aria-live="polite"></p>
-            <div class="action-row">
-              <button class="hot alt" id="tryBtn" type="button" hidden>Try the door</button>
-              <button class="hot" id="swapBtn" type="button" hidden>Swap signatures</button>
-            </div>
-            <div class="sigs" id="sigs">
-              <div class="sig" data-slot="tenant"><span class="role">TENANT</span><span class="name" id="sigTenant"></span></div>
-              <div class="sig" data-slot="landlord"><span class="role">LANDLORD</span><span class="name" id="sigLandlord"></span></div>
-            </div>
-          </section>
-
-          <section class="page" id="page2" data-page="2" hidden>
-            <ol class="clauses">
-              <li class="clause latest" id="l1"><span class="no">1.</span><p>After midnight, the lights must stay <span class="nowrap"><span id="lightWord">ON</span>.</span></p></li>
-              <li class="clause latest pending ghost-ink" id="l2"><span class="no">2.</span><p id="l2text"></p></li>
-            </ol>
-            <p class="ruling" id="ruling2"></p>
-            <p class="gate-note" id="gate2" aria-live="polite"></p>
-            <div class="action-row">
-              <button class="hot alt" id="walkBtn" type="button" hidden>Walk to the door</button>
-              <button class="hot" id="sneakBtn" type="button" hidden>Sneak to the door</button>
-            </div>
-          </section>
-
-          <section class="page" id="page1" data-page="1" hidden>
-            <table class="ledger">
-              <thead><tr><th>Room</th><th>Guest</th><th>In</th><th>Out</th></tr></thead>
-              <tbody>
-                <tr id="rowYou"><td>313</td><td class="ink">Guest</td><td>Oct 31, 1987</td><td id="outCell"><button class="hot" id="signBtn" type="button" hidden>Sign out</button></td></tr>
-                <tr id="rowGhost" class="ghost-ink gone"><td>313</td><td>Ghost</td><td>tonight</td><td>never</td></tr>
-              </tbody>
-            </table>
-            <p class="gate-note" id="gate1" aria-live="polite"></p>
-            <div class="ledger-foot"><div class="stamp" id="stamp" aria-hidden="true">CHECKED OUT</div></div>
-          </section>
+    <!-- 2. THE LEASE: the one mechanic, tried on the page -->
+    <section class="lease-sec" id="lease" aria-labelledby="leaseHead">
+      <div class="wrap lease-grid">
+        <div class="lease-text">
+          <p class="eyebrow" data-zh="规则就是条款">Every rule is a clause</p>
+          <h2 id="leaseHead" data-zh="改一个字，<br />房间就照办。">Change one word.<br />The room obeys.</h2>
+          <p data-zh="313 号房的租约规定：午夜过后，房门必须锁着。划掉一个字，房间立刻照新规则运转。可鬼魂也签了这份租约，它也有笔。">The lease of Room 313 says the door stays locked after midnight. Cross out a word and the room runs on the new rule at once. But the ghost signed the same lease, and it has a pen too.</p>
+          <p class="try" data-zh="试试看：点一下租约上高亮的字，然后交换签名。">Try it: tap the highlighted word, then swap the signatures.</p>
         </div>
-      </article>
-    </aside>
-
-    <button class="prompt" id="prompt" type="button" tabindex="-1" hidden></button>
-    <!-- R12 case file: inventory and notebook (I / J) -->
-    <div class="case-btns" id="caseBtns">
-      <button class="case-btn" id="itemsBtn" type="button" aria-controls="casePanel" aria-expanded="false">Items <span class="count" id="itemsCount">0</span></button>
-      <button class="case-btn" id="notesBtn" type="button" aria-controls="casePanel" aria-expanded="false"><span class="long">Notebook</span><span class="short">Notes</span> <span class="count" id="notesCount">0</span></button>
-      <button class="case-btn light-btn" id="lightBtn" type="button" aria-pressed="false" hidden><span class="long">Flashlight</span><span class="short">Light</span> <span class="meter" aria-hidden="true"><span id="lightMeter"></span></span></button>
-    </div>
-    <p class="alert" id="alert" role="status" aria-live="polite"></p>
-    <div class="chill" id="chill" aria-hidden="true"></div>
-    <section class="case" id="casePanel" role="dialog" aria-labelledby="caseTitle" hidden>
-      <header class="case-head">
-        <h2 class="case-title" id="caseTitle">Case file</h2>
-        <button class="inspect-close" id="caseClose" type="button">Close <kbd>Esc</kbd></button>
-      </header>
-      <div class="tabs" role="tablist" aria-label="Case file">
-        <button class="tab" role="tab" id="tabItems" type="button" aria-controls="paneItems" aria-selected="true">Items</button>
-        <button class="tab" role="tab" id="tabEvidence" type="button" aria-controls="paneEvidence" aria-selected="false">Evidence</button>
-        <button class="tab" role="tab" id="tabNotes" type="button" aria-controls="paneNotes" aria-selected="false">Notes</button>
-        <button class="tab" role="tab" id="tabLease" type="button" aria-controls="paneLease" aria-selected="false">Lease history</button>
-      </div>
-      <div class="pane" id="paneItems" role="tabpanel" aria-labelledby="tabItems"></div>
-      <div class="pane" id="paneEvidence" role="tabpanel" aria-labelledby="tabEvidence" hidden></div>
-      <div class="pane" id="paneNotes" role="tabpanel" aria-labelledby="tabNotes" hidden></div>
-      <div class="pane" id="paneLease" role="tabpanel" aria-labelledby="tabLease" hidden></div>
-    </section>
-    <button class="act-btn" id="actBtn" type="button" hidden>Inspect</button>
-    <!-- R10.4 touch joystick, bottom-left above the lease drawer -->
-    <div class="stick" id="stick" aria-hidden="true" hidden><div class="stick-knob" id="stickKnob"></div></div>
-    <!-- the night report at every ending -->
-    <section class="pause report" id="reportDialog" role="dialog" aria-modal="true" aria-labelledby="reportTitle" hidden>
-      <div class="pause-card">
-        <h2 class="pause-title" id="reportTitle">NIGHT REPORT</h2>
-        <p class="pause-mode" id="reportEnding"></p>
-        <table class="report-rows" id="reportRows"></table>
-        <h3 class="report-sub">Achievements <span id="reportCount"></span></h3>
-        <ul class="ach-list" id="reportAch"></ul>
-        <div class="pause-row">
-          <button class="screen-btn" id="reportReplay" type="button">Replay</button>
-          <button class="menu-btn" id="reportClose" type="button">Close</button>
+        <div class="lease-card" id="leaseCard" data-step="0">
+          <div class="lease-head"><span data-zh="313 号房 · 租约">ROOM 313 · LEASE</span><button class="lease-reset" id="leaseReset" type="button" hidden data-zh="重来">Replay</button></div>
+          <ol>
+            <li><span data-zh="午夜过后，房门必须保持">After midnight, the door must remain</span>
+              <button class="clause-word" id="clauseWord" type="button" aria-pressed="false" aria-label="Cross out LOCKED, write UNLOCKED" data-zh-aria="划掉“锁着”，改成“开着”"><s class="was" data-zh="锁着">LOCKED</s><span class="now" data-zh="开着">UNLOCKED</span></button>.</li>
+            <li class="ink" id="ink1"><span class="type" data-zh="房客不得离开。">The TENANT may not leave.</span></li>
+            <li class="ink" id="ink2"><span class="type" data-zh="房东应当下楼。">The LANDLORD shall go DOWN.</span></li>
+          </ol>
+          <div class="sigs">
+            <div><b class="sig" data-zh="客人">Guest</b><small class="role role-a"><span class="r-t" data-zh="房客">TENANT</span><span class="r-l" data-zh="房东">LANDLORD</span></small></div>
+            <div><b class="sig" data-zh="鬼魂">Ghost</b><small class="role role-b"><span class="r-l" data-zh="房东">LANDLORD</span><span class="r-t" data-zh="房客">TENANT</span></small></div>
+          </div>
+          <button class="swap" id="swapBtn" type="button" disabled data-zh="交换签名">Swap signatures</button>
+          <p class="sr" aria-live="polite" id="leaseLive"></p>
+          <div class="floor-crack" aria-hidden="true"></div>
         </div>
       </div>
     </section>
-    <!-- R19.1 pause menu -->
-    <section class="pause" id="pauseMenu" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
-      <div class="pause-card">
-        <h2 class="pause-title" id="pauseTitle">PAUSED</h2>
-        <p class="pause-mode"></p>
-        <button class="screen-btn pause-resume" type="button">Resume</button>
-        <div class="pause-settings menu-panel" role="group" aria-label="Settings"></div>
-        <div class="pause-row">
-          <button class="menu-btn pause-restart" type="button">Restart the night</button>
-          <button class="menu-btn pause-quit" type="button">Quit to title</button>
+
+    <!-- 3. FIVE FLOORS: an elevator dial that drops as you scroll -->
+    <section class="floors-sec" id="floors" aria-labelledby="floorsHead">
+      <div class="wrap">
+        <p class="eyebrow" data-zh="一夜，五层楼">One night, five floors</p>
+        <h2 id="floorsHead" data-zh="电梯只往下走。">The elevator only goes down.</h2>
+      </div>
+      <div class="wrap floors-grid">
+        <div class="dial-col" aria-hidden="true">
+          <div class="dial">
+            <div class="dial-face">
+              <span style="--a:-60deg">4</span><span style="--a:-30deg">3</span><span style="--a:0deg">2</span><span style="--a:30deg">1</span><span style="--a:60deg">B</span>
+            </div>
+            <div class="needle" id="needle"></div>
+            <div class="dial-cap"></div>
+          </div>
+          <p class="dial-label" id="dialLabel">4F</p>
         </div>
+        <ol class="floor-list">
+          <li class="floor" data-floor="0" data-tag="4F">
+            <figure><img src="./src/landing/img/floor-4f.jpg" alt="The 4F Ballroom: lit dance tiles on a checkered floor" data-zh-alt="4 楼宴会厅：棋盘地板上亮起的舞步格" width="1000" height="562" loading="lazy" /></figure>
+            <div class="floor-text">
+              <p class="floor-no">4F</p>
+              <h3 data-zh="宴会厅">The Ballroom</h3>
+              <p data-zh="1987 年的万圣节舞会还没散场，最后一支舞跳完之前，没有客人能离开。戴面具的舞者只在你移开视线时靠近。">The 1987 Halloween ball is still going, and no guest leaves before the last dance. The masked dancers only move while you look away.</p>
+            </div>
+          </li>
+          <li class="floor" data-floor="1" data-tag="3F">
+            <figure><img src="./src/landing/img/floor-313.jpg" alt="Room 313: the ghost and the guest, LANDLORD and TENANT, by the open door" data-zh-alt="313 号房：门边的鬼魂和客人，房东与房客" width="1000" height="562" loading="lazy" /></figure>
+            <div class="floor-text">
+              <p class="floor-no">313</p>
+              <h3 data-zh="你的房间">Your room</h3>
+              <p data-zh="门外的脚步声停了，门自己开了，走廊空无一人。鬼魂写下：房客不得离开。灯熄的那一刻，它的脸占满整个屏幕。">Footsteps stop outside. The door swings open on an empty corridor. The ghost writes that the tenant may not leave, the lights go out, and its face fills the screen.</p>
+            </div>
+          </li>
+          <li class="floor" data-floor="2" data-tag="2F">
+            <figure><img src="./src/landing/img/floor-213.jpg" alt="Room 213 in the dark: STAY written on the wall in red" data-zh-alt="黑暗中的 213 号房：墙上的红字 STAY" width="1000" height="562" loading="lazy" /></figure>
+            <div class="floor-text">
+              <p class="floor-no">213</p>
+              <h3 data-zh="它看得见你">It can see you</h3>
+              <p data-zh="鬼魂守着门，它可以拦下任何看得见的客人。所以，关灯。黑暗里只剩它的眼睛，墙上的字慢慢浮出来。">The ghost guards the door, and it may stop any guest it can see. So turn the lights off. In the dark only its eyes show, and something is written on the wall.</p>
+            </div>
+          </li>
+          <li class="floor" data-floor="3" data-tag="1F">
+            <figure><img src="./src/landing/img/floor-lobby.jpg" alt="The lobby: the guest ledger on the front desk and a tall figure by the red carpet" data-zh-alt="大堂：前台上的住客登记簿，红地毯边的高个子身影" width="1280" height="720" loading="lazy" /></figure>
+            <div class="floor-text">
+              <p class="floor-no">1F</p>
+              <h3 data-zh="大堂">The Lobby</h3>
+              <p data-zh="登记簿上写着，你在 1987 年 10 月 31 日住进了 313。签字退房就能走。只是，高个子的身影一直在你身后。">The ledger says you checked into 313 on October 31, 1987. Sign out and you can leave. The tall figure keeps getting closer whenever you look away.</p>
+            </div>
+          </li>
+          <li class="floor" data-floor="4" data-tag="B1">
+            <figure><img src="./src/landing/img/floor-b1.jpg" alt="The B1 Archive: the boiler room and the original 1987 lease" data-zh-alt="B1 档案室：锅炉房和 1987 年的原始租约" width="1000" height="562" loading="lazy" /></figure>
+            <div class="floor-text">
+              <p class="floor-no">B1</p>
+              <h3 data-zh="档案室">The Archive</h3>
+              <p data-zh="大堂地板下还有一层。锅炉房里，一只文件柜锁着 313 号房 1987 年的原始租约：没有到期日。">There is a floor under the lobby. In the boiler room, a filing cabinet keeps the original 1987 lease of Room 313. It has no end date.</p>
+            </div>
+          </li>
+        </ol>
       </div>
     </section>
-    <!-- V5 R34: the floor puzzle (dial, fuse box, signature) -->
-    <section class="inspect puzzle" id="puzzle" role="dialog" aria-labelledby="puzzleTitle" aria-describedby="puzzleText" hidden>
-      <h2 class="inspect-title" id="puzzleTitle"></h2>
-      <p class="inspect-text" id="puzzleText"></p>
-      <div class="puzzle-body" id="puzzleBody"></div>
-      <p class="puzzle-msg" id="puzzleMsg" role="status" aria-live="polite"></p>
-      <p class="puzzle-hint" id="puzzleHint" hidden></p>
-      <button class="inspect-close" id="puzzleClose" type="button">Close <kbd>Esc</kbd></button>
-    </section>
-    <section class="inspect" id="inspect" role="dialog" aria-labelledby="inspectTitle" aria-describedby="inspectText" hidden>
-      <h2 class="inspect-title" id="inspectTitle"></h2>
-      <p class="inspect-text" id="inspectText"></p>
-      <p class="inspect-found" id="inspectFound" hidden></p>
-      <div class="inspect-actions" id="inspectActions"></div>
-      <button class="inspect-close" id="inspectClose" type="button">Close <kbd>Esc</kbd></button>
-    </section>
-    <p class="hint" id="hint"><span class="hint-keys">WASD or click to move · E inspect · Shift sneak · F light · I items · J notebook</span><span class="hint-touch">Tap the floor to walk. Tap things to look.</span></p>
 
-    <div class="hud" id="hud">
-      <button type="button" class="pause-btn" id="pauseBtn" aria-label="Pause (P)" title="Pause (P)">II</button>
-      <button type="button" class="turn-btn" id="turnL" aria-label="Turn the view left (Q)" title="Turn left (Q)">&#x21BA;</button>
-      <button type="button" class="turn-btn" id="turnR" aria-label="Turn the view right (R)" title="Turn right (R)">&#x21BB;</button>
-      <button type="button" id="soundBtn" aria-pressed="false">Sound on</button>
-      <button type="button" id="motionBtn" aria-pressed="false">Motion on</button>
-      <button type="button" id="fsBtn" aria-pressed="false" hidden>Fullscreen</button>
+    <!-- 4. GHOSTS: each has one rule -->
+    <section class="ghosts-sec" id="ghosts" aria-labelledby="ghostsHead">
+      <div class="wrap">
+        <p class="eyebrow" data-zh="酒店里的住客">The other guests</p>
+        <h2 id="ghostsHead" data-zh="每个鬼魂，<br />都守着一条规矩。">Every ghost<br />keeps one rule.</h2>
+        <p class="sec-lede" data-zh="它们不会真正伤害你。被碰到会被推开一步；在猎杀模式下，还会灭掉一根蜡烛。">None of them can hurt you for good. A touch pushes you away, and in Hunt mode it puts out one of your candles.</p>
+        <ul class="ghost-grid">
+          <li class="ghost">
+            <div class="ghost-art g-keeper" aria-hidden="true"></div>
+            <h3 data-zh="定规者">The Rulekeeper</h3>
+            <p class="where" data-zh="每一层">Every floor</p>
+            <p data-zh="和你共用租约的鬼魂，用红墨水改条款。它也受自己的规则约束。">Shares your lease and edits it in red ink. Its own rules bind it too.</p>
+          </li>
+          <li class="ghost">
+            <div class="ghost-art g-dancer" aria-hidden="true"></div>
+            <h3 data-zh="戴面具的舞者">Masked dancers</h3>
+            <p class="where" data-zh="4 楼宴会厅">4F Ballroom</p>
+            <p data-zh="只在你移开视线时靠近。转身盯着它们。">Come closer only while you look away. Turn and face them.</p>
+          </li>
+          <li class="ghost">
+            <div class="ghost-art g-double" aria-hidden="true"></div>
+            <h3 data-zh="你的替身">Your double</h3>
+            <p class="where" data-zh="313 号房">Room 313</p>
+            <p data-zh="慢半拍地模仿你的脚步，没有影子。">Copies your steps a beat late. It has no shadow.</p>
+          </li>
+          <li class="ghost">
+            <div class="ghost-art g-sheet" aria-hidden="true"></div>
+            <h3 data-zh="飘浮的床单">The floating sheet</h3>
+            <p class="where" data-zh="213 号房">Room 213</p>
+            <p data-zh="穿墙而过，扑向快速移动的人。潜行，或者用手电筒照它。">Drifts through walls and dives at fast movement. Sneak, or shine the flashlight at it.</p>
+          </li>
+          <li class="ghost">
+            <div class="ghost-art g-tall" aria-hidden="true"></div>
+            <h3 data-zh="高个子身影">The tall figure</h3>
+            <p class="where" data-zh="大堂">Lobby</p>
+            <p data-zh="你一移开视线，它就近一点。它听得见铃声和脚步声。">Creeps closer while you look away. It hears the bell and your footsteps.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 5. FACTS: all from the game itself -->
+    <section class="facts-sec" aria-labelledby="factsHead">
+      <div class="wrap">
+        <h2 id="factsHead" class="sr" data-zh="游戏一览">The game at a glance</h2>
+        <dl class="facts">
+          <div><dt data-zh="层楼">floors</dt><dd>5</dd></div>
+          <div><dt data-zh="个结局">endings</dt><dd>3</dd></div>
+          <div><dt data-zh="个成就">achievements</dt><dd>10</dd></div>
+          <div><dt data-zh="酒店时钟，约 12 分钟">on the hotel clock, about 12 minutes</dt><dd>12:02<small>→1:00</small></dd></div>
+        </dl>
+        <ul class="modes">
+          <li><span class="candles" aria-hidden="true"><i></i><i></i><i class="out"></i></span><b data-zh="猎杀模式">Hunt</b> <span data-zh="三根蜡烛、退房时钟、游荡的鬼魂、每层一道谜题。">Three candles, a ticking clock, wandering ghosts, a puzzle on every floor.</span></li>
+          <li><span class="book" aria-hidden="true"></span><b data-zh="故事模式">Story</b> <span data-zh="没有蜡烛，没有时钟，没有游荡的鬼魂。只有故事。">No candles, no clock, no wandering ghosts. Just the story.</span></li>
+          <li><span class="code" aria-hidden="true">&lt;/&gt;</span><b data-zh="全部用代码生成">Made in code</b> <span data-zh="模型、贴图、鬼脸、音乐和音效，全部由代码实时生成。">Every model, texture, the ghost's face, the music and sound are generated in code.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 6. THE GUIDE -->
+    <section class="guide-sec" id="guide" aria-labelledby="guideHead">
+      <div class="wrap guide-grid">
+        <div>
+          <p class="eyebrow" data-zh="卡关了？">Stuck?</p>
+          <h2 id="guideHead" data-zh="夜班门房<br />留了一本手册。">The night porter<br />left a guide.</h2>
+          <p data-zh="提示从轻到重，你不问就不剧透。还有逐层攻略、案件档案，和三个结局的说明。">Hints start gentle and only spoil when you ask. There is a floor-by-floor walkthrough, the case file, and all three endings.</p>
+          <a class="btn btn-ghost guide-href" href="./guide/" data-zh="打开指南">Open the guide</a>
+        </div>
+        <ul class="guide-links">
+          <li><a class="gl" data-path="getting-started.html" href="./guide/getting-started.html"><span class="gl-no">01</span><span class="gl-t" data-zh="怎么玩">How to play</span><span class="gl-d" data-zh="操作、难度、设置">Controls, difficulty, settings</span></a></li>
+          <li><a class="gl" data-path="hints.html" href="./guide/hints.html"><span class="gl-no">02</span><span class="gl-t" data-zh="分级提示">Hints</span><span class="gl-d" data-zh="先不剧透">No spoilers first</span></a></li>
+          <li><a class="gl" data-path="walkthrough/ballroom.html" href="./guide/walkthrough/ballroom.html"><span class="gl-no">03</span><span class="gl-t" data-zh="逐层攻略">Walkthrough</span><span class="gl-d" data-zh="从宴会厅到档案室">From the ballroom to the archive</span></a></li>
+          <li><a class="gl" data-path="case-file.html" href="./guide/case-file.html"><span class="gl-no">04</span><span class="gl-t" data-zh="案件档案">The case file</span><span class="gl-d" data-zh="鬼魂到底是谁">Who the ghost was</span></a></li>
+          <li><a class="gl" data-path="endings.html" href="./guide/endings.html"><span class="gl-no">05</span><span class="gl-t" data-zh="结局与成就">Endings</span><span class="gl-d" data-zh="三个结局，十个成就">Three endings, ten achievements</span></a></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 7. LAST CALL -->
+    <section class="last-sec" aria-labelledby="lastHead">
+      <img class="last-art" src="./src/landing/img/ending.jpg" alt="" width="1000" height="562" loading="lazy" />
+      <div class="wrap last-copy">
+        <p class="clock" aria-hidden="true">12:58 AM</p>
+        <h2 id="lastHead" data-zh="前台凌晨 1:00 关门。">The front desk closes at 1:00&nbsp;AM.</h2>
+        <p data-zh="你的房间钥匙已经准备好了。">Your key is waiting.</p>
+        <a class="btn btn-primary" href="./play/"><span class="btn-flame" aria-hidden="true"></span><span data-zh="办理入住">Check in</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-grid">
+      <p><b>Midnight Checkout</b> · <span lang="zh-Hans">午夜退房</span></p>
+      <p data-zh="为 Kiroween 制作 · Costume Contest 组">Made for Kiroween · Costume Contest category</p>
+      <ul>
+        <li><a href="./play/" data-zh="开始游戏">Play</a></li>
+        <li><a class="guide-href" href="./guide/" data-zh="指南">Guide</a></li>
+        <li><a href="https://github.com/yenyoong99/Midnight-Checkout" rel="noopener">GitHub</a></li>
+        <li><span data-zh="MIT 许可">MIT licence</span></li>
+      </ul>
     </div>
-    <div class="scare" id="scare" aria-hidden="true"><canvas id="scareFace"></canvas></div>
-    <p class="sr" id="live" role="status" aria-live="polite"></p>
-  </div>
-  <script type="module" src="/src/boot.js"></script>
+  </footer>
+
+  <script type="module" src="/src/landing/landing.js"></script>
 </body>
 </html>

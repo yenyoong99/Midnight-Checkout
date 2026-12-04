@@ -67,7 +67,7 @@ export function collectKeys() {
   for (const s of outroLines({ ...initialContext(), insights: ['faceInPhoto'] })) add(s);
   for (const s of outroLines({ ...initialContext(), burned: true })) add(s);
   // static page text
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8').replace(/<style>[\s\S]*?<\/style>|<script[\s\S]*?<\/script>|<!--[\s\S]*?-->/g, '');
+  const html = readFileSync(new URL('../play/index.html', import.meta.url), 'utf8').replace(/<style>[\s\S]*?<\/style>|<script[\s\S]*?<\/script>|<!--[\s\S]*?-->/g, '');
   for (const m of html.matchAll(/>([^<>]+)</g)) { const s = m[1].replace(/\s+/g, ' ').trim(); if (/[A-Za-z]{2,}/.test(s)) add(s); }
   for (const m of html.matchAll(/(?:aria-label|title)="([^"]+)"/g)) add(m[1]);
   return keys;

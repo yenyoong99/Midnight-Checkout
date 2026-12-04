@@ -6,7 +6,7 @@
 import { chromium } from 'playwright-core';
 import { mkdirSync, existsSync } from 'node:fs';
 
-const url = process.argv[2] || 'http://localhost:4173/';
+const url = process.argv[2] || 'http://localhost:4173/play/';
 const out = process.env.SHOTS_DIR || 'shots-out';
 mkdirSync(out, { recursive: true });
 const CHROMES = [
@@ -38,14 +38,16 @@ const VIEWPORTS = [
 async function open(vp, extra = {}) {
   // the original story checks run with the Hunt-mode puzzle gates off; the puzzle group turns them on
   const { keepIntro, puzzles = false, ball = false, autoFs = false, ...opts } = extra;
-  const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, hasTouch: vp.mobile, isMobile: vp.mobile, ...opts });
+  // the offline service worker is only allowed in the PWA group, so the other checks load the page as before
+  const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, hasTouch: vp.mobile, isMobile: vp.mobile, serviceWorkers: 'block', ...opts });
   if (!autoFs) await ctx.addInitScript(() => { try { localStorage.setItem('mc-autofs', '0'); } catch { /* opaque origin */ } });
   const page = await ctx.newPage();
-  page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errors.push(`[${vp.name}] ${m.type()}: ${m.text()}`); });
+  page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/blocked by Playwright/.test(m.text())) errors.push(`[${vp.name}] ${m.type()}: ${m.text()}`); });
   page.on('pageerror', (e) => errors.push(`[${vp.name}] pageerror: ${e.message}`));
   const q = [puzzles ? null : 'puzzles=off', ball ? null : 'ball=off'].filter(Boolean).join('&');
   await page.goto(q ? `${url}${url.includes('?') ? '&' : '?'}${q}` : url);
-  await page.waitForFunction(() => document.getElementById('loader')?.hidden, null, { timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById('loader')?.hidden, null, { timeout: 30000 })
+    .catch(async (e) => { console.log('loader did not finish:', await page.evaluate(() => document.getElementById('loadStatus')?.textContent).catch(() => '?'), errors.slice(-3)); throw e; });
   if (keepIntro) await page.waitForSelector('#enterBtn');
   if (!keepIntro) {
     // through the R16 warning, a skipped R28 intro and the title screen
@@ -1173,7 +1175,8 @@ async function polish(vp) {
   if (vp.mobile) {
     check(`${L}: the joystick shows on touch, clear of the lease`, await W(() => {
       const s = document.getElementById('stick'), r = s.getBoundingClientRect(), pnl = document.getElementById('panel').getBoundingClientRect();
-      return !s.hidden && r.bottom <= pnl.top && r.left >= 0;
+      const apart = r.bottom <= pnl.top || r.right <= pnl.left; // above the drawer (upright) or beside the card (on its side)
+      return !s.hidden && apart && r.left >= 0;
     }));
     const box = await W(() => document.getElementById('stick').getBoundingClientRect().toJSON());
     const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
@@ -1321,7 +1324,80 @@ async function rotate() {
   await q.ctx.close();
 }
 
-// ONLY=intro|detective|haunt|play|explore|replay|fullscreen|keyboard|reduced|audio|cinematic|hunt|atmo|puzzles|ballroom|archive|polish|report|i18n|autofs|rotate runs one group
+// PWA (manifest, icons, offline worker, the iPhone note) and the phone-on-its-side layout
+async function pwa() {
+  const vp = VIEWPORTS[0];
+  const { ctx, page } = await open(vp, { keepIntro: true, serviceWorkers: 'allow' });
+  const m = await page.evaluate(async () => {
+    const href = document.querySelector('link[rel=manifest]').href;
+    const man = await (await fetch(href)).json();
+    const icons = await Promise.all(man.icons.map(async (i) => (await fetch(new URL(i.src, href))).status));
+    const apple = (await fetch(document.querySelector('link[rel=apple-touch-icon]').href)).status;
+    const reg = await Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise((r) => setTimeout(() => r(false), 6000))]);
+    return { name: man.name, display: man.display, orientation: man.orientation, icons, apple, reg, iosMeta: Boolean(document.querySelector('meta[name=apple-mobile-web-app-capable]')) };
+  });
+  check('pwa: manifest (fullscreen, landscape), every icon loads, iOS home-screen tags', m.name === 'Midnight Checkout' && m.display === 'fullscreen' && m.orientation === 'landscape'
+    && m.icons.every((s) => s === 200) && m.apple === 200 && m.iosMeta, JSON.stringify(m));
+  check('pwa: the offline service worker is registered', m.reg);
+  check('pwa: no iPhone note in desktop Chrome', await page.evaluate(() => document.getElementById('installTip').hidden));
+  await ctx.close();
+  // an iPhone in Safari: the note on the warning screen, dismissed for good with Got it
+  const ios = await open(VIEWPORTS[1], { keepIntro: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
+  check('pwa: iPhone Safari is told how to add the game to the Home Screen', await ios.page.evaluate(() => !document.getElementById('installTip').hidden));
+  await shot(ios.page, VIEWPORTS[1], 'd0-ios-install-tip');
+  await ios.page.tap('#installTipClose');
+  await ios.page.reload();
+  await ios.page.waitForFunction(() => document.getElementById('loader').hidden);
+  check('pwa: Got it hides the note for good', await ios.page.evaluate(() => document.getElementById('installTip').hidden));
+  await ios.ctx.close();
+}
+
+async function landscapePhone() {
+  const vp = { name: 'iphone-land', width: 844, height: 390, mobile: true };
+  const { ctx, page } = await open(vp);
+  await page.evaluate(() => { window.__mc.world.calm = true; });
+  await page.waitForTimeout(600);
+  const r = await page.evaluate(() => {
+    const box = (id) => document.getElementById(id).getBoundingClientRect();
+    const hit = (a, b) => !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+    const stick = box('stick'), panel = box('panel'), status = box('status'), hud = box('hud'), cb = box('caseBtns');
+    const shown = (id) => getComputedStyle(document.getElementById(id)).display !== 'none';
+    return {
+      stickBottomLeft: stick.left < 60 && innerHeight - stick.bottom < 40, panelRight: innerWidth - panel.right < 40 && panel.left > innerWidth / 2,
+      apart: [[stick, panel], [status, panel], [status, stick], [status, hud], [hud, cb]].every(([a, b]) => !hit(a, b)),
+      hudTrim: !shown('soundBtn') && !shown('motionBtn') && shown('pauseBtn'),
+    };
+  });
+  check('landscape: joystick bottom-left, lease bottom-right, nothing overlaps, top bar trimmed', r.stickBottomLeft && r.panelRight && r.apart && r.hudTrim, JSON.stringify(r));
+  await clear(page, 'landscape 313', ['door', 'player']);
+  await shot(page, vp, 'd1-landscape');
+  await page.evaluate(() => window.__mc.world.clickAt(2.2, 0.3, 'phone313'));
+  await page.waitForSelector('#inspect:not([hidden])', { timeout: 9000 });
+  check('landscape: the inspection card sits inside the screen', await page.evaluate(() => { const b = document.getElementById('inspect').getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight; }));
+  await ctx.close();
+}
+
+// The website at / (landing page): loads cleanly, links into the game and the guide, every local link resolves
+async function site() {
+  for (const vp of [VIEWPORTS[0], VIEWPORTS[1]]) {
+    const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, hasTouch: vp.mobile, isMobile: vp.mobile, serviceWorkers: 'block' });
+    const page = await ctx.newPage();
+    page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/blocked by Playwright/.test(m.text())) errors.push(`[${vp.name} site] ${m.type()}: ${m.text()}`); });
+    page.on('pageerror', (e) => errors.push(`[${vp.name} site] pageerror: ${e.message}`));
+    const root = new URL('../', url).href; // the site root (the game is at /play/)
+    await page.goto(root);
+    await page.waitForLoadState('networkidle');
+    const links = await page.evaluate(() => [...new Set([...document.querySelectorAll('a[href]')].map((a) => a.href).filter((h) => h.startsWith(location.origin)).map((h) => h.split('#')[0]))]);
+    const bad = [];
+    for (const l of links) { const r = await page.request.get(l); if (r.status() !== 200) bad.push(`${r.status()} ${l}`); }
+    check(`${vp.name} site: the website loads and every link on it resolves (${links.length})`, links.length > 3 && bad.length === 0, bad.join(', '));
+    check(`${vp.name} site: it leads into the game and the guide`, links.some((l) => /\/play\/$/.test(l)) && links.some((l) => /\/guide\/$/.test(l)));
+    await shot(page, vp, 'e0-site');
+    await ctx.close();
+  }
+}
+
+// ONLY=intro|detective|haunt|play|explore|replay|fullscreen|keyboard|reduced|audio|cinematic|hunt|atmo|puzzles|ballroom|archive|polish|report|i18n|autofs|rotate|pwa|landscape|site runs one group
 const only = process.env.ONLY;
 const run = (name) => !only || only === name;
 if (run('intro')) await intro();
@@ -1345,6 +1421,9 @@ if (run('report')) for (const vp of VIEWPORTS) await report(vp);
 if (run('i18n')) for (const vp of VIEWPORTS) await i18n(vp);
 if (run('autofs')) await autofs();
 if (run('rotate')) await rotate();
+if (run('pwa')) await pwa();
+if (run('landscape')) await landscapePhone();
+if (run('site')) await site();
 console.log(errors.length ? 'CONSOLE ISSUES:\n' + errors.join('\n') : 'No console errors or warnings');
 await browser.close();
 const failed = results.filter((r) => !r.ok).length;

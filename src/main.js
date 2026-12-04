@@ -13,6 +13,7 @@ import { createCaseFile } from './ui/casefile.js';
 import { createScreens } from './ui/screens.js';
 import { createPuzzle } from './ui/puzzle.js';
 import { createJoystick } from './ui/joystick.js';
+import { createInstall, isStandalone } from './ui/install.js';
 import { createPause } from './ui/pause.js';
 import { createReport, achievementList } from './ui/report.js';
 import { nightReport, readEarned, ACHIEVEMENTS } from './report.js';
@@ -403,7 +404,10 @@ function loop(now) {
   // R10.4: the joystick shows on touch screens while you can move
   const showStick = coarse.matches && !PREGAME.has(machine.state) && !pauseMenu.isOpen && !['done', 'trueDone', 'expired', 'caught'].includes(machine.state);
   if (stickEl.hidden === showStick) { stickEl.hidden = !showStick; if (!showStick) joystick.stop(); }
-  if (showStick) stickEl.style.bottom = `${Math.max(12, game.clientHeight - panel.getBoundingClientRect().top + game.getBoundingClientRect().top + 10)}px`;
+  if (showStick) {
+    const pr = panel.getBoundingClientRect(), under = pr.left < 150;
+    stickEl.style.bottom = under ? `${Math.max(12, game.clientHeight - pr.top + game.getBoundingClientRect().top + 10)}px` : '14px';
+  }
   // R10.4: a large Inspect button for touch, bottom-right above the lease drawer
   const showAct = coarse.matches && Boolean(world.focus) && !blocked;
   if (actBtn.hidden === showAct) actBtn.hidden = !showAct;
@@ -424,6 +428,7 @@ document.addEventListener('visibilitychange', () => {
 // UI plumbing
 initDrawer({ panel, btn: $('drawerBtn'), onChange: () => requestAnimationFrame(() => scene.resize()) });
 new ResizeObserver(() => scene.resize()).observe(panel);
+createInstall({ tip: $('installTip'), tipClose: $('installTipClose'), installBtn: $('installBtn'), say });
 const fullscreen = initFullscreen({ target: game, btn: $('fsBtn'), say, onChange: () => requestAnimationFrame(() => scene.resize()) });
 // Phones: after ENTER HOTEL, suggest turning sideways while the phone is upright (Android also locks landscape)
 const phone = () => matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
@@ -512,7 +517,7 @@ const screenSettings = {
 };
 const screens = createScreens({
   send,
-  onEnter: () => { if (autoFs) fullscreen.enter({ landscape: phone() }); unlockAudio(); entered = true; paintRotateTip(); clearTimeout(rotateTimer); rotateTimer = setTimeout(dismissRotate, 8000); },
+  onEnter: () => { if (autoFs && !isStandalone()) fullscreen.enter({ landscape: phone() }); unlockAudio(); entered = true; paintRotateTip(); clearTimeout(rotateTimer); rotateTimer = setTimeout(dismissRotate, 8000); },
   settings: screenSettings,
 });
 const pauseMenu = createPause({
@@ -528,7 +533,7 @@ const pauseMenu = createPause({
 const paintAll = paintToggles;
 paintToggles = () => { paintAll(); screens.repaint(); pauseMenu.repaint(); };
 // the player's guide (built next to the game in guide/): the Chinese pages when the game is in Chinese
-const paintGuideLink = () => { $('guideLink').href = getLang() === 'zh' ? './guide/zh/' : './guide/'; };
+const paintGuideLink = () => { $('guideLink').href = getLang() === 'zh' ? '../guide/zh/' : '../guide/'; };
 onLang(() => { paintGuideLink(); translatePage(document.body); paintToggles(); paintAchievements(); paintStatus(machine.ctx); });
 paintGuideLink();
 setLang(getLang()); // sets <html lang> and translates the page for a saved choice
