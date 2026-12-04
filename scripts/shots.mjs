@@ -1,13 +1,25 @@
-// V4 browser check. Usage: npm run preview, then node scripts/shots.mjs [url]
+// Browser check: 500+ checks at three screen sizes, with screenshots.
+// Usage: npm run build && npm run preview, then node scripts/shots.mjs [url]
+//   ONLY=<group>   run one group (listed at the bottom of this file)
+//   CHROME_PATH    path to Chrome or Chromium (default: the usual place on macOS, Linux or Windows)
+//   SHOTS_DIR      where screenshots go (default: shots-out/, not committed; a curated set lives in docs/screenshots/)
 import { chromium } from 'playwright-core';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, existsSync } from 'node:fs';
 
 const url = process.argv[2] || 'http://localhost:4173/';
-const out = 'docs/shots/v4';
+const out = process.env.SHOTS_DIR || 'shots-out';
 mkdirSync(out, { recursive: true });
+const CHROMES = [
+  process.env.CHROME_PATH,
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+].filter(Boolean);
+const executablePath = CHROMES.find((p) => existsSync(p));
+if (!executablePath) { console.error('Chrome not found. Set CHROME_PATH to your Chrome or Chromium.'); process.exit(2); }
 const browser = await chromium.launch({
-  executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  args: ['--use-angle=metal', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  executablePath,
+  args: [process.platform === 'darwin' ? '--use-angle=metal' : '--use-angle=default', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 });
 const errors = [];
 const results = [];

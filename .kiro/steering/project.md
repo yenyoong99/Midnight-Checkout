@@ -1,16 +1,16 @@
 ---
 inclusion: always
 ---
-# Midnight Checkout: project rules (V4 "The Hotel Remembers", V5 additions in requirements section 20)
+# Midnight Checkout: project rules (V4 "The Hotel Remembers" + V5 "The Hotel Wants You to Stay")
 
 - Pure front end: HTML, CSS, JavaScript, Three.js, Vite. No backend, no network calls at runtime. Static build via `npm run build`.
-- Spec: `.kiro/specs/midnight-checkout/requirements.md` (V4, R1–R25). Build it in the phases of R25, one phase at a time, and report after each phase (features, files, limitations, tests, build, remaining work).
+- Spec: `.kiro/specs/midnight-checkout/requirements.md` (V4: R1–R30; V5: section 20, R31–R36). Build in phases, one at a time, and report after each phase (features, files, limitations, tests, build, remaining work). `tasks.md` records every phase.
 - Theme: Halloween Night, October 31, 1987 (R26–R30). Every floor has its own Halloween decorations; they are inspectable where it makes sense, react to story state, reset on Replay, and never block collision, paths or mandatory interactions.
-- The original R1–R9 story (Room 313 → Room 213 → Lobby) must always stay completable, from the lease alone and by moving the character. Optional investigation never blocks it.
-- Hotel Midnight has three floors: Room 313, Room 213, Lobby. Only the current floor is shown during play; the outro shows the whole tower.
-- Start: horror warning (ENTER HOTEL unlocks audio) → skippable Halloween intro → title screen → New Game. No audio before that click. Replay restarts play directly.
+- The original R1–R9 story (Room 313 → Room 213 → Lobby) must always stay completable: in Story mode from the lease alone and by moving the character; in Hunt mode through each floor's puzzle, whose clues are on the same floor. Optional investigation never blocks it.
+- Hotel Midnight has five floors: 4F Ballroom (the night starts here), Room 313, Room 213, Lobby, B1 Archive (reached through a hatch with the key from the diary; the true ending). Only the current floor is shown during play; the outros show the whole tower.
+- Start: horror warning (ENTER HOTEL unlocks audio and goes fullscreen, a setting) → skippable Halloween intro → title screen → New Game in the 4F Ballroom. No audio before that click. Replay restarts play directly in the ballroom; P pauses.
 - Camera: an angled top-down view at one of three fixed angles (20°, 45°, 70°), chosen with Q / R or the HUD buttons (V5 R32); no free camera. Code may follow the player inside the room, re-fit, zoom for story beats, pan between floors and zoom out for the outro. Door, Player and the Rulekeeper ghost stay on screen in the R8.3 story states. Reduced motion uses the static whole-room fit.
-- Movement: WASD / arrows (screen-relative), Shift to sneak, click or tap to walk (A* on the same solids as collision), E / Space to inspect, F flashlight, I items, J notebook, Esc to close, M to mute. Movement is locked during scripted beats.
+- Movement: WASD / arrows (screen-relative), Shift to sneak, click or tap to walk (A* on the same solids as collision), touch joystick, E / Space to inspect, F flashlight, I items, J notebook, Q / R turn the view, P pause, Esc to close, M to mute. Movement is locked during scripted beats.
 - The 3D canvas fills the viewport. The lease is an overlay: bottom-left card on desktop, bottom drawer on phones.
 - One full-screen scare per run (313 reveal), drawn as an original pixel face in code. Opacity ramps over at least 300 ms, never white, never strobing. Reduced motion shows a still face without lunge or shake.
 - All shapes, textures and sounds are original and generated in code. No imported models, images or copyrighted characters.

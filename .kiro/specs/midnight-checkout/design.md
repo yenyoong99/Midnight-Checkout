@@ -1,4 +1,4 @@
-# Design: Midnight Checkout V4 (Phases 1–4 built; Phase 5 outlined)
+# Design: Midnight Checkout (V4 and V5 built)
 
 ## Architecture
 Two model layers, several listeners. Listeners never call each other.
@@ -126,5 +126,12 @@ stoppedActor(ctx)   = ghostSees(ctx) ? 'player' : null
 - `node --test`: rules (door, sight incl. LOS/distance/room), every transition, optional loops, unseen walk, dark room waits for EXIT, repeated/out-of-order events, inspect validation, Replay from 18 states (timers, run id), pause/resume, reduced-motion scare minimum; nav (detours, wall clicks, sliding, LOS); world (keyboard acceleration and collision, click paths, click-to-inspect, focus and hold, ghost one tile behind, doorway as TRY, all walk-driven beats complete from the world, swap choreography, 213 stop and push-back, dark exit, Replay during movement, reduced motion).
 - Browser (`scripts/shots.mjs`): three viewports, lease-only full run, movement-driven run on desktop (keyboard + mouse) and phone (taps), Replay in 8 states, fullscreen, keyboard-only run, reduced motion, console errors.
 
-## Later phase (not built yet)
-- Phase 5: virtual joystick and touch buttons, settings, pause menu, loading screen, performance pass.
+## V5 (section 20 of the requirements)
+- Difficulty (R31): `ctx.mode` hunt/story; `HURT` puts out a candle (grace period, never in a beat); the last one goes to `caught` and `RESPAWN` replays the floor's arrival from its checkpoint (`checkpoint: true` transitions), keeping clues and the clock; `machine.tick(ms)` runs the checkout clock (12:02 → 1:00 AM over 12 minutes) and `expired` ends the night.
+- View and atmosphere (R32, R33): three camera angles (`scene.turn`), movement screen-relative via `getViewYaw`; light failures, edge figures and off-screen sounds are pure functions of state time in `anomalies.js`.
+- Puzzles (R34, `puzzles.js`): `PUZZLE` answers are checked in the machine; `gateOpen` closes LEAVE_BALL, SWAP, LIGHTS_OFF and SIGN in Hunt mode until the floor's puzzle is solved. The dance is walked: the world reports `STEP` after 0.22 s on a tile.
+- Floors (R35, R36): floor 4 (`ball`, `ballExit`) opens the night (`prologue` option); floor 0 (`toArchive`, `archive`, `toBoiler`, `burning`, `trueOutro`, `trueDone`, and `CLIMB` back up). The B1 key comes from the diary.
+- Report and achievements (`report.js`), Chinese interface (`i18n.js`, `i18n-zh.js`: every sentence through `t()` keyed by its English text), pause menu, joystick, loading screen (`boot.js`), fullscreen and landscape on start.
+
+## Not built
+- A Chinese pixel font; testing beyond desktop Chrome (Safari, Firefox, real phones).

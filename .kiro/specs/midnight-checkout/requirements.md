@@ -1,4 +1,6 @@
-# MIDNIGHT CHECKOUT V4
+# MIDNIGHT CHECKOUT V4 + V5
+
+> Status: V4 (sections 1–19, R1–R30) and the approved V5 additions (section 20, R31–R36) are built. Where V5 changes a V4 rule, section 20 says so. Progress per phase is in `tasks.md`.
 ## Complete Developer Requirements & Technical Specification
 
 **Project codename:** Hotel Midnight  

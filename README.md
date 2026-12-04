@@ -1,6 +1,17 @@
 # Midnight Checkout
 
-A pixel horror puzzle in Hotel Midnight. Walk the rooms, inspect what you find, and escape by editing the lease. You and a ghost trap each other with the same lease. Every edit you make changes the room, and the ghost answers with an edit of its own. Escape from Room 313 down to the front desk and check out. One run takes about 60–90 seconds. Made for the Kiroween Costume Contest.
+A pixel horror puzzle in Hotel Midnight, on Halloween night 1987. You and a ghost trap each other with the same lease: every edit you make changes the room, and the ghost answers with an edit of its own. Five floors, from the frozen 1987 ballroom down to the boiler room under the lobby; three endings; a case to solve on the way. Everything you see and hear (models, textures, the ghost's face, music and sound) is generated in code. English and 中文.
+
+Made for **Kiroween** (category: Costume Contest).
+
+**Play online:** <!-- TODO: your GitHub Pages link, e.g. https://<user>.github.io/<repo>/ -->
+
+| | |
+|---|---|
+| ![Title screen](docs/screenshots/desktop-07-title.png) | ![The 4F Ballroom: the last dance](docs/screenshots/desktop-91-dance.png) |
+| ![Room 213 in the dark: STAY](docs/screenshots/desktop-53-scrawl.png) | ![The true ending: five floors](docs/screenshots/desktop-98-true-ending.png) |
+
+More in [`docs/screenshots/`](docs/screenshots/).
 
 ## Run
 
@@ -10,13 +21,13 @@ npm run dev        # http://localhost:5173
 npm test           # state machine, rules, collision, pathfinding and world tests
 npm run build      # static site in dist/
 npm run preview    # serve dist/ on http://localhost:4173
-node scripts/shots.mjs   # browser check against the preview server (needs Chrome); ONLY=<group> runs one group
+node scripts/shots.mjs   # browser check against the preview server (needs Chrome; see Testing)
 ```
 
-`dist/` is plain static files with relative paths. Upload it to any static host.
+`dist/` is plain static files with relative paths. Upload it to any static host. The included workflow (`.github/workflows/pages.yml`) builds, tests and publishes it with GitHub Pages on every push to `main`: in the repository, set Settings → Pages → Source to **GitHub Actions** once.
 
 ## How to play
-**Start.** The game opens with a content warning. **ENTER HOTEL** goes fullscreen (on Android phones also sideways; Settings can turn this off), turns sound on (you can mute it with Sound at any time) and plays a 26-second Halloween intro: the moon, the hotel in fog, your arrival, the bell that rings by itself, the ledger writing Room 313. **Skip intro** or Esc jumps to the title screen; **New Game** starts in Room 313.
+**Start.** The game opens with a content warning. **ENTER HOTEL** goes fullscreen (on Android phones also sideways; Settings can turn this off), turns sound on (you can mute it with Sound at any time) and plays a 26-second Halloween intro: the moon, the hotel in fog, your arrival, the bell that rings by itself, the ledger writing Room 313. **Skip intro** or Esc jumps to the title screen; **New Game** starts on the 4F Ballroom.
 
 **Moving and looking.** **P** (or the II button) pauses, with all the settings, Restart and Quit to title. On a touch screen a joystick sits bottom-left (a light push sneaks). **Q** / **R** (or the ↺ ↻ buttons) turn the view between three angles. WASD or the arrow keys walk (up on the keyboard is up on screen, at any angle), Shift sneaks, click or tap the floor to walk there. When something is in reach it gets a dashed outline and a prompt: press **E** (or Space, or click/tap it) to inspect. Esc closes the card. M mutes. During scripted moments you cannot move.
 
@@ -26,9 +37,9 @@ node scripts/shots.mjs   # browser check against the preview server (needs Chrom
 
 **Puzzles (Hunt mode).** Each floor's way out waits for a puzzle. In 313 you need a pen to swap signatures, and it is in the locked nightstand drawer. In 213 the lamp is wired to a fuse box: find its circuit before the lease can turn it off (the wrong switch lets the ghost see you). In the lobby the ledger only takes the signature you checked in with in 1987. Everything you need is in the room; three misses bring a hint. Story mode skips the puzzles.
 
-**Ghosts.** The Rulekeeper is not alone. In 313 a double of you appears after the scare and copies your steps. In 213 a sheet ghost drifts through the walls and dives at fast movement: hold **Shift** to sneak, or turn on the flashlight (**F**, from the wardrobe) and it flees. In the lobby a tall figure only moves while you look away: keep your eyes on it and it goes. You can hide in the wardrobe, the bath and under the front desk. A touch pushes you away, goes in your notebook and, in Hunt mode, puts out a candle.
+**Ghosts.** The Rulekeeper is not alone. In 313 a double of you appears after the scare and copies your steps. In 213 a sheet ghost drifts through the walls and dives at fast movement: hold **Shift** to sneak, or turn on the flashlight (**F**, from the wardrobe) and it flees. In the lobby a tall figure, and in the ballroom the masked dancers, only move while you look away: keep your eyes on them and they go. You can hide in the wardrobe, the bath and under the front desk. A touch pushes you away, goes in your notebook and, in Hunt mode, puts out a candle.
 
-You can play the whole story from the lease alone, or by walking: walking into the open door while you hold TENANT is the same as **Try the door**, walking up to the ghost in Room 213 is the same as **Walk to the door**, and in the dark you can walk out yourself.
+In Story mode you can play the whole story from the lease alone, or by walking: walking into the open door while you hold TENANT is the same as **Try the door**, walking up to the ghost in Room 213 is the same as **Walk to the door**, and in the dark you can walk out yourself.
 
 
 **4F Ballroom** (the night starts here)
@@ -63,12 +74,26 @@ It is October 31, 1987. Each floor is dressed for the hotel's Halloween ball: a 
 
 The lights fail now and then, someone knocks at a door you are not looking at, and a figure stands at the edge of the room until you turn to face it. The hotel grows stranger as you go down. After the face, the clock in 313 ticks backwards and a shadow crosses the floor with nobody to cast it. In 213 the mirror stops copying you, and when the lights go out something writes on the wall. Every part of the hotel has its own original music, generated in code: a music-box waltz on the title screen, the lobby's out-of-tune piano, a drone that rises when a ghost gets close.
 
-## Kiro features used
+## Testing
 
-- **Spec**: `.kiro/specs/midnight-checkout/` holds the V4 requirements (R1–R25), the design (machine, world layer, camera) and tasks by phase. Phases 1–4 are built (movement, detective systems, ghost AI, cinematic horror). The two rules (door blocks the TENANT; the ghost stops guests it can see) are written as acceptance criteria before code.
-- **Steering**: `.kiro/steering/project.md` fixes the stack, the three floors, state ownership (machine, world, listeners), controls, the one-scare limit, the no-flash rule, ink colours and the palette.
-- **Vibe coding**: visual passes driven by screenshots of every scene at three screen sizes.
-- Not used: MCP servers and hooks. Screenshots come from `scripts/shots.mjs` (playwright-core driving local Chrome).
+- `npm test`: about 100 unit tests (node:test, no browser): the state machine and every transition, the lease rules, collision and pathfinding, the world at 60 fps with a fake clock, ghost AI and senses, puzzles, candles and checkpoints, a complete "perfect night" that finds every clue, a seeded Replay stress test (400 random runs), and a check that every sentence has a Chinese translation.
+- `node scripts/shots.mjs`: about 530 browser checks in desktop Chrome at 1280×720, 390×780 (phone) and 780×390 (phone landscape), driving the real page with mouse, keyboard and touch; it fails on any console error. Run `npm run build && npm run preview` first. `ONLY=<group>` runs one group; `CHROME_PATH` points it at your Chrome or Chromium; screenshots go to `shots-out/`.
+- Two URL flags exist for those checks: `?ball=off` starts in Room 313 without the ballroom, `?puzzles=off` turns the Hunt-mode puzzle gates off.
+- Not tested: Safari, Firefox and real phones (phones are emulated in desktop Chrome).
+
+## How Kiro was used
+
+<!--
+TODO, in your own words. Judges read this section to see how you used Kiro, so describe only what you actually did in Kiro.
+The rules ask about: which Kiro app (IDE, CLI, Web, Crew), spec-driven development, steering docs, agent hooks,
+custom agents, MCP, property-based testing, Kiro powers. Also say plainly if you used other AI tools, and for which parts.
+-->
+
+What is in the repository:
+
+- **Spec** (`.kiro/specs/midnight-checkout/`): `requirements.md` (V4: R1–R30 with acceptance tests; V5 in section 20: R31–R36), `design.md` (state machine, world layer, camera, AI, audio, anomalies, puzzles), `tasks.md` (every phase as checked tasks).
+- **Steering** (`.kiro/steering/project.md`, always included): stack, floors, state ownership, controls, the one-scare and no-flash rules, palette, translation rule.
+- **Hooks:** <!-- TODO: none yet; add only hooks you really use in Kiro (for example: run `npm test` when a file in src/ is saved) -->
 
 ## Structure
 
@@ -81,15 +106,15 @@ src/rules.js        blocksActor (313 door), ghostSees (213: lights, line of sigh
 src/world/          layout, collision + A* + line of sight, interactive objects, world controller
 src/ui/inspect.js   inspection card and prompt
 src/timing.js       durations shared by machine and scene
-src/lease.js        lease pages: 313, 213, Guest Ledger
+src/lease.js        lease pages: ballroom dance card, 313, 213, Guest Ledger, the 1987 lease in B1
 src/scene.js        Three.js: draws world bodies, lights, follow camera, picking, effects per state
-src/scene-build.js  floors, props, pixel textures, actors
+src/scene-build.js  the five floors, props, pixel textures, actors
 src/scene-intro.js  Halloween intro: exterior, front desk, 313 corridor
-src/scene-halloween.js  decorations for the three floors
+src/scene-halloween.js  Halloween decorations and the anomalies (mirror, clock, wall writing, shadow)
 src/ui/screens.js   warning, intro captions, title menu
 src/ui/casefile.js  Items, Evidence (compare), Notes, Lease history
 src/clues.js        evidence, items, insights, notebook pages
-src/ai/             ghost state machines, senses, the four ghosts
+src/ai/             ghost state machines, senses, the five ghosts (Mimic, Floater, Watcher, dancers, Rulekeeper)
 src/scene-ghosts.js ghost models, flashlight beam
 src/scare.js        full-screen pixel ghost face
 src/audio.js        WebAudio: five channels, score and ambience, effects, heartbeat
@@ -105,9 +130,12 @@ src/ui/joystick.js  touch joystick
 src/boot.js         loading screen and chunk loading (the page entry)
 src/ui.js           drawer and fullscreen plumbing
 test/               node:test with a fake scheduler (machine only, and machine + world at 60 fps)
-scripts/shots.mjs   browser check: 3 sizes, lease run, movement run, detective, ghosts, audio, anomalies, replay, fullscreen, keyboard, reduced motion
+scripts/shots.mjs   browser checks at 3 sizes (see Testing)
+.kiro/              spec (requirements, design, tasks) and steering
+.github/workflows/  GitHub Pages build and deploy
+docs/               screenshots, demo script, verification notes
 ```
 
 ## Credits
 
-All art, textures and sounds are generated in code. Pixel font: Press Start 2P (OFL) via `@fontsource/press-start-2p`. 3D: three.js (MIT). Build: Vite. License: MIT.
+All art, textures and sounds are generated in code. Pixel font: Press Start 2P (OFL) via `@fontsource/press-start-2p`; Chinese uses the system's Chinese font. 3D: three.js (MIT). Build: Vite. License: MIT.
