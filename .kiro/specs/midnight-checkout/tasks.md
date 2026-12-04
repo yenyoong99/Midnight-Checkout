@@ -140,3 +140,17 @@
 - [x] ENTER HOTEL also goes fullscreen inside that click, then the intro plays; a refusal is silent; Settings "Fullscreen on start" (on by default, kept on the device); the warning card says so; the fullscreen and drawer buttons are translated
 - [x] Phones: Android also locks landscape once fullscreen; iOS cannot be turned by a page, so an upright phone gets a small card suggesting landscape, gone when the phone turns or on "Keep portrait" (for the visit); never blocks play
 - [x] Browser groups `autofs` and `rotate`
+
+## Player's guide and deployment (done)
+- [x] `guide/`: VitePress site in English and Chinese: how to play, controls, walkthrough per floor, graded hints (collapsed), ghosts, case file, endings and achievements (R39)
+- [x] GitHub Pages workflow: lint, test, build game and guide; the guide's base path comes from `actions/configure-pages`, so it works on the custom domain and on `<user>.github.io/<repo>/`
+- [x] ESLint, `npm run check`, `.githooks/pre-commit` (lint and unit tests before every commit), Kiro hooks in `.kiro/hooks/`
+
+## V5.7 Website, installable app, phones on their side (done)
+- [x] Website at `/` (`index.html`, `src/landing/`), the game moved to `/play/` (`play/index.html`), the guide at `/guide/`; one Vite build with two inputs; `DESIGN.md` holds the shared look (R37.1)
+- [x] PWA: `public/manifest.webmanifest` (opens `/play/`, fullscreen, landscape), icons drawn by `scripts/make-icons.mjs`, iOS tags, network-first offline worker `public/play/sw.js` (R37.2, R37.4)
+- [x] iPhone / iPad: Add to Home Screen note on the warning screen, the fullscreen line hidden there; Chromium: Install app on the title screen (`src/ui/install.js`) (R37.3)
+- [x] Landscape phones: joystick bottom-left, lease and Inspect bottom-right, trimmed top bar, status beside the joystick, safe-area margins on every overlay, camera fits beside the card (R38)
+- [x] Browser groups `pwa`, `landscape` and `site`; the other groups block the service worker so they load the page exactly as before
+- [ ] Real devices: iPhone home-screen app, Android install and landscape lock, Safari and Firefox
+

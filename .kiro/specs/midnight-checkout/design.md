@@ -133,5 +133,11 @@ stoppedActor(ctx)   = ghostSees(ctx) ? 'player' : null
 - Floors (R35, R36): floor 4 (`ball`, `ballExit`) opens the night (`prologue` option); floor 0 (`toArchive`, `archive`, `toBoiler`, `burning`, `trueOutro`, `trueDone`, and `CLIMB` back up). The B1 key comes from the diary.
 - Report and achievements (`report.js`), Chinese interface (`i18n.js`, `i18n-zh.js`: every sentence through `t()` keyed by its English text), pause menu, joystick, loading screen (`boot.js`), fullscreen and landscape on start.
 
+## Site, app and layout (V5.7)
+- One static build, three entry points: `index.html` (website, `src/landing/`), `play/index.html` (the game; `src/boot.js` loads `main.js`), `guide/` (VitePress, built into `dist/guide`). Every path is relative (Vite `base: './'`), so the same `dist/` works on any host or sub-path.
+- PWA: the manifest at the root opens `./play/` with scope `./play/`; `public/play/sw.js` is registered by `boot.js` in production only, network-first, same-origin GET only. `src/ui/install.js` decides between the iOS note and the Chromium install button; installed (standalone), ENTER HOTEL skips the fullscreen request.
+- Landscape phones (`pointer: coarse` + landscape + height ≤ 500 px): the lease panel moves to the bottom right; `scene.computeBase` also tries the area left of the panel; the joystick is lifted above the panel only when the panel is underneath it (portrait). Safe areas are margins of `env(safe-area-inset-*)` on each overlay, so they add to the existing offsets and are 0 elsewhere.
+- Visual language for the website, the game UI and the guide: `DESIGN.md`.
+
 ## Not built
 - A Chinese pixel font; testing beyond desktop Chrome (Safari, Firefox, real phones).

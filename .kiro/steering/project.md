@@ -3,7 +3,8 @@ inclusion: always
 ---
 # Midnight Checkout: project rules (V4 "The Hotel Remembers" + V5 "The Hotel Wants You to Stay")
 
-- Pure front end: HTML, CSS, JavaScript, Three.js, Vite. No backend, no network calls at runtime. Static build via `npm run build`.
+- Pure front end: HTML, CSS, JavaScript, Three.js, Vite. No backend, no network calls at runtime (the offline service worker only caches the site's own files). Static build via `npm run build` (website + game) and `npm run build:all` (+ guide).
+- Three entry points, all relative paths: the website at `/` (`index.html`, `src/landing/`), the game at `/play/` (`play/index.html`), the player's guide at `/guide/` (`guide/`, VitePress, English and Chinese). The look of all three follows `DESIGN.md`.
 - Spec: `.kiro/specs/midnight-checkout/requirements.md` (V4: R1–R30; V5: section 20, R31–R36). Build in phases, one at a time, and report after each phase (features, files, limitations, tests, build, remaining work). `tasks.md` records every phase.
 - Theme: Halloween Night, October 31, 1987 (R26–R30). Every floor has its own Halloween decorations; they are inspectable where it makes sense, react to story state, reset on Replay, and never block collision, paths or mandatory interactions.
 - The original R1–R9 story (Room 313 → Room 213 → Lobby) must always stay completable: in Story mode from the lease alone and by moving the character; in Hunt mode through each floor's puzzle, whose clues are on the same floor. Optional investigation never blocks it.
@@ -11,7 +12,8 @@ inclusion: always
 - Start: horror warning (ENTER HOTEL unlocks audio and goes fullscreen, a setting) → skippable Halloween intro → title screen → New Game in the 4F Ballroom. No audio before that click. Replay restarts play directly in the ballroom; P pauses.
 - Camera: an angled top-down view at one of three fixed angles (20°, 45°, 70°), chosen with Q / R or the HUD buttons (V5 R32); no free camera. Code may follow the player inside the room, re-fit, zoom for story beats, pan between floors and zoom out for the outro. Door, Player and the Rulekeeper ghost stay on screen in the R8.3 story states. Reduced motion uses the static whole-room fit.
 - Movement: WASD / arrows (screen-relative), Shift to sneak, click or tap to walk (A* on the same solids as collision), touch joystick, E / Space to inspect, F flashlight, I items, J notebook, Q / R turn the view, P pause, Esc to close, M to mute. Movement is locked during scripted beats.
-- The 3D canvas fills the viewport. The lease is an overlay: bottom-left card on desktop, bottom drawer on phones.
+- The 3D canvas fills the viewport. The lease is an overlay: bottom-left card on desktop, bottom drawer on upright phones, bottom-right card on phones on their side (joystick bottom-left). Every overlay stays inside the safe area (`env(safe-area-inset-*)`).
+- The game is installable (PWA, opens `/play/` fullscreen in landscape). iOS cannot go fullscreen from a page: there, point to Add to Home Screen instead of promising fullscreen.
 - One full-screen scare per run (313 reveal), drawn as an original pixel face in code. Opacity ramps over at least 300 ms, never white, never strobing. Reduced motion shows a still face without lunge or shake.
 - All shapes, textures and sounds are original and generated in code. No imported models, images or copyrighted characters.
 - State ownership:
@@ -29,4 +31,5 @@ inclusion: always
 - No full-screen flashes: light, fade and vignette changes ramp over at least 300 ms. Support mute, reduced motion, keyboard and touch.
 - Palette: bg #151319, paper #E8D6B2, ink #28201E, cold #A8DBE8, plus the Halloween five: midnight blue #1C2340, dark purple #382E3B (wall), pumpkin orange #E0782E, muted blood red #A8443C (stamp), candle gold #FFB868 (lamp).
 - Candle and pumpkin flicker is a slow, small brightness wobble on one object, never a flash; steady with reduced motion.
-- Verify with `npm test`, `npm run build` and `node scripts/shots.mjs` (against `npm run preview`) before calling a phase done.
+- Verify with `npm run check` (lint, unit tests, build) and `node scripts/shots.mjs` against `npm run preview` after `npm run build:all` (`ONLY=<group>` for one group) before calling a phase done. The git pre-commit hook runs lint and the unit tests.
+- Commit messages follow Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `chore:`), short.

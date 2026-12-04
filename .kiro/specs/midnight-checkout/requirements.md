@@ -2222,3 +2222,19 @@ The owner approved V5 on 2026-12-03 after play feedback: the game was too easy, 
 
 ## R36 — Endings (V5.4)
 1. Endings: checked out (the original), closing time (R31.6), and the true ending in B1 when the case is solved. Built: the key is in the night porter's diary (the case's password clue); burning the 1987 lease in the boiler frees the ghost.
+
+## R37 — Website, game and guide; installable app (V5.7)
+1. The site SHALL have three entry points from one static build: the website at `/` (what the game is, the floors, the ghosts, links), the game at `/play/`, and the player's guide at `/guide/`. All paths SHALL be relative, so the build works on a custom domain and under `<user>.github.io/<repo>/`.
+2. The game SHALL be installable (PWA): a web app manifest that opens `/play/` fullscreen and in landscape, icons drawn in code (`scripts/make-icons.mjs`), iOS home-screen tags.
+3. Safari on iPhone and iPad cannot go fullscreen from a page: the warning screen SHALL show how to add the game to the Home Screen (until dismissed, or once installed), and SHALL NOT claim that ENTER HOTEL goes fullscreen there. Browsers with an install prompt SHALL get an Install app button on the title screen.
+4. A service worker MAY cache the game for offline play. It SHALL be network-first (a new version is always used when online) and only cache same-origin requests.
+
+## R38 — Phones on their side (V5.7)
+1. On a touch screen in landscape the joystick SHALL sit bottom-left (left thumb) and the lease card and Inspect bottom-right (right thumb); they SHALL NOT overlap each other, the status bar or the top bar.
+2. The top bar SHALL keep only pause and the view buttons there (sound and motion stay in the pause menu); the camera SHALL fit the room into the space beside the lease card.
+3. Every overlay SHALL stay inside the safe area (notches, rounded corners, the home indicator).
+
+## R39 — The player's guide (V5.7)
+1. A guide (VitePress, English and Chinese) SHALL explain how to play, the controls, each floor, the ghosts, the case file and the endings, with hints that go from gentle to the answer only when opened.
+2. Answers in the guide SHALL match the game data (puzzle answers, evidence locations, insight combinations).
+

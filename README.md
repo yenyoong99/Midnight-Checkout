@@ -4,7 +4,7 @@ A pixel horror puzzle in Hotel Midnight, on Halloween night 1987. You and a ghos
 
 Made for **Kiroween** (category: Costume Contest).
 
-**Play online:** <!-- TODO: your GitHub Pages link, e.g. https://<user>.github.io/<repo>/ -->
+**Website:** <https://midnight-checkout.yenyoong.my/> · **Play:** <https://midnight-checkout.yenyoong.my/play/>
 
 | | |
 |---|---|
@@ -13,13 +13,13 @@ Made for **Kiroween** (category: Costume Contest).
 
 More in [`docs/screenshots/`](docs/screenshots/).
 
-**Player's guide** (how to play, walkthrough, graded hints, the case file, endings; English and 中文): <https://yenyoong99.github.io/Midnight-Checkout/guide/>, source in [`guide/`](guide/).
+**Player's guide** (how to play, walkthrough, graded hints, the case file, endings; English and 中文): <https://midnight-checkout.yenyoong.my/guide/>, source in [`guide/`](guide/).
 
 ## Run
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # website on http://localhost:5173/, the game on /play/
 npm test           # unit tests (node:test)
 npm run lint       # ESLint: syntax errors and likely bugs
 npm run check      # lint + tests + build, the same as the git pre-commit hook and CI
@@ -30,7 +30,7 @@ npm run preview    # serve dist/ on http://localhost:4173
 node scripts/shots.mjs   # browser check against the preview server (needs Chrome; see Testing)
 ```
 
-`dist/` is plain static files with relative paths. Upload it to any static host. The included workflow (`.github/workflows/pages.yml`) builds, tests and publishes it with GitHub Pages on every push to `main`: in the repository, set Settings → Pages → Source to **GitHub Actions** once.
+`dist/` is plain static files with relative paths: the website (`index.html`, `src/landing/`) at `/`, the game (`play/index.html`) at `/play/`, the guide at `/guide/`. Upload it to any static host. The included workflow (`.github/workflows/pages.yml`) builds, tests and publishes it with GitHub Pages on every push to `main`: in the repository, set Settings → Pages → Source to **GitHub Actions** once.
 
 ## How to play
 **Start.** The game opens with a content warning. **ENTER HOTEL** goes fullscreen (on Android phones also sideways; Settings can turn this off), turns sound on (you can mute it with Sound at any time) and plays a 26-second Halloween intro: the moon, the hotel in fog, your arrival, the bell that rings by itself, the ledger writing Room 313. **Skip intro** or Esc jumps to the title screen; **New Game** starts on the 4F Ballroom.
