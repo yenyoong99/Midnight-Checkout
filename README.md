@@ -16,7 +16,7 @@ node scripts/shots.mjs   # browser check against the preview server (needs Chrom
 `dist/` is plain static files with relative paths. Upload it to any static host.
 
 ## How to play
-**Start.** The game opens with a content warning. **ENTER HOTEL** turns sound on (you can mute it with Sound at any time) and plays a 26-second Halloween intro: the moon, the hotel in fog, your arrival, the bell that rings by itself, the ledger writing Room 313. **Skip intro** or Esc jumps to the title screen; **New Game** starts in Room 313.
+**Start.** The game opens with a content warning. **ENTER HOTEL** goes fullscreen (on Android phones also sideways; Settings can turn this off), turns sound on (you can mute it with Sound at any time) and plays a 26-second Halloween intro: the moon, the hotel in fog, your arrival, the bell that rings by itself, the ledger writing Room 313. **Skip intro** or Esc jumps to the title screen; **New Game** starts in Room 313.
 
 **Moving and looking.** **P** (or the II button) pauses, with all the settings, Restart and Quit to title. On a touch screen a joystick sits bottom-left (a light push sneaks). **Q** / **R** (or the ↺ ↻ buttons) turn the view between three angles. WASD or the arrow keys walk (up on the keyboard is up on screen, at any angle), Shift sneaks, click or tap the floor to walk there. When something is in reach it gets a dashed outline and a prompt: press **E** (or Space, or click/tap it) to inspect. Esc closes the card. M mutes. During scripted moments you cannot move.
 

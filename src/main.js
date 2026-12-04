@@ -424,7 +424,22 @@ document.addEventListener('visibilitychange', () => {
 // UI plumbing
 initDrawer({ panel, btn: $('drawerBtn'), onChange: () => requestAnimationFrame(() => scene.resize()) });
 new ResizeObserver(() => scene.resize()).observe(panel);
-initFullscreen({ target: game, btn: $('fsBtn'), say, onChange: () => requestAnimationFrame(() => scene.resize()) });
+const fullscreen = initFullscreen({ target: game, btn: $('fsBtn'), say, onChange: () => requestAnimationFrame(() => scene.resize()) });
+// Phones: after ENTER HOTEL, suggest turning sideways while the phone is upright (Android also locks landscape)
+const phone = () => matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+const portrait = matchMedia('(orientation: portrait)');
+let entered = false, keepPortrait = false;
+try { keepPortrait = sessionStorage.getItem('mc-portrait') === '1'; } catch { /* storage blocked */ }
+const rotateTip = $('rotateTip');
+function paintRotateTip() { rotateTip.hidden = !(entered && autoFs && phone() && portrait.matches && !keepPortrait); }
+// it is a suggestion: it never takes clicks meant for the game (only its own button) and goes by itself after 8 s
+let rotateTimer = 0;
+const dismissRotate = () => { keepPortrait = true; try { sessionStorage.setItem('mc-portrait', '1'); } catch { /* storage blocked */ } paintRotateTip(); };
+portrait.addEventListener('change', paintRotateTip);
+$('rotateKeep').addEventListener('click', dismissRotate);
+// ENTER HOTEL goes fullscreen (Settings can turn that off; kept on the device)
+let autoFs = true;
+try { autoFs = localStorage.getItem('mc-autofs') !== '0'; } catch { /* storage blocked */ }
 
 const soundBtn = $('soundBtn');
 const motionBtn = $('motionBtn');
@@ -466,6 +481,10 @@ let pixelIdx = 0;
 try { pixelIdx = Math.max(0, PIXELS.findIndex(([v]) => String(v) === localStorage.getItem('mc-pixel'))); } catch { /* storage blocked */ }
 if (pixelIdx) scene.setPixel?.(PIXELS[pixelIdx][0]);
 const screenSettings = {
+  autoFs: {
+    get: () => autoFs,
+    toggle: () => { autoFs = !autoFs; try { localStorage.setItem('mc-autofs', autoFs ? '1' : '0'); } catch { /* storage blocked */ } },
+  },
   // language: switch on the title screen; the page's own text is re-translated at once
   lang: {
     label: () => LANGS[getLang()],
@@ -493,7 +512,7 @@ const screenSettings = {
 };
 const screens = createScreens({
   send,
-  onEnter: unlockAudio,
+  onEnter: () => { if (autoFs) fullscreen.enter({ landscape: phone() }); unlockAudio(); entered = true; paintRotateTip(); clearTimeout(rotateTimer); rotateTimer = setTimeout(dismissRotate, 8000); },
   settings: screenSettings,
 });
 const pauseMenu = createPause({

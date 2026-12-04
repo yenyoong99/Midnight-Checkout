@@ -16,7 +16,7 @@ export function createScreens({ send, onEnter, settings }) {
     caption: $('introCaption'), card: $('introCard'), live: $('live'),
     enter: $('enterBtn'), skip: $('skipBtn'), newGame: $('newGameBtn'),
     settingsBtn: $('settingsBtn'), creditsBtn: $('creditsBtn'), settings: $('settingsPanel'), credits: $('creditsPanel'), achBtn: $('achBtn'), ach: $('achPanel'),
-    sound: $('setSound'), motion: $('setMotion'), pixel: $('setPixel'), mode: $('setMode'), modeNote: $('modeNote'), grain: $('setGrain'), lang: $('setLang'),
+    sound: $('setSound'), motion: $('setMotion'), pixel: $('setPixel'), mode: $('setMode'), modeNote: $('modeNote'), grain: $('setGrain'), lang: $('setLang'), autoFs: $('setAutoFs'),
   };
   let shown = null;
 
@@ -26,6 +26,7 @@ export function createScreens({ send, onEnter, settings }) {
   el.mode.addEventListener('click', () => { settings.mode.toggle(); repaint(); });
   el.grain.addEventListener('click', () => { settings.grain.toggle(); repaint(); });
   el.lang.addEventListener('click', () => { settings.lang.toggle(); repaint(); });
+  el.autoFs.addEventListener('click', () => { settings.autoFs.toggle(); repaint(); });
   // Settings, Achievements and Credits: one panel open at a time
   const PANELS = [[el.settingsBtn, el.settings], [el.achBtn, el.ach], [el.creditsBtn, el.credits]];
   for (const [btn, node] of PANELS) {
@@ -63,6 +64,8 @@ export function createScreens({ send, onEnter, settings }) {
     el.pixel.textContent = t(settings.pixel.label());
     el.grain.textContent = t(settings.grain.get() ? 'On' : 'Off');
     el.lang.textContent = settings.lang.label();
+    el.autoFs.textContent = t(settings.autoFs.get() ? 'On' : 'Off');
+    el.autoFs.setAttribute('aria-pressed', String(settings.autoFs.get()));
     el.grain.setAttribute('aria-pressed', String(settings.grain.get()));
     const hunt = settings.mode.get() === 'hunt';
     el.mode.textContent = t(hunt ? 'Hunt' : 'Story');

@@ -52,6 +52,12 @@
     <div class="fate-card" id="fateCard" aria-hidden="true"><p class="oc-title" id="fateTitle"></p><p class="oc-line" id="fateLine"></p></div>
     <p class="nogl" id="nogl" hidden>This room needs WebGL. The lease still works.</p>
 
+    <!-- phones held upright: a suggestion to turn sideways (iOS cannot be turned by the page); never blocks play -->
+    <div class="rotate-tip" id="rotateTip" role="status" hidden>
+      <div class="rotate-phone" aria-hidden="true"></div>
+      <p>Turn your phone sideways for a wider view of the hotel.</p>
+      <button class="menu-btn" id="rotateKeep" type="button">Keep portrait</button>
+    </div>
     <!-- R16.3 horror warning: the first screen; ENTER HOTEL is the gesture that unlocks audio -->
     <section class="screen warning" id="warningScreen" aria-labelledby="warnHead">
       <div class="screen-card">
@@ -62,6 +68,7 @@
         <p class="dim">Headphones recommended. Play at your own comfort.</p>
         <button class="screen-btn" id="enterBtn" type="button">ENTER HOTEL</button>
         <p class="dim small">Sound is optional. The Sound button at the top turns it off at any time.</p>
+        <p class="dim small">ENTER HOTEL also switches to fullscreen. Esc leaves it.</p>
       </div>
     </section>
     <!-- R28 intro: captions, title card and Skip -->
@@ -88,6 +95,7 @@
           <p class="setting-note" id="modeNote"></p>
           <div class="setting"><span>Sound</span><button class="menu-btn" id="setSound" type="button" aria-pressed="false">On</button></div>
           <div class="setting"><span>Reduced motion</span><button class="menu-btn" id="setMotion" type="button" aria-pressed="false">Off</button></div>
+          <div class="setting"><span>Fullscreen on start</span><button class="menu-btn" id="setAutoFs" type="button" aria-pressed="true">On</button></div>
           <div class="setting"><span>Film grain</span><button class="menu-btn" id="setGrain" type="button" aria-pressed="true">On</button></div>
           <div class="setting"><span>Pixel size</span><button class="menu-btn" id="setPixel" type="button">Auto</button></div>
           <div class="volumes" id="setVolumes" role="group" aria-label="Volume"></div>

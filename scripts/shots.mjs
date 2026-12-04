@@ -25,8 +25,9 @@ const VIEWPORTS = [
 
 async function open(vp, extra = {}) {
   // the original story checks run with the Hunt-mode puzzle gates off; the puzzle group turns them on
-  const { keepIntro, puzzles = false, ball = false, ...opts } = extra;
+  const { keepIntro, puzzles = false, ball = false, autoFs = false, ...opts } = extra;
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, hasTouch: vp.mobile, isMobile: vp.mobile, ...opts });
+  if (!autoFs) await ctx.addInitScript(() => { try { localStorage.setItem('mc-autofs', '0'); } catch { /* opaque origin */ } });
   const page = await ctx.newPage();
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errors.push(`[${vp.name}] ${m.type()}: ${m.text()}`); });
   page.on('pageerror', (e) => errors.push(`[${vp.name}] pageerror: ${e.message}`));
@@ -233,6 +234,7 @@ async function fullscreen() {
 
   const fctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
   await fctx.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('denied')); });
+  await fctx.addInitScript(() => { try { localStorage.setItem('mc-autofs', '0'); } catch { /* opaque origin */ } });
   const fp = await fctx.newPage();
   fp.on('pageerror', (e) => errors.push(`[fs-fail] pageerror: ${e.message}`));
   await fp.goto(`${url}?puzzles=off&ball=off`);
@@ -1257,7 +1259,57 @@ async function i18n(vp) {
   await ctx.close();
 }
 
-// ONLY=intro|detective|haunt|play|explore|replay|fullscreen|keyboard|reduced|audio|cinematic|hunt|atmo|puzzles|ballroom|archive|polish|report|i18n runs one group
+// ENTER HOTEL goes fullscreen and the intro plays; the setting turns it off
+async function autofs() {
+  const vp = VIEWPORTS[0];
+  const { ctx, page } = await open(vp, { keepIntro: true, autoFs: true });
+  const W = (fn) => page.evaluate(fn);
+  await page.click('#enterBtn');
+  await wait(600);
+  const a = await W(() => ({ fs: document.fullscreenElement?.id ?? null, state: window.__mc.state, btn: document.getElementById('fsBtn').textContent }));
+  check('autofs: ENTER HOTEL goes fullscreen and the intro plays', a.fs === 'game' && a.state.startsWith('intro') && a.btn === 'Exit fullscreen', JSON.stringify(a));
+  await W(() => document.exitFullscreen());
+  await page.click('#skipBtn');
+  await page.click('#settingsBtn');
+  check('autofs: the setting is shown, On', (await page.textContent('#setAutoFs')) === 'On');
+  await page.click('#setAutoFs');
+  await page.reload();
+  await page.waitForFunction(() => document.getElementById('loader')?.hidden, null, { timeout: 15000 });
+  await page.click('#enterBtn');
+  await wait(600);
+  check('autofs: turned off, ENTER HOTEL stays in the window', (await W(() => document.fullscreenElement)) === null && (await W(() => window.__mc.state)).startsWith('intro'));
+  await ctx.close();
+}
+
+// phones held upright get a suggestion to turn sideways; it goes when they do, or when they keep portrait
+async function rotate() {
+  const phoneVp = VIEWPORTS[1], land = VIEWPORTS[2];
+  const { ctx, page } = await open(phoneVp, { keepIntro: true, autoFs: true });
+  await page.click('#enterBtn');
+  await wait(400);
+  check('rotate: an upright phone is asked to turn sideways', await page.evaluate(() => !document.getElementById('rotateTip').hidden));
+  await shot(page, phoneVp, 'c0-rotate');
+  await page.tap('#rotateKeep');
+  await wait(200);
+  check('rotate: Keep portrait dismisses it, the intro carries on', await page.evaluate(() => document.getElementById('rotateTip').hidden && window.__mc.state.startsWith('intro')));
+  await ctx.close();
+  const l = await open(land, { keepIntro: true, autoFs: true });
+  await l.page.click('#enterBtn');
+  await wait(400);
+  check('rotate: no suggestion in landscape', await l.page.evaluate(() => document.getElementById('rotateTip').hidden));
+  await l.ctx.close();
+  // it goes by itself, and never stops a tap on the title menu
+  const q = await open(phoneVp, { keepIntro: true, autoFs: true });
+  await q.page.click('#enterBtn');
+  await q.page.tap('#skipBtn');
+  await q.page.tap('#settingsBtn');
+  check('rotate: the title menu still works under it', await q.page.evaluate(() => !document.getElementById('settingsPanel').hidden));
+  await wait(8300);
+  check('rotate: it goes by itself after a few seconds', await q.page.evaluate(() => document.getElementById('rotateTip').hidden));
+  await q.ctx.close();
+}
+
+// ONLY=intro|detective|haunt|play|explore|replay|fullscreen|keyboard|reduced|audio|cinematic|hunt|atmo|puzzles|ballroom|archive|polish|report|i18n|autofs|rotate runs one group
 const only = process.env.ONLY;
 const run = (name) => !only || only === name;
 if (run('intro')) await intro();
@@ -1279,6 +1331,8 @@ if (run('archive')) for (const vp of VIEWPORTS) await archive(vp);
 if (run('polish')) for (const vp of VIEWPORTS) await polish(vp);
 if (run('report')) for (const vp of VIEWPORTS) await report(vp);
 if (run('i18n')) for (const vp of VIEWPORTS) await i18n(vp);
+if (run('autofs')) await autofs();
+if (run('rotate')) await rotate();
 console.log(errors.length ? 'CONSOLE ISSUES:\n' + errors.join('\n') : 'No console errors or warnings');
 await browser.close();
 const failed = results.filter((r) => !r.ok).length;

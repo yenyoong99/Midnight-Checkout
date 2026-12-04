@@ -135,3 +135,8 @@
 - [x] Static page text and aria labels translated in place; Chinese fonts fall back from the pixel font to a system Chinese sans (PingFang, Noto Sans SC, Microsoft YaHei), sized up in the pixel slots
 - [x] Tests: `i18n.test.js` collects every player-facing sentence (`test/i18n-keys.js`: t() literals, alerts, story records, all data across states, index.html) and fails on any missing translation or placeholder mismatch; browser group `i18n`
 - [ ] A Chinese pixel font (the pixel look is English-only for now)
+
+## Fullscreen and landscape on start (done)
+- [x] ENTER HOTEL also goes fullscreen inside that click, then the intro plays; a refusal is silent; Settings "Fullscreen on start" (on by default, kept on the device); the warning card says so; the fullscreen and drawer buttons are translated
+- [x] Phones: Android also locks landscape once fullscreen; iOS cannot be turned by a page, so an upright phone gets a small card suggesting landscape, gone when the phone turns or on "Keep portrait" (for the visit); never blocks play
+- [x] Browser groups `autofs` and `rotate`

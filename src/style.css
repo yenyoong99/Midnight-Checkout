@@ -545,3 +545,15 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--paper)
 :lang(zh-Hans) .badge { font-size: 13px; }
 :lang(zh-Hans) .dance-steps { font-size: 13px; }
 :lang(zh-Hans) .stamp { letter-spacing: 0.2em; }
+
+/* phones held upright: a small card suggesting landscape, with a phone that turns (still with reduced motion) */
+.rotate-tip { position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); z-index: 40; width: min(20rem, calc(100% - 32px));
+  display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px; text-align: center;
+  background: #0b0f22f0; border: 1px solid #e8d6b255; border-radius: 6px; color: var(--paper); pointer-events: none; }
+.rotate-tip button { pointer-events: auto; }
+.rotate-tip[hidden] { display: none; }
+.rotate-tip p { margin: 0; line-height: 1.4; }
+.rotate-phone { width: 26px; height: 44px; border: 3px solid #ffb868; border-radius: 5px; animation: turn 2.4s ease-in-out infinite; }
+@keyframes turn { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+.reduced .rotate-phone { animation: none; transform: rotate(-90deg); }
+@media (prefers-reduced-motion: reduce) { .rotate-phone { animation: none; transform: rotate(-90deg); } }
